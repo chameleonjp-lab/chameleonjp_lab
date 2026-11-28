@@ -116,7 +116,7 @@ test('only valid named, decided results are accepted, with strict retries and si
       assert.equal(row.total_score, -2147483648);
       assert.equal(row.draws, 1);
       assert.equal(row.record_points, 0);
-      assert.equal(row.songen_points, -1);
+      assert.equal(row.songen_points, 0);
       assert.equal(row.display_name, '😀'.repeat(24));
       assert.ok(!Object.hasOwn(row, 'player_id') && !Object.hasOwn(row, 'match_id'));
       for (const args of [[null, 0, 1], ['invalid', 0, 1], ['best', -1, 1], ['best', 0, 102], ['best', 0, 0]]) {
