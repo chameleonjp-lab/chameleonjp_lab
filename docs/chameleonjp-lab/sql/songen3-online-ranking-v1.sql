@@ -104,7 +104,7 @@ create or replace function public.songen3_online_stats_v1()
 returns table (total_play_count bigint, player_count bigint)
 language sql stable security definer set search_path = ''
 as $$
-  select count(*), count(distinct e.player_id)
+  select count(*), count(distinct e.display_name collate "C")
   from songen3_online_ranking.events as e
   where e.kind = 'start'
 $$;
@@ -124,7 +124,7 @@ begin
 
   return query
     with totals as (
-      select e.player_id,
+      select e.display_name collate "C" as player_name,
         max(e.score) filter (where e.finish_reason <> 'forfeit') as best_score,
         coalesce(sum(e.score) filter (where e.finish_reason <> 'forfeit'), 0) as total_score,
         count(*) as match_count,
@@ -132,8 +132,8 @@ begin
         count(*) filter (where e.outcome = 'loss') as losses,
         count(*) filter (where e.outcome = 'draw') as draws
       from songen3_online_ranking.events as e
-      where e.kind = 'result'
-      group by e.player_id
+      where e.kind = 'result' and e.display_name is not null
+      group by e.display_name collate "C"
     ), performance as (
       select t.*, div(10000::numeric * t.wins, t.match_count::numeric + 10)::integer as record_points
       from totals as t
@@ -151,20 +151,13 @@ begin
     ), requested_page as (
       select b.*, rank() over (order by b.ordering_score desc) as rank
       from board as b
-      order by b.ordering_score desc, b.player_id
+      order by b.ordering_score desc, b.player_name
       offset p_offset limit p_limit
     )
-    select page.rank, latest.display_name, page.best_score, page.match_count,
+    select page.rank, page.player_name, page.best_score, page.match_count,
       page.wins, page.losses, page.draws, page.record_points, page.total_score, page.songen_points
     from requested_page as page
-    cross join lateral (
-      select e.display_name
-      from songen3_online_ranking.events as e
-      where e.kind = 'result' and e.player_id = page.player_id
-      order by e.started_at_ms desc, e.match_id desc, e.seat desc
-      limit 1
-    ) as latest
-    order by page.ordering_score desc, page.player_id;
+    order by page.ordering_score desc, page.player_name;
 end;
 $$;
 
