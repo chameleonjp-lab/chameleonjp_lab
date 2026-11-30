@@ -8,12 +8,24 @@
   />
   <link rel="icon" href="IMG_7589.JPG" type="image/jpeg" />
   <link rel="apple-touch-icon" href="IMG_7589.JPG" />
-  <title>カメレオンJPの実験場</title>
+  <title>カメレオンJPの実験場｜ブラウザゲーム集</title>
+  <meta name="description" content="カメレオンJPが制作したブラウザゲームを、園内マップや遊び方から探せます。パズル、アクション、タイミングゲームの紹介と、作品ごとの詳細ランキングを掲載しています。" />
+  <link rel="canonical" href="https://chameleonjp-lab.github.io/chameleonjp_lab/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ja_JP" />
+  <meta property="og:site_name" content="カメレオンJPの実験場" />
+  <meta property="og:title" content="カメレオンJPの実験場｜ブラウザゲーム集" />
+  <meta property="og:description" content="カメレオンJPが制作したブラウザゲームを、園内マップや遊び方から探せます。パズル、アクション、タイミングゲームの紹介と、作品ごとの詳細ランキングを掲載しています。" />
+  <meta property="og:url" content="https://chameleonjp-lab.github.io/chameleonjp_lab/" />
+  <meta property="og:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/park-map.webp" />
+  <meta property="og:image:alt" content="カメレオンJPの実験場の園内マップ" />
+  <meta name="twitter:card" content="summary_large_image" />
 
+  <link rel="preload" href="./lab-catalog.js" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
-  <script src="./i18n/common.js?v=20261128-directory"></script>
+  <script src="./i18n/common.js?v=20261201-guide"></script>
   <script src="./i18n/ranking.js?v=20261126-junglegym-live"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
@@ -21,12 +33,13 @@
   <script src="./i18n/extras.js?v=20261130-summary"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
-  <link rel="stylesheet" href="./lab-directory.css?v=20261130-summary" />
+  <link rel="stylesheet" href="./lab-directory.css?v=20261201-guide" />
+  <noscript><style>.map-pin, .play-summary, .sort-row, .finder, .sort-status { display: none; }</style></noscript>
   <script defer src="./lab-audio.js?v=20261128-map"></script>
 </head>
 
 <body>
-  <main class="page">
+  <main class="page" itemscope itemtype="https://schema.org/CollectionPage">
     <div class="masthead">
       <div class="wordmark" lang="en" translate="no"><span class="brand-mark" aria-hidden="true"></span>ChameleonJP Lab</div>
       <div data-lab-toolbar>
@@ -35,7 +48,7 @@
     </div>
     <header class="hero">
       <div class="hero-copy">
-        <h1>カメレオンJPの実験場</h1>
+        <h1 itemprop="name">カメレオンJPの実験場</h1>
         <p>園内マップから、遊びたいゲームを探そう。</p>
       </div>
       <div class="park-map" role="group" aria-label="園内マップ">
@@ -98,6 +111,7 @@
       </div>
       <p class="empty-results" id="emptyResults" hidden>条件に合うゲームがありません。</p>
       <div class="sort-status" id="sortStatus" aria-live="polite">最近追加された順で表示しています。</div>
+      <noscript><a class="footer-link" href="games.html">ゲームの作品一覧</a></noscript>
       <div id="gameList" class="game-list" aria-label="ゲーム一覧"></div>
     </section>
 
@@ -132,6 +146,7 @@
     <footer class="site-footer">
       <p class="footer-title">カメレオンJPの実験場</p>
       <nav class="footer-links" aria-label="サイト情報">
+        <a class="footer-link" href="games.html">ゲームの作品一覧</a>
         <a class="footer-link" href="terms.html">利用規約</a>
       </nav>
       <p class="copyright">© 2026 カメレオンJP</p>
@@ -140,7 +155,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script>
+  <script src="./lab-catalog.js"></script>
+  <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
 
@@ -1166,32 +1182,8 @@
       }
 ];
 
-    // 旧版のカードを非表示にし、オンライン版と重複しないようにする。
+    const { buildGamesFromRows, detailUrlFor, cleanText, isVisibleGame, withVerifiedPlayUrl } = LabCatalog;
     const SABASABA_CARD = GAMES.find((game) => game.slug === "sabasaba");
-
-    const HIDDEN_GAME_CARD_SLUGS = new Set([
-      "songen_wo_kakeyouka3"
-    ]);
-
-    // Supabaseへ接続できない場合も、非公開にしたゲームを固定一覧から表示しない。
-    const FALLBACK_INACTIVE_GAME_SLUGS = new Set([
-      "test",
-      "popoyamanobori",
-      "hakodase",
-      "doppan",
-      "kakomare",
-      "hoketto",
-      "nagashimasu",
-      "robobon",
-      "wanawana",
-      "oitate",
-      "masumen",
-      "mamonokiri",
-      "pachipachi",
-      "hakoyoke",
-      "kakenuke",
-      "erabaretan"
-    ]);
 
     function getSupabasePublishableKey() {
       return String(SUPABASE_PUBLISHABLE_KEY || "").trim();
@@ -1319,18 +1311,7 @@
     assignAddedOrder();
 
     function getVisibleGames() {
-      return GAMES.filter((game) =>
-        game.isActive !== false &&
-        !HIDDEN_GAME_CARD_SLUGS.has(game.slug) &&
-        (hasLiveGamesCatalog || !FALLBACK_INACTIVE_GAME_SLUGS.has(game.slug))
-      );
-    }
-
-    function cleanText(value) {
-      if (value === null || value === undefined) return undefined;
-      const text = String(value).trim();
-      if (!text || text.toLowerCase() === "null") return undefined;
-      return text;
+      return GAMES.filter(game => isVisibleGame(game, hasLiveGamesCatalog));
     }
 
     function getRankingSlug(game) {
@@ -1667,155 +1648,6 @@
       }
     }
 
-    const VERIFIED_PLAY_URL_MOVES = new Map([
-      ["https://chameleonjp-lab.github.io/Medjedshin_ha_mamotteru/", "https://chameleonjp-lab.github.io/medjedshin_ha_mamotteru/"],
-      ["https://chameleonjp.codeberg.page/yume_wo_mitandakedosa/", "https://chameleonjp-lab.github.io/yume_wo_mitandakedosa/"],
-      ["https://chameleonjp.codeberg.page/jouzuni_kakerukana/", "https://chameleonjp-lab.github.io/jouzunikakerukana/"],
-      ["https://chameleonjp.codeberg.page/sandoicchi/", "https://chameleonjp-lab.github.io/sandoicchi/"],
-      ["https://chameleonjp.codeberg.page/toreba_iinoyo/", "https://chameleonjp-lab.github.io/torebaiinoyo/"],
-      ["https://chameleonjp.codeberg.page/meoshi_wo_seisu/", "https://chameleonjp-lab.github.io/meoshi_wo_seisu/"],
-      ["https://chameleonjp.codeberg.page/kodomo_demo_tokechau/", "https://chameleonjp-lab.github.io/kodomodemo_toketyau/"],
-      ["https://chameleonjp.codeberg.page/maketara_omae_no_sei_dakara/", "https://chameleonjp-lab.github.io/maketara_omaenoseidakara/"],
-      ["https://chameleonjp.codeberg.page/shiwakezaru/", "https://chameleonjp-lab.github.io/shiwakezaru/"],
-      ["https://chameleonjp.codeberg.page/juden_ga/", "https://chameleonjp-lab.github.io/juuden_ga/"],
-      ["https://chameleonjp.codeberg.page/nayuta_no_himatsubushi/", "https://chameleonjp-lab.github.io/himatubushi/"],
-      ["https://chameleonjp.codeberg.page/maron_hikou/", "https://chameleonjp-lab.github.io/maron_hikou/"],
-      ["https://chameleonjp.codeberg.page/kuma_no_fpsagashi/", "https://chameleonjp-lab.github.io/kuma_no_fpsagashi/"],
-      ["https://chameleonjp.codeberg.page/songen_wo_kakeyouka2/", "https://chameleonjp-lab.github.io/songen_wo_kakeyouka2/"],
-      ["https://chameleonjp.codeberg.page/johba/", "https://chameleonjp-lab.github.io/johba/"],
-      ["https://chameleonjp.codeberg.page/binkarabin/", "https://chameleonjp-lab.github.io/binkarabin/"],
-      ["https://chameleonjp.codeberg.page/toremeshi/", "https://chameleonjp-lab.github.io/toremeshi/"],
-      ["https://chameleonjp.codeberg.page/kanijan/", "https://chameleonjp-lab.github.io/kanijan/"],
-      ["https://chameleonjp.codeberg.page/koroshine/", "https://chameleonjp-lab.github.io/koroshine/"],
-      ["https://chameleonjp.codeberg.page/uchikaeru/", "https://chameleonjp-lab.github.io/uchikaeru/"],
-      ["https://chameleonjp.codeberg.page/hito_wo_yurusuna/", "https://chameleonjp-lab.github.io/hito_wo_yurusuna/"],
-      ["https://chameleonjp.codeberg.page/songen_wo_kakeyouka/", "https://chameleonjp-lab.github.io/songen_wo_kakeyouka/"],
-      ["https://chameleonjp.codeberg.page/bekutoru/", "https://chameleonjp-lab.github.io/bekutoru/"],
-      ["https://chameleonjp.codeberg.page/anatano_1byou/", "https://chameleonjp-lab.github.io/anatano_1byou/"],
-      ["https://chameleonjp.codeberg.page/suiteki_catch/", "https://chameleonjp-lab.github.io/suitekicatch/"],
-      ["https://chameleonjp.codeberg.page/torani_yasashiku/", "https://chameleonjp-lab.github.io/toraniyasashiku/"],
-      ["https://chameleonjp.codeberg.page/machigai_mikke/", "https://chameleonjp-lab.github.io/matigaimikke/"],
-      ["https://chameleonjp.codeberg.page/emojihiroi/", "https://chameleonjp-lab.github.io/emojihiroi/"]
-    ]);
-
-    function withVerifiedPlayUrl(game) {
-      const original = game.url;
-      const url = VERIFIED_PLAY_URL_MOVES.get(original);
-      if (!url) return game;
-
-      // Match complete URL tokens, not an alias, an unrelated link, or a query variant.
-      const shareText = typeof game.shareText === "string"
-        ? game.shareText.replace(/https:\/\/[^\s<>"'、。！？（）]+/g, link => link === original ? url : link)
-        : game.shareText;
-      return { ...game, url, shareText };
-    }
-
-    function shareTextFor(row, title, description, url) {
-      return cleanText(row?.share_text) || `${title || ""}\n${description || ""}\n${url || ""}`.trim();
-    }
-
-    function rowToGame(row) {
-      const title = cleanText(row.title) || cleanText(row.game_slug) || "タイトル確認中";
-      const description = cleanText(row.description) || "説明は準備中です。";
-      const url = cleanText(row.game_url) || "";
-      return {
-        displayOrder: Number(row.display_order || 0),
-        slug: cleanText(row.game_slug),
-        title,
-        url,
-        description,
-        isActive: row.is_active !== false,
-        releaseDate: cleanText(row.release_date),
-        shareText: shareTextFor(row, title, description, url)
-      };
-    }
-
-    function buildGamesFromRows(rows) {
-      const bySlug = new Map(rows.map((row) => [cleanText(row.game_slug), row]));
-      const games = [];
-      const used = new Set();
-
-      rows.forEach((row) => {
-        const slug = cleanText(row.game_slug);
-        if (!slug || used.has(slug)) return;
-
-        if (SABASABA_CARD.statsSlugs.includes(slug)) {
-          const statsSlugs = SABASABA_CARD.statsSlugs.filter((mode) => bySlug.has(mode));
-          const base = rowToGame(bySlug.get(statsSlugs[0]));
-          games.push({
-            ...base,
-            slug: SABASABA_CARD.slug,
-            title: SABASABA_CARD.title,
-            description: SABASABA_CARD.description,
-            shareText: SABASABA_CARD.shareText,
-            detailSlug: SABASABA_CARD.detailSlug,
-            rankingSlug: base.slug,
-            statsSlugs
-          });
-          statsSlugs.forEach((mode) => used.add(mode));
-          return;
-        }
-
-        if (slug === "faitofuraito_normal" || slug === "faitofuraito_easy") {
-          const normal = bySlug.get("faitofuraito_normal") || row;
-          const base = rowToGame(normal);
-          games.push({
-            ...base,
-            slug: "faitofuraito",
-            title: "ファイトフライト",
-            detailSlug: "faitofuraito",
-            rankingSlug: "faitofuraito_normal",
-            statsSlugs: ["faitofuraito_normal", "faitofuraito_easy"]
-          });
-          used.add("faitofuraito_normal");
-          used.add("faitofuraito_easy");
-          return;
-        }
-
-        if (slug === "meoshi_wo_seisu_normal" || slug === "meoshi_wo_seisu_hard") {
-          const normal = bySlug.get("meoshi_wo_seisu_normal");
-          const hard = bySlug.get("meoshi_wo_seisu_hard") || row;
-          const base = rowToGame(hard);
-          games.push({
-            ...base,
-            slug: "meoshi_wo_seisu",
-            title: "目押しを制す",
-            description: cleanText(normal?.description) || base.description,
-            detailSlug: "meoshi_wo_seisu",
-            rankingSlug: "meoshi_wo_seisu_hard",
-            statsSlugs: ["meoshi_wo_seisu_normal", "meoshi_wo_seisu_hard"]
-          });
-          used.add("meoshi_wo_seisu_normal");
-          used.add("meoshi_wo_seisu_hard");
-          return;
-        }
-
-        if (slug === "machigai_mikke_easy" || slug === "machigai_mikke_hard" || slug === "machigai_mikke_super_hard") {
-          const easy = bySlug.get("machigai_mikke_easy");
-          const superHard = bySlug.get("machigai_mikke_super_hard") || row;
-          const base = rowToGame(superHard);
-          games.push({
-            ...base,
-            slug: "machigai_mikke",
-            title: "間違いみっけ",
-            description: cleanText(easy?.description) || base.description,
-            detailSlug: "machigai_mikke",
-            rankingSlug: "machigai_mikke_super_hard",
-            statsSlugs: ["machigai_mikke_easy", "machigai_mikke_hard", "machigai_mikke_super_hard"]
-          });
-          used.add("machigai_mikke_easy");
-          used.add("machigai_mikke_hard");
-          used.add("machigai_mikke_super_hard");
-          return;
-        }
-
-        games.push(rowToGame(row));
-        used.add(slug);
-      });
-
-      return games;
-    }
-
     const GAME_SELECT_COLUMNS = "display_order, game_slug, title, game_url, description, is_active, release_date";
     const GAME_SELECT_COLUMNS_WITH_SHARE_TEXT = `${GAME_SELECT_COLUMNS}, share_text`;
 
@@ -1906,7 +1738,7 @@
         if (error) throw error;
         if (!Array.isArray(data)) return;
 
-        GAMES = buildGamesFromRows(data).map(withVerifiedPlayUrl);
+        GAMES = buildGamesFromRows(data, SABASABA_CARD).map(withVerifiedPlayUrl);
         assignAddedOrder();
         hasLiveGamesCatalog = true;
       } catch (error) {
@@ -2014,12 +1846,6 @@
         return `<button class="button disabled" type="button" disabled>URL確認中</button>`;
       }
       return `<a class="button" href="${escapeHtml(item.url)}">遊ぶ</a>`;
-    }
-
-    function detailUrlFor(game) {
-      const slug = cleanText(game.detailSlug) || cleanText(game.slug);
-      if (slug === "inubo") return "/chameleonjp_lab/inubo-ranking.html";
-      return `/chameleonjp_lab/ranking.html?game=${encodeURIComponent(slug)}`;
     }
 
     function detailButtonHtml(game) {
@@ -2133,13 +1959,7 @@
       "uchikaeru/assets/social-preview.png",
       "yume_wo_mitandakedosa/social-card.jpg",
     ];
-    const areas = {
-      action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu uchikaeru yume_wo_mitandakedosa".split(" ") },
-      puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
-      timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
-    };
-    const areaByGame = new Map(Object.entries(areas).flatMap(([area, entry]) =>
-      entry.games.map(key => [key, area])));
+    const { areas, areaByGame } = LabCatalog;
     const searchInput = document.getElementById("gameSearch");
     const clearFilters = document.getElementById("clearFilters");
     const directoryTitle = document.getElementById("directoryTitle");

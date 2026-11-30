@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
 const script = fileURLToPath(new URL('./build-pages.mjs', import.meta.url));
-const rootFiles = ['index.html', 'lab-directory.css', 'arcade-at-dusk.webp', 'park-map.webp', 'game-posters.webp', 'ranking.html', 'terms.html', 'play-start.js', 'lab-audio.js', 'midnight-carousel.mp3', 'ikagetto-ranking.js', 'junglegym-ranking.js', 'songen3-online-ranking.js', 'inubo-ranking.html', 'inubo-ranking.js', 'inubo-data.js', 'chameleol-ranking.js', 'chameleol-hof.css', 'chameleol-hof.js', 'IMG_7589.JPG', 'banner'];
+const rootFiles = ['index.html', 'games.html', 'sitemap.xml', 'lab-catalog.js', 'lab-directory.css', 'arcade-at-dusk.webp', 'park-map.webp', 'game-posters.webp', 'ranking.html', 'terms.html', 'play-start.js', 'lab-audio.js', 'midnight-carousel.mp3', 'ikagetto-ranking.js', 'junglegym-ranking.js', 'songen3-online-ranking.js', 'inubo-ranking.html', 'inubo-ranking.js', 'inubo-data.js', 'chameleol-ranking.js', 'chameleol-hof.css', 'chameleol-hof.js', 'IMG_7589.JPG', 'banner'];
 const translations = [
   'common.js', 'ranking.js', 'games-1.js', 'games-2.js', 'games-3.js',
   'extras.js', 'hall.js', 'chameleol-time-attack.js', 'terms-1.js', 'terms-2.js', 'terms-3.js',
@@ -150,4 +150,28 @@ syncBuiltinESMExports();`, { flag: 'wx' });
   const stages = (await readdir(root)).filter(n => n.startsWith('.lab-pages-build-'));
   assert.equal(stages.length, 1);
   assert.deepEqual((await readdir(join(root, stages[0]))).sort(), [...rootFiles, 'i18n', '.nojekyll', 'release.json'].sort());
+});
+
+test('static directory follows active modes, moved URLs and escaped catalog text', async () => {
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+  const index = await source('index.html');
+  const guide = await source('games.html');
+  const { games } = JSON.parse(await source('catalog/games.json'));
+  const normal = games.find(game => game.game_slug === 'sabasaba_normal');
+  const endless = games.find(game => game.game_slug === 'sabasaba_endless');
+  const tiger = games.find(game => game.game_slug === 'torani_yasashiku');
+  const rows = [normal, endless, { ...tiger, title: 'A & B', description: '<example>' },
+    { ...tiger, game_slug: 'hidden_game', is_active: false },
+    { ...tiger, game_slug: 'songen_wo_kakeyouka3' },
+    { ...tiger, game_slug: 'missing_url', game_url: '' }];
+  const html = renderGuide(guide, index, rows);
+  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 2);
+  assert.match(html, /A &amp; B/);
+  assert.match(html, /&lt;example&gt;/);
+  assert.match(html, /href="https:\/\/chameleonjp-lab.github.io\/toraniyasashiku\/"/);
+  assert.match(html, /href="\/chameleonjp_lab\/ranking.html\?game=sabasaba"/);
+  assert.doesNotMatch(html, /hidden_game|songen_wo_kakeyouka3|missing_url/);
+  assert.equal(html, renderGuide(html, index, rows));
+  assert.doesNotMatch(renderGuide(html, index, []), /itemtype="https:\/\/schema.org\/VideoGame"/);
 });
