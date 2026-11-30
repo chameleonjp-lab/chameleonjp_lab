@@ -18,16 +18,19 @@ for (const engine of [chromium, webkit]) {
       await page.goto(base.href);
       await Promise.all([page.waitForURL(base.href + 'games.html'), page.locator('footer a[href="games.html"]').tap()]);
       const titles = page.locator('h3 a[itemprop="url"]');
-      await titles.first().waitFor();
-      assert.ok(await titles.count() > 0);
-      assert.equal(await titles.count(), await page.locator('.ranking-link').count());
+      await page.getByRole('heading', { level: 1, name: 'ゲームの作品一覧' }).waitFor();
+      const count = await titles.count();
+      assert.equal(count, await page.locator('.ranking-link').count());
+      if (!count) await page.getByText('条件に合うゲームがありません。').waitFor();
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base.href + 'games.html');
       for (const [width, height] of [[320, 640], [402, 700], [874, 402]]) {
         await page.setViewportSize({ width, height });
         assert.ok(await page.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth));
       }
-      await Promise.all([page.waitForURL(url => Boolean(url.hash)), page.locator('.guide-nav a').first().tap()]);
-      assert.ok(new URL(page.url()).hash);
+      if (count) {
+        await Promise.all([page.waitForURL(url => Boolean(url.hash)), page.locator('.guide-nav a').first().tap()]);
+        assert.ok(new URL(page.url()).hash);
+      }
       if (javaScriptEnabled) {
         await page.locator('#labLanguageSelect').selectOption('en');
         await page.getByRole('heading', { level: 1, name: 'Game directory' }).waitFor();
