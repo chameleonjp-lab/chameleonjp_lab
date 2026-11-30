@@ -30,6 +30,9 @@ try {
   `);
   const migration = await readFile(new URL('../docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql', import.meta.url), 'utf8');
   await db.exec(migration);
+  const readSql = file => readFile(new URL(file, import.meta.url), 'utf8');
+  await db.exec(await readSql('./fixtures/lab-play-summary.sql'));
+  await db.exec(await readSql('../docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'));
   await db.exec(`
     begin;
     set local time zone 'Asia/Tokyo';
@@ -56,5 +59,33 @@ try {
     inubo:2, old:2, new:2, ikagetto:1, iroate:1, sainome_300_seconds:1
   });
   await db.exec('rollback');
+  // Keep the database connection in UTC. Use Tokyo midnight for each boundary.
+  await db.exec(`
+    begin;
+    set local time zone 'UTC';
+    insert into public.games values ('old',true),('ikagetto',true),('inubo',false),('chameleol',true);
+    insert into private.game_play_sessions values ('old','A',null,now() - interval '45 days');
+    insert into ikagetto_ranking_private.best_scores values (' A '),('B'),(null),(' ');
+    insert into private.kamereoru_bests values ('B'),('C');
+    insert into private.kamereoru_ta_bests values ('D');
+    insert into inubo_ranking_private.best values ('Hidden');
+    insert into private.kamereoru_launches
+      select date_trunc('day',now(),'Asia/Tokyo') - days * interval '1 day' + delta
+      from (values (0,interval '0'),(0,interval '-1 millisecond'),
+                   (6,interval '0'),(6,interval '-1 millisecond'),
+                   (29,interval '0'),(29,interval '-1 millisecond')) as b(days,delta);
+    insert into private.kamereoru_ta_launches values (now() - interval '2 days');
+    insert into inubo_ranking_private.guest_starts values (1,now()-interval '3 days');
+    set local role anon;
+  `);
+  assert.deepEqual((await db.query('select * from public.lab_play_summary_v1()')).rows, [{
+    ranked_players:4,total_plays:58,today_plays:1,last_7_plays:4,last_30_plays:6
+  }]);
+  assert.equal((await db.query("select has_function_privilege(current_user,'lab_ranking_private.game_plays_between(timestamptz,timestamptz)','execute') as allowed")).rows[0].allowed,false);
+  await db.exec('rollback');
+  assert.deepEqual((await db.query('select * from public.lab_play_summary_v1()')).rows, [{
+    ranked_players:0,total_plays:0,today_plays:0,last_7_plays:0,last_30_plays:0
+  }]);
+  console.log('Play summary verified across all three Tokyo date boundaries, distinct ranked names, guest receipts and hidden games.');
   console.log('Monthly play totals verified across period boundaries, mode cutover, guest starts and overlapping sources.');
 } finally {await db.close();}

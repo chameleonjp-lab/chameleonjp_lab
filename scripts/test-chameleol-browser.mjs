@@ -70,6 +70,10 @@ for (const engine of [chromium, webkit]) {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/rest/v1/rpc/lab_play_summary_v1') {
+        assert.equal(route.request().method(), 'GET');
+        return route.fulfill({status: 503});
+      }
       assert.equal(route.request().method(), 'GET');
       calls.push(url.href);
       // Browser engines must see the same CORS policy for the synthetic API,

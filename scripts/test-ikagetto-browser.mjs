@@ -27,6 +27,10 @@ for (const engine of [chromium, webkit]) {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/rest/v1/rpc/lab_play_summary_v1') {
+        assert.equal(route.request().method(), 'GET');
+        return route.fulfill({status: 503});
+      }
       if (url.hostname === 'cdn.jsdelivr.net') {
         const data = JSON.stringify(active ? [game] : []);
         const sdk = `window.supabase = {createClient:()=>({from(){
