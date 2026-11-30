@@ -1,10 +1,12 @@
-import { copyFile, lstat, mkdtemp, mkdir, rename, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdtemp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+import { publishedRows, renderGuide } from './game-guide.mjs';
+
 // Explicit allowlist: never publish repository metadata, tests, SQL or secrets.
-const rootFiles = ['index.html', 'lab-directory.css', 'arcade-at-dusk.webp', 'park-map.webp', 'game-posters.webp', 'ranking.html', 'terms.html', 'play-start.js', 'lab-audio.js', 'midnight-carousel.mp3', 'ikagetto-ranking.js', 'junglegym-ranking.js', 'songen3-online-ranking.js', 'inubo-ranking.html', 'inubo-ranking.js', 'inubo-data.js', 'chameleol-ranking.js', 'chameleol-hof.css', 'chameleol-hof.js', 'IMG_7589.JPG', 'banner'];
+const rootFiles = ['index.html', 'games.html', 'sitemap.xml', 'lab-catalog.js', 'lab-directory.css', 'arcade-at-dusk.webp', 'park-map.webp', 'game-posters.webp', 'ranking.html', 'terms.html', 'play-start.js', 'lab-audio.js', 'midnight-carousel.mp3', 'ikagetto-ranking.js', 'junglegym-ranking.js', 'songen3-online-ranking.js', 'inubo-ranking.html', 'inubo-ranking.js', 'inubo-data.js', 'chameleol-ranking.js', 'chameleol-hof.css', 'chameleol-hof.js', 'IMG_7589.JPG', 'banner'];
 const translations = [
   'common.js', 'ranking.js', 'games-1.js', 'games-2.js', 'games-3.js',
   'extras.js', 'hall.js', 'chameleol-time-attack.js', 'terms-1.js', 'terms-2.js', 'terms-3.js',
@@ -40,6 +42,13 @@ const stage = await mkdtemp(join(root, '.lab-pages-build-'));
 console.log(`Build staging retained on failure: ${stage}`);
 await mkdir(join(stage, 'i18n'));
 for (const file of files) await copyFile(join(root, file), join(stage, file), constants.COPYFILE_EXCL);
+// Publication refreshes the guide from the same active records as the home page.
+if (process.env.LAB_REFRESH_GAME_GUIDE === '1') {
+  const index = await readFile(join(stage, 'index.html'), 'utf8');
+  const guidePath = join(stage, 'games.html');
+  const guide = await readFile(guidePath, 'utf8');
+  await writeFile(guidePath, renderGuide(guide, index, await publishedRows(index)));
+}
 await writeFile(join(stage, '.nojekyll'), '', { flag: 'wx' });
 await writeFile(join(stage, 'release.json'), `${JSON.stringify({ commit })}\n`, { flag: 'wx' });
 const current = await outputState();

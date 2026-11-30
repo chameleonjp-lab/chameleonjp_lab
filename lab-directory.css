@@ -191,3 +191,20 @@ html:has(.game-dialog[open]) { overflow: hidden; }
   .game-dialog[open] { animation: ticket-in .17s ease-out; }
   @keyframes ticket-in { from { opacity: .5; } to { opacity: 1; } }
 }
+
+.footer-links, .guide-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; }
+.guide { max-width: 960px; }
+.guide .wordmark { white-space: normal; text-decoration: none; }
+.guide-head { background: var(--forest); color: var(--cream); padding: clamp(18px, 4vw, 38px); border-radius: 16px; }
+.guide-head h1 { margin: 0; font: 800 clamp(26px, 5vw, 43px)/1.25 "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif; }
+.guide-head p { margin: 8px 0 0; line-height: 1.6; }
+.guide-nav { margin-top: 12px; }
+.guide section { margin-block: 24px; }
+.guide h2 { margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--forest); font-size: 22px; }
+.guide ul { list-style: none; margin: 0; padding: 0; }
+.guide li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.guide h3, .guide li p { margin: 0; }
+.guide li p { line-height: 1.65; }
+.guide h3 a, .guide-nav a, .guide .ranking-link { display: inline-flex; align-items: center; min-height: 44px; }
+.guide h3 a { font-size: 18px; text-underline-offset: 3px; }
+.guide .ranking-link { font-size: 13px; color: var(--muted); }

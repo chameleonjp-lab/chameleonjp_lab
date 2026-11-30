@@ -32,6 +32,8 @@ jobs:
       - name: Run complete Node regression suite including receipt privilege boundaries
         run: npm test
       - name: Build the validated commit
+        env:
+          LAB_REFRESH_GAME_GUIDE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '1' || '0' }}
         run: npm run build
       - name: Verify catalog and ranking links with mocked requests
         run: npm run test:browser

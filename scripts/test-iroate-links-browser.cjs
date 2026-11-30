@@ -90,6 +90,9 @@ async function browserCase(browser, mode, helpers) {
       const request = route.request();
       const url = new URL(request.url());
       requests.push({ url: request.url(), method: request.method(), type: request.resourceType() });
+      if (url.origin === origin && url.pathname === '/lab-catalog.js') {
+        return route.fulfill({ contentType: 'application/javascript', path: require.resolve('../lab-catalog.js') });
+      }
       if (url.origin === origin && url.pathname === '/lab-directory.css') {
         return route.fulfill({ contentType: 'text/css', path: require.resolve('../lab-directory.css') });
       }
