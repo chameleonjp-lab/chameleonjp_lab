@@ -18,10 +18,10 @@
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=20261128-sabasaba"></script>
-  <script src="./i18n/extras.js?v=20261128-popular"></script>
+  <script src="./i18n/extras.js?v=20261130-summary"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
-  <link rel="stylesheet" href="./lab-directory.css?v=20261128-modal" />
+  <link rel="stylesheet" href="./lab-directory.css?v=20261130-summary" />
   <script defer src="./lab-audio.js?v=20261128-map"></script>
 </head>
 
@@ -53,6 +53,20 @@
 
     <section id="libraryNotice" class="notice">
       一部のゲームの集計を読み込めません。
+    </section>
+
+    <section class="play-summary" aria-label="プレイ状況">
+      <dl id="playSummary" aria-busy="true">
+        <div><dt>ランキング登録者</dt><dd><span data-count="ranked_players">—</span> <small>人</small></dd></div>
+        <div><dt>総プレイ回数</dt><dd><span data-count="total_plays">—</span> <small>回</small></dd></div>
+        <div><dt>今日</dt><dd><span data-count="today_plays">—</span> <small>回</small></dd></div>
+        <div><dt>直近7日</dt><dd><span data-count="last_7_plays">—</span> <small>回</small></dd></div>
+        <div><dt>直近30日</dt><dd><span data-count="last_30_plays">—</span> <small>回</small></dd></div>
+      </dl>
+      <div class="summary-feedback">
+        <span id="summaryStatus" role="status">読み込み中…</span>
+        <button id="summaryRetry" type="button" hidden>再試行</button>
+      </div>
     </section>
 
     <section class="directory" aria-labelledby="directoryTitle">
@@ -1426,8 +1440,9 @@
 
     async function requestGameStats(name, args) {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
-        method: "POST",
-        headers: { apikey: getSupabasePublishableKey(), "content-type": "application/json" },
+        method: args === undefined ? "GET" : "POST",
+        headers: { apikey: getSupabasePublishableKey(), ...(args === undefined ? {} : { "content-type": "application/json" }) },
+        cache: "no-store",
         credentials: "omit",
         redirect: "error",
         body: JSON.stringify(args),
@@ -1436,6 +1451,50 @@
       if (!response.ok) throw new Error(`Stats request failed: HTTP ${response.status}`);
       return response.json();
     }
+
+    const summaryList = document.getElementById("playSummary");
+    const summaryStatus = document.getElementById("summaryStatus");
+    const summaryRetry = document.getElementById("summaryRetry");
+    const summaryValues = summaryList.querySelectorAll("[data-count]");
+    const tokyoDay = time => Math.floor((time + 9 * 3600000) / 86400000);
+    let summaryLoading = false;
+    let summaryRequestedAt = 0;
+    let summaryMidnightTimer;
+
+    async function loadPlaySummary() {
+      if (summaryLoading || document.hidden) return;
+      summaryLoading = true;
+      summaryRequestedAt = Date.now();
+      summaryList.setAttribute("aria-busy", "true");
+      summaryRetry.hidden = true;
+      summaryStatus.textContent = "読み込み中…";
+      try {
+        const rows = await requestGameStats("lab_play_summary_v1");
+        if (!Array.isArray(rows) || rows.length !== 1 ||
+            !Array.from(summaryValues).every(el => {
+              const n = rows[0]?.[el.dataset.count];
+              return Number.isSafeInteger(n) && n >= 0;
+            })) throw new Error("Invalid play summary");
+        for (const el of summaryValues) el.textContent = formatNumber(rows[0][el.dataset.count]);
+        summaryStatus.textContent = "";
+      } catch {
+        for (const el of summaryValues) el.textContent = "—";
+        summaryStatus.textContent = "取得できませんでした";
+        summaryRetry.hidden = false;
+      } finally {
+        summaryLoading = false;
+        summaryList.setAttribute("aria-busy", "false");
+        // Date windows change at Tokyo midnight, including on an open page.
+        clearTimeout(summaryMidnightTimer);
+        const nextMidnight = (tokyoDay(summaryRequestedAt) + 1) * 86400000 - 9 * 3600000;
+        summaryMidnightTimer = setTimeout(loadPlaySummary, Math.max(0, nextMidnight - Date.now()));
+      }
+    }
+    summaryRetry.addEventListener("click", loadPlaySummary);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && (Date.now() - summaryRequestedAt > 60000 ||
+          tokyoDay(Date.now()) !== tokyoDay(summaryRequestedAt))) loadPlaySummary();
+    });
 
     const DEDICATED_STATS = new Map([
       ["ikagetto", "ikagetto_stats_v1"],
@@ -2394,6 +2453,7 @@
     async function init() {
       GAMES = GAMES.map(withVerifiedPlayUrl);
       if (isKeyUnset) keyNoticeEl.style.display = "block";
+      void loadPlaySummary();
       await loadGamesFromSupabase();
       renderCards();
       setupParkMap();

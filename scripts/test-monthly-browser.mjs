@@ -14,9 +14,13 @@ for (const engine of [chromium, webkit]) {
     const page = await browser.newPage({ viewport:{width:402,height:700}, hasTouch:true });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    let response, requests = 0;
+    let response, summary, requests = 0;
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/rpc/lab_play_summary_v1')) {
+        assert.equal(route.request().method(),'GET');
+        return route.fulfill(summary ? {json:[summary]} : {status:503});
+      }
       if (url.pathname.endsWith('/rpc/lab_monthly_game_plays_v1')) {
         requests++;
         assert.equal(route.request().method(),'POST');
@@ -38,6 +42,21 @@ for (const engine of [chromium, webkit]) {
     const ids = () => cards.evaluateAll(list => list.map(card => card.dataset.slug));
     const popular = page.locator('#popularGames'), reset = page.locator('#clearFilters');
     await cards.first().waitFor();
+    const summaryValues = page.locator('#playSummary [data-count]');
+    const summaryRetry = page.locator('#summaryRetry');
+    await summaryRetry.waitFor();
+    assert.deepEqual(await summaryValues.allTextContents(),Array(5).fill('—'));
+    summary = {ranked_players:11560,total_plays:165432,today_plays:0,last_7_plays:7654,last_30_plays:45879};
+    await summaryRetry.tap();
+    await page.locator('[data-count="total_plays"]').getByText('165,432').waitFor();
+    assert.deepEqual(await summaryValues.allTextContents(), ['11,560','165,432','0','7,654','45,879']);
+    for (const [width,height] of [[320,640],[402,700],[874,402]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await page.locator('#playSummary').evaluate(list =>
+        [...list.querySelectorAll('dd')].every(cell => cell.scrollWidth <= cell.clientWidth + 1) &&
+        list.getBoundingClientRect().bottom <= document.getElementById('directoryTitle').getBoundingClientRect().top));
+    }
+    await page.setViewportSize({width:402,height:700});
     const initial = await ids();
     assert.ok(initial.length > 5);
     assert.equal(await page.locator('#gameSortSelect').inputValue(),'newest');

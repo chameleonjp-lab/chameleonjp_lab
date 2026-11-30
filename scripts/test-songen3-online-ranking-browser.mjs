@@ -49,6 +49,10 @@ for (const engine of [chromium, webkit]) {
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
+      if (url.pathname === '/rest/v1/rpc/lab_play_summary_v1') {
+        assert.equal(route.request().method(), 'GET');
+        return route.fulfill({status: 503});
+      }
       if (url.hostname === 'cdn.jsdelivr.net') {
         const activeRows = catalogRows.filter(row => gameIsPublic || row.game_slug !== slug);
         const sdk = `window.supabase = {createClient:()=>({from(){
