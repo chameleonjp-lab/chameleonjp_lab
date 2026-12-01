@@ -1653,6 +1653,26 @@
 
     const SUPABASE_REST_TIMEOUT_MS = 8000;
 
+    const CATALOG_SDK_TIMEOUT_MS = 4000;
+
+    async function withCatalogDeadline(read, timeoutMs) {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      let timer;
+      try {
+        const deadline = new Promise((_, reject) => {
+          timer = window.setTimeout(() => {
+            const error = new Error("Catalog request timed out");
+            error.name = "CatalogTimeout";
+            reject(error);
+            controller?.abort();
+          }, timeoutMs);
+        });
+        return await Promise.race([deadline, Promise.resolve().then(() => read(controller?.signal))]);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
     async function fetchActiveGamesCatalogViaRest() {
       const fetchImpl =
         typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null;
@@ -1669,40 +1689,32 @@
       params.set("is_active", "eq.true");
       params.set("order", "display_order.asc");
 
-      const controller =
-        typeof AbortController === "function" ? new AbortController() : null;
-      const timeoutId = controller
-        ? window.setTimeout(() => controller.abort(), SUPABASE_REST_TIMEOUT_MS)
-        : null;
-
       try {
-        const response = await fetchImpl(
-          `${SUPABASE_URL}/rest/v1/games?${params.toString()}`,
-          {
-            headers: {
-              apikey: getSupabasePublishableKey(),
-              Authorization: `Bearer ${getSupabasePublishableKey()}`,
-              Accept: "application/json"
-            },
-            signal: controller?.signal
+        const data = await withCatalogDeadline(async (signal) => {
+          const response = await fetchImpl(
+            `${SUPABASE_URL}/rest/v1/games?${params.toString()}`,
+            {
+              headers: {
+                apikey: getSupabasePublishableKey(),
+                Authorization: `Bearer ${getSupabasePublishableKey()}`,
+                Accept: "application/json"
+              },
+              signal
+            }
+          );
+          if (!response.ok) {
+            throw new Error(`REST catalog request failed: HTTP ${response.status}`);
           }
-        );
-
-        if (!response.ok) {
-          throw new Error(`REST catalog request failed: HTTP ${response.status}`);
-        }
-
-        const data = await response.json();
-        if (!Array.isArray(data)) {
-          throw new Error("REST catalog response is not an array");
-        }
-
+          const rows = await response.json();
+          if (!Array.isArray(rows)) {
+            throw new Error("REST catalog response is not an array");
+          }
+          return rows;
+        }, SUPABASE_REST_TIMEOUT_MS);
         return { data, error: null };
       } catch (error) {
         console.warn("games catalog REST fallback failed:", error);
         return { data: null, error };
-      } finally {
-        if (timeoutId !== null) window.clearTimeout(timeoutId);
       }
     }
 
@@ -1711,14 +1723,32 @@
         return fetchActiveGamesCatalogViaRest();
       }
 
-      const runSelect = (columns) => supabaseClient
-        .from("games")
-        .select(columns)
-        .eq("is_active", true)
-        .order("display_order", { ascending: true });
+      const runSelect = async (columns) => {
+        try {
+          const result = await withCatalogDeadline((signal) => {
+            const query = supabaseClient
+              .from("games")
+              .select(columns)
+              .eq("is_active", true)
+              .order("display_order", { ascending: true });
+            return signal && typeof query.abortSignal === "function"
+              ? query.abortSignal(signal)
+              : query;
+          }, CATALOG_SDK_TIMEOUT_MS);
+          if (!result?.error && !Array.isArray(result?.data)) {
+            throw new Error("SDK catalog response is not an array");
+          }
+          return result;
+        } catch (error) {
+          return { data: null, error };
+        }
+      };
 
       const firstResult = await runSelect(GAME_SELECT_COLUMNS_WITH_SHARE_TEXT);
       if (!firstResult.error) return firstResult;
+      if (firstResult.error.name === "CatalogTimeout") {
+        return fetchActiveGamesCatalogViaRest();
+      }
 
       console.warn("games catalog load with share_text failed; retrying without share_text:", firstResult.error);
       const retryResult = await runSelect(GAME_SELECT_COLUMNS);
