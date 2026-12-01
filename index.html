@@ -1301,6 +1301,8 @@
     };
     let currentSortMode = DEFAULT_SORT_MODE;
     let statsSortPromise = null;
+    let statsSortSnapshot = new Map();
+    let sortUpdateId = 0;
 
     function assignAddedOrder() {
       GAMES.forEach((game, index) => {
@@ -1338,33 +1340,26 @@
       return Number(a.addedOrder || 0) - Number(b.addedOrder || 0);
     }
 
-    function getCachedStat(game, key) {
-      const stats = gameStatsCache.get(game.slug);
-      return Number(stats?.[key] || 0);
+    function getSortStat(game, mode) {
+      const stats = statsSortSnapshot.get(game.slug);
+      const key = mode.startsWith("plays_") ? "totalPlayCount"
+        : game.slug === "chameleol" ? "clearerCount" : "playerCount";
+      const value = stats?.[key];
+      return Number.isSafeInteger(value) && value >= 0 ? value : null;
     }
 
     function getSortedGames() {
       const games = getVisibleGames();
-
-      games.sort((a, b) => {
-        switch (currentSortMode) {
-          case "newest":
-            return compareByAddedOrder(b, a);
-          case "plays_desc":
-            return getCachedStat(b, "totalPlayCount") - getCachedStat(a, "totalPlayCount") || compareByAddedOrder(a, b);
-          case "plays_asc":
-            return getCachedStat(a, "totalPlayCount") - getCachedStat(b, "totalPlayCount") || compareByAddedOrder(a, b);
-          case "players_desc":
-            return getCachedStat(b, "playerCount") - getCachedStat(a, "playerCount") || compareByAddedOrder(a, b);
-          case "players_asc":
-            return getCachedStat(a, "playerCount") - getCachedStat(b, "playerCount") || compareByAddedOrder(a, b);
-          case "added":
-          default:
-            return compareByAddedOrder(a, b);
-        }
+      return games.sort((a, b) => {
+        if (currentSortMode === "newest") return compareByAddedOrder(b, a);
+        const tie = compareByAddedOrder(a, b);
+        if (!isStatsSortMode(currentSortMode)) return tie;
+        const left = getSortStat(a, currentSortMode);
+        const right = getSortStat(b, currentSortMode);
+        if (left === null) return right === null ? tie : 1;
+        if (right === null) return -1;
+        return (currentSortMode.endsWith("_asc") ? left - right : right - left) || tie;
       });
-
-      return games;
     }
 
     function sortGameCards() {
@@ -1390,18 +1385,22 @@
     }
 
     function normalizeStats(stats) {
-      const totalPlayCount = Number(stats?.total_play_count ?? stats?.totalPlayCount ?? 0);
-      const playerCount = Number(stats?.player_count ?? stats?.playerCount ?? 0);
-
-      return {
-        totalPlayCount: Number.isFinite(totalPlayCount) ? totalPlayCount : 0,
-        playerCount: Number.isFinite(playerCount) ? playerCount : 0
+      const count = (value) => {
+        const n = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+        return Number.isSafeInteger(n) && n >= 0 ? n : null;
       };
+      const totalPlayCount = count(stats?.total_play_count ?? stats?.totalPlayCount);
+      const playerCount = count(stats?.player_count ?? stats?.playerCount);
+      return totalPlayCount === null || playerCount === null ? null : { totalPlayCount, playerCount };
     }
 
     function applySortStatus() {
       const label = sortLabels[currentSortMode];
-      setSortStatus(`${label}で表示しています。`);
+      const unknown = !popularView && isStatsSortMode(currentSortMode)
+        ? getVisibleGames().filter(game => getSortStat(game, currentSortMode) === null).length : 0;
+      setSortStatus(unknown
+        ? `${label}で表示しています。未取得の${unknown}件は末尾に表示します。`
+        : `${label}で表示しています。`);
     }
 
     async function waitForSupabaseSetup() {
@@ -1486,7 +1485,7 @@
 
     async function fetchSingleGameStats(slug) {
       const normalizedSlug = cleanText(slug);
-      if (!normalizedSlug) return { totalPlayCount: 0, playerCount: 0 };
+      if (!normalizedSlug) return null;
       if (normalizedSlug === "chameleol") {
         try {
           const { reader } = await import("./chameleol-ranking.js?v=20261121-ta-v1");
@@ -1502,7 +1501,7 @@
             return null;
           }
           const stats = normalizeStats(row);
-          singleStatsCache.set(normalizedSlug, stats);
+          if (stats) singleStatsCache.set(normalizedSlug, stats);
           return stats;
         } catch (error) {
           console.error("Game stats error:", error);
@@ -1513,7 +1512,7 @@
         try {
           const { inuboStats } = await import("./inubo-data.js");
           const stats = normalizeStats(await inuboStats());
-          singleStatsCache.set(normalizedSlug, stats);
+          if (stats) singleStatsCache.set(normalizedSlug, stats);
           return stats;
         } catch {
           return null;
@@ -1529,15 +1528,16 @@
         const rpcName = normalizedSlug.startsWith("faitofuraito_")
           ? "get_faitofuraito_play_stats_v1"
           : "get_game_play_stats";
-        const { data, error } = await supabaseClient.rpc(rpcName, {
-          p_game_slug: normalizedSlug
-        });
+        const { data, error } = await withCatalogDeadline((signal) => {
+          const query = supabaseClient.rpc(rpcName, { p_game_slug: normalizedSlug });
+          return signal && typeof query.abortSignal === "function" ? query.abortSignal(signal) : query;
+        }, SUPABASE_REST_TIMEOUT_MS);
 
         if (error) throw error;
 
-        const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
+        const row = Array.isArray(data) && data.length === 1 ? data[0] : null;
         const stats = normalizeStats(row);
-        singleStatsCache.set(normalizedSlug, stats);
+        if (stats) singleStatsCache.set(normalizedSlug, stats);
         return stats;
       } catch (error) {
         console.error("game stats error:", normalizedSlug, error);
@@ -1548,12 +1548,12 @@
     }
 
     async function fetchGameStats(game) {
-      if (!game) return { totalPlayCount: 0, playerCount: 0 };
+      if (!game) return null;
       if (game.slug === "chameleol") return fetchSingleGameStats(game.slug);
       if (gameStatsCache.has(game.slug)) return gameStatsCache.get(game.slug);
       const slugs = getStatsSlugs(game);
       const statsList = await Promise.all(slugs.map((slug) => fetchSingleGameStats(slug)));
-      if (statsList.some((item) => item === null)) return null;
+      if (!statsList.length || statsList.some((item) => item === null)) return null;
       const stats = statsList.reduce(
         (total, item) => {
           total.totalPlayCount += Number(item?.totalPlayCount || 0);
@@ -1580,28 +1580,31 @@
     async function ensureStatsForSort() {
       if (statsSortPromise) return statsSortPromise;
 
-      statsSortPromise = Promise.all(
-        GAMES.map(async (game) => {
-          const stats = await fetchGameStats(game);
-          applyStatsToCard(game, stats);
-          return stats;
-        })
-      ).finally(() => {
+      statsSortPromise = Promise.all(GAMES.map(async (game) => {
+        try {
+          const stats = await withCatalogDeadline(() => fetchGameStats(game), SUPABASE_REST_TIMEOUT_MS);
+          if (stats) applyStatsToCard(game, stats);
+          return [game.slug, stats];
+        } catch {
+          return [game.slug, null];
+        }
+      })).finally(() => {
         statsSortPromise = null;
       });
-
       return statsSortPromise;
     }
 
     async function applySortMode(mode) {
+      const updateId = ++sortUpdateId;
       currentSortMode = Object.hasOwn(sortLabels, mode) ? mode : DEFAULT_SORT_MODE;
 
       if (isStatsSortMode(currentSortMode)) {
         setSortBusy(true);
-        await ensureStatsForSort();
-        setSortBusy(false);
+        const entries = await ensureStatsForSort();
+        if (updateId !== sortUpdateId) return;
+        statsSortSnapshot = new Map(entries);
       }
-
+      setSortBusy(false);
       sortGameCards();
       applySortStatus();
     }
