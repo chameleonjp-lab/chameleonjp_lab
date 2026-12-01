@@ -3449,6 +3449,31 @@
       `;
     }
 
+    const DETAIL_RANKING_READ_TIMEOUT_MS = 8000;
+
+    async function readDetailRankingPage(makeQuery) {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      let timer;
+      try {
+        const deadline = new Promise((_, reject) => {
+          timer = window.setTimeout(() => {
+            reject(new Error("Ranking page read timed out"));
+            controller?.abort();
+          }, DETAIL_RANKING_READ_TIMEOUT_MS);
+        });
+        return await Promise.race([
+          deadline,
+          Promise.resolve().then(() => {
+            const query = makeQuery();
+            return controller && typeof query.abortSignal === "function"
+              ? query.abortSignal(controller.signal) : query;
+          })
+        ]);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
     function loadRankingPanel(container, game, tab, renderRows, stats, token) {
       const panel = container.parentElement;
       const pager = panel.querySelector("[data-ranking-pager]");
@@ -3472,12 +3497,12 @@
           await waitForSupabaseSetup();
           if (token !== currentLoadToken) return;
           if (!supabaseClient || isKeyUnset) throw new Error("Ranking client unavailable");
-          const { data, error } = await supabaseClient.rpc("lab_ranking_page_v1", {
+          const { data, error } = await readDetailRankingPage(() => supabaseClient.rpc("lab_ranking_page_v1", {
             p_game_slug: game.slug,
             p_tab: tab,
             p_offset: targetOffset,
             p_limit: DETAIL_PAGE_SIZE + 1
-          });
+          }));
           if (token !== currentLoadToken) return;
           if (error) throw error;
           if (!Array.isArray(data) || data.length > DETAIL_PAGE_SIZE + 1) throw new Error("Invalid ranking page");
