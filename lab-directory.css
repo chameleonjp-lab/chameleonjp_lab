@@ -207,4 +207,5 @@ html:has(.game-dialog[open]) { overflow: hidden; }
 .guide li p { line-height: 1.65; }
 .guide h3 a, .guide-nav a, .guide .ranking-link { display: inline-flex; align-items: center; min-height: 44px; }
 .guide h3 a { font-size: 18px; text-underline-offset: 3px; }
+.guide-cover { width: clamp(80px, 22vw, 136px); height: auto; margin-inline-end: 12px; border-radius: 6px; }
 .guide .ranking-link { font-size: 13px; color: var(--muted); }

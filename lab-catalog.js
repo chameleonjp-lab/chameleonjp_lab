@@ -186,7 +186,7 @@ const LabCatalog = (() => {
   }
 
   const areas = {
-    action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu uchikaeru yume_wo_mitandakedosa".split(" ") },
+    action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu uchikaeru yume_wo_mitandakedosa".split(" ") },
     puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
     timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
   };

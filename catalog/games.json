@@ -989,6 +989,27 @@
       "submission_mode": "shared",
       "score_min": 0,
       "score_max": 2147483647
+    },
+    {
+      "display_order": 69,
+      "game_slug": "mojisu_mahou",
+      "title": "文字数魔法",
+      "game_url": "https://chameleonjp-lab.github.io/mojisu_mahou/",
+      "description": "冒険ごとに詠唱を選び、その魔法で塔の10ウェーブを生き抜く。",
+      "share_text": "文字数魔法",
+      "release_date": "2026-12-01",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "点",
+      "score_scale": 1,
+      "score_decimals": 0,
+      "score_label": "スコア",
+      "first_score_label": "初回スコア",
+      "best_score_label": "自己ベスト",
+      "is_active": true,
+      "submission_mode": "shared",
+      "score_min": 0,
+      "score_max": 16700
     }
   ]
 }

@@ -19,7 +19,7 @@
   <script src="./i18n/ranking.js?v=20261201-elevator"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=20261128-sabasaba"></script>
+  <script src="./i18n/games-3.js?v=20261202-mojisu"></script>
   <script src="./i18n/extras.js?v=20261120-15lang"></script>
   <script src="./i18n/hall.js?v=20261120-15lang"></script>
   <script src="./i18n/runtime.js?v=20261127-ranking-pages"></script>
@@ -198,6 +198,16 @@
       line-height: 1.35;
       overflow-wrap: anywhere;
     }
+
+    .summary-cover {
+      float: inline-end;
+      width: min(36%, 208px);
+      height: auto;
+      margin: 0 0 10px 12px;
+      border-radius: 8px;
+    }
+
+    .summary-cover ~ .stats { clear: both; }
 
     .summary-description {
       margin: 8px 0 0;
@@ -2319,6 +2329,36 @@
             "difficultyLabel": ""
           }
         ]
+      },
+      {
+        "pageSlug": "mojisu_mahou",
+        "title": "文字数魔法",
+        "url": "https://chameleonjp-lab.github.io/mojisu_mahou/",
+        "description": "冒険ごとに詠唱を選び、その魔法で塔の10ウェーブを生き抜く。",
+        "shareText": "文字数魔法",
+        "defaultDifficultyKey": "main",
+        "difficulties": [
+          {
+            "displayOrder": 69,
+            "slug": "mojisu_mahou",
+            "title": "文字数魔法",
+            "url": "https://chameleonjp-lab.github.io/mojisu_mahou/",
+            "description": "冒険ごとに詠唱を選び、その魔法で塔の10ウェーブを生き抜く。",
+            "shareText": "文字数魔法",
+            "releaseDate": "2026-12-01",
+            "topRanking": "best",
+            "scoreOrder": "desc",
+            "scoreUnit": "点",
+            "scoreScale": 1,
+            "scoreDecimals": 0,
+            "scoreLabel": "スコア",
+            "firstScoreLabel": "初回スコア",
+            "bestScoreLabel": "自己ベスト",
+            "isActive": true,
+            "key": "main",
+            "difficultyLabel": ""
+          }
+        ]
       }
 ];
 
@@ -2751,7 +2791,7 @@
 
     function buildShareMessage(page) {
       let shareText = cleanText(page.shareText) || `${page.title || ""}\n${page.description || ""}`.trim();
-      if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark") && window.LabI18n) {
+      if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark" || page.pageSlug === "mojisu_mahou") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = cleanText(page.url);
@@ -2930,6 +2970,7 @@
 
       contentAreaEl.innerHTML = `
         <section class="summary-card">
+          ${game.slug === "mojisu_mahou" ? '<img class="summary-cover" src="https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg" width="1200" height="630" alt="" decoding="async" />' : ''}
           <h2 class="summary-title">${escapeHtml(page.title)}</h2>
           <p class="summary-description">${escapeHtml(cleanText(game.description) || cleanText(page.description) || "説明は準備中です。")}</p>
           <div class="badge-row">

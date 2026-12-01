@@ -13,11 +13,12 @@ export const OLD_IRONARABE_URL = 'https://chameleonjp.codeberg.page/ironarabe/';
 // The Chameleol, Inubo, Ikagetto, Jungle Gym Tag and Medjed additions were checked against every prior catalog row.
 // The Medjed URL casing change and the verified Songen 3 Online addition are included.
 // The Galaxy Shark and grouped Sabasaba entries were checked against every prior catalog row.
+// The Spellweaver entry was checked against every prior catalog row.
 // Literal fingerprints keep this check usable in a shallow checkout.
 const baseline = {
-  'catalog/games.json': { hash: '8075e47e81e2ec0129e65f423d3049df024a5cba8297d54b090a755de57968ce', occurrences: 2 },
-  'index.html': { hash: '2b5ba18da063533fbe69c9b974872744a8840aa9b0fb48e28a5c3660c68ff8de', occurrences: 2 },
-  'ranking.html': { hash: '16b43c469be8ffd3dc52d7e21edde8281370ba74cd94f7dd5da59c07bfaee964', occurrences: 4 }
+  'catalog/games.json': { hash: 'bd0dbffce006516f61a21ee1cb6ab8fb11bdffb9792ae7fcd97ffcef331788a7', occurrences: 2 },
+  'index.html': { hash: 'fffaab5fde2aaf5e3dc2213bd0bf327d68367abb3a9b1c3fb6edc1a802a79ca0', occurrences: 2 },
+  'ranking.html': { hash: 'ef3ba98a22c98ee2661cc15492c445781fc777992dc3acd8d81249791309da2b', occurrences: 4 }
 };
 
 function inlineArray(source, marker) {

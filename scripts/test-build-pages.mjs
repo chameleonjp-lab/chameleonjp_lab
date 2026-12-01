@@ -175,3 +175,17 @@ test('static directory follows active modes, moved URLs and escaped catalog text
   assert.equal(html, renderGuide(html, index, rows));
   assert.doesNotMatch(renderGuide(html, index, []), /itemtype="https:\/\/schema.org\/VideoGame"/);
 });
+
+test('Spellweaver keeps its linked artwork when the published directory is regenerated', async () => {
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  const [index, guide, catalog] = await Promise.all(['index.html', 'games.html', 'catalog/games.json'].map(source));
+  const game = JSON.parse(catalog).games.find(row => row.game_slug === 'mojisu_mahou');
+  const entry = html => html.match(/<h3 id="title-mojisu_mahou">[^]*?<\/li>/)?.[0];
+  const card = entry(renderGuide(guide, index, [game]));
+  assert.equal(card, entry(guide));
+  assert.ok(card.includes(`href="${game.game_url}"`));
+  assert.ok(card.includes(`src="${game.game_url}assets/share-mage.jpg"`));
+  assert.ok(card.includes('ranking.html?game=mojisu_mahou'));
+  assert.equal(entry(renderGuide(guide, index, [{ ...game, is_active: false }])), undefined);
+});
