@@ -2485,17 +2485,41 @@
       };
     }
 
+    const DETAIL_METADATA_TIMEOUT_MS = 4000;
+
+    async function readDetailMetadata(read) {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      let timer;
+      let expired = false;
+      try {
+        const deadline = new Promise((_, reject) => {
+          timer = window.setTimeout(() => {
+            expired = true;
+            reject(new Error("Ranking metadata read timed out"));
+            controller?.abort();
+          }, DETAIL_METADATA_TIMEOUT_MS);
+        });
+        return await Promise.race([deadline, (async () => {
+          await waitForSupabaseSetup();
+          if (expired || !supabaseClient) return { data: null, error: null };
+          const query = read();
+          return controller && typeof query.abortSignal === "function"
+            ? query.abortSignal(controller.signal) : query;
+        })()]);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
     async function fetchGameRow(slug) {
       if (isKeyUnset) return null;
-      await waitForSupabaseSetup();
-      if (!supabaseClient) return null;
 
-      const runSelect = (columns) => supabaseClient
+      const runSelect = (columns) => readDetailMetadata(() => supabaseClient
         .from("games")
         .select(columns)
         .eq("game_slug", slug)
         .eq("is_active", true)
-        .maybeSingle();
+        .maybeSingle());
 
       const firstResult = await runSelect(GAME_SELECT_COLUMNS_WITH_SHARE_TEXT);
       if (!firstResult.error) return firstResult.data || null;
@@ -2609,17 +2633,13 @@
 
       if (game.slug === "chameleol" || isKeyUnset) return fallback;
 
-      await waitForSupabaseSetup();
-
-      if (!supabaseClient) return fallback;
-
       try {
-        const { data, error } = await supabaseClient
+        const { data, error } = await readDetailMetadata(() => supabaseClient
           .from("games")
           .select("game_slug, score_order, score_unit, score_scale, score_decimals, score_label, first_score_label, best_score_label")
           .eq("game_slug", game.slug)
           .eq("is_active", true)
-          .maybeSingle();
+          .maybeSingle());
 
         if (error || !data) {
           if (error) console.warn("games metadata load error:", error);
@@ -2837,7 +2857,6 @@
 
       // The direct Chameleol link has local metadata and its own verified ranking reader.
       if (requestedSlug !== "chameleol") {
-        await waitForSupabaseSetup();
         try {
           const supabaseResolved = await resolveGameFromSupabase(requestedSlug, requestedDifficulty);
           if (supabaseResolved) return supabaseResolved;
