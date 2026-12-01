@@ -29,7 +29,7 @@
   <script src="./i18n/ranking.js?v=20261126-junglegym-live"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=20261128-sabasaba"></script>
+  <script src="./i18n/games-3.js?v=20261202-mojisu"></script>
   <script src="./i18n/extras.js?v=20261130-summary"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
@@ -1179,6 +1179,29 @@
         "statsSlugs": [
           "galaxy_shark"
         ]
+      },
+      {
+        "displayOrder": 69,
+        "slug": "mojisu_mahou",
+        "title": "文字数魔法",
+        "url": "https://chameleonjp-lab.github.io/mojisu_mahou/",
+        "description": "冒険ごとに詠唱を選び、その魔法で塔の10ウェーブを生き抜く。",
+        "shareText": "文字数魔法",
+        "releaseDate": "2026-12-01",
+        "topRanking": "best",
+        "scoreOrder": "desc",
+        "scoreUnit": "点",
+        "scoreScale": 1,
+        "scoreDecimals": 0,
+        "scoreLabel": "スコア",
+        "firstScoreLabel": "初回スコア",
+        "bestScoreLabel": "自己ベスト",
+        "isActive": true,
+        "rankingSlug": "mojisu_mahou",
+        "detailSlug": "mojisu_mahou",
+        "statsSlugs": [
+          "mojisu_mahou"
+        ]
       }
 ];
 
@@ -1262,7 +1285,8 @@
       ["junglegym_onigokko/", "assets/junglegym-social-v1.jpg"],
       ["medjedshin_ha_mamotteru/", "assets/social-card-v1.jpg"],
       ["songen_wo_kakeyouka3/", "assets/social-duel-20261127.jpg"],
-      ["galaxy_shark/", "ogp.jpg"]
+      ["galaxy_shark/", "ogp.jpg"],
+      ["mojisu_mahou/", "assets/share-mage.jpg"]
     ]);
     const CODEBERG_THUMBNAIL_BASE = "https://chameleonjp.codeberg.page/";
     // Keep each canonical Codeberg game link; reuse its verified public share image.
@@ -1809,7 +1833,7 @@
 
     function buildShareMessage(item) {
       let shareText = cleanText(item.shareText) || `${item.title || ""}\n${item.description || ""}`.trim();
-      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark") && window.LabI18n) {
+      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = cleanText(item.url);
@@ -1930,7 +1954,7 @@
     }
 
     const gameSymbols = new Map([
-      ["galaxy_shark", "🦈"], ["songen_wo_kakeyouka3_online", "🥊"], ["medjedshin_ha_mamotteru", "👁️"],
+      ["mojisu_mahou", "⚡"], ["galaxy_shark", "🦈"], ["songen_wo_kakeyouka3_online", "🥊"], ["medjedshin_ha_mamotteru", "👁️"],
       ["junglegym_onigokko", "🛝"], ["ikagetto", "🦑"], ["inubo", "🛹"], ["chameleol", "🦎"],
       ["faitofuraito", "✈️"], ["sainome_300_seconds", "🎲"], ["tomatoku_competition_v1", "🍅"],
       ["goriragouu", "🦍"], ["ironarabe", "🎨"], ["songen_wo_kakeyouka2", "🥊"], ["koroshine", "🌰"],
