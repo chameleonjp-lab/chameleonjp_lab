@@ -189,3 +189,26 @@ test('Spellweaver keeps its linked artwork when the published directory is regen
   assert.ok(card.includes('ranking.html?game=mojisu_mahou'));
   assert.equal(entry(renderGuide(guide, index, [{ ...game, is_active: false }])), undefined);
 });
+
+test('home loads the current catalog and combines both Elevator Jump modes into one card', async () => {
+  const { createHash } = await import('node:crypto');
+  const { default: catalog } = await import('../lab-catalog.js');
+  const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  const [index, script, data] = await Promise.all(['index.html', 'lab-catalog.js', 'catalog/games.json'].map(source));
+  const version = createHash('sha256').update(script).digest('hex').slice(0, 12);
+  const url = './lab-catalog.js?v=' + version;
+  assert.ok(index.includes('href="' + url + '" as="script"'));
+  assert.ok(index.includes('<script src="' + url + '"></script>'));
+  const cards = JSON.parse(index.match(/let GAMES = (\[[\s\S]*?\n\]);/)[1]);
+  const rows = JSON.parse(data).games.filter(row => row.game_url === 'https://chameleonjp-lab.github.io/elevator_jump/');
+  assert.equal(rows.length, 2);
+  const otherModes = cards.find(game => game.slug === 'sabasaba');
+  for (const games of [cards, catalog.buildGamesFromRows(rows, otherModes),
+      catalog.buildGamesFromRows([...rows].reverse(), otherModes)]) {
+    const elevator = games.filter(game => game.url === rows[0].game_url);
+    assert.equal(elevator.length, 1);
+    assert.equal(elevator[0].title, 'エレベータージャンプ');
+    assert.deepEqual(elevator[0].statsSlugs, rows.map(row => row.game_slug));
+    assert.equal(catalog.detailUrlFor(elevator[0]), '/chameleonjp_lab/ranking.html?game=elevator_jump');
+  }
+});
