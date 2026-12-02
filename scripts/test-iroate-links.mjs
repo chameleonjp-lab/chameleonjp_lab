@@ -14,11 +14,12 @@ export const OLD_IROATE_URL = 'https://chameleonjp.codeberg.page/iroate/';
 // The Medjed URL casing change and the verified Songen 3 Online addition are included.
 // The Galaxy Shark and grouped Sabasaba entries were checked against every prior catalog row.
 // The Spellweaver entry was checked against every prior catalog row.
+// The two Elevator Jump modes were added after checking every prior catalog row.
 // Literal fingerprints keep this check usable in a shallow checkout.
 const baseline = {
-  'catalog/games.json': { hash: 'd07090f161f2288691f33ab155b6c77a86c13fef3bc34e15b5a9c649e311a1d7', occurrences: 2 },
-  'index.html': { hash: '818f860a29139cb4c43b578e769cbcbdb5920c200877e1b8741ce750759a16ae', occurrences: 2 },
-  'ranking.html': { hash: '1cd61649b9582f291d23beb33cacc1307b4d98b7726e1363807b5c06a7b42227', occurrences: 4 }
+  'catalog/games.json': { hash: '3b309a4d49b5d618bbfed0a32421145c75044ba3fce84b1799ff617388c8bc74', occurrences: 2 },
+  'index.html': { hash: 'cb117666590b14850fc24f0b48aeb3feddd433ec6f6261f9bcd2b2cf9e8d227f', occurrences: 2 },
+  'ranking.html': { hash: '39b880092a664bb5b8e2a175131828874ebddbafbc08361c7aa706e6e15e91f9', occurrences: 4 }
 };
 
 function inlineArray(source, marker) {
