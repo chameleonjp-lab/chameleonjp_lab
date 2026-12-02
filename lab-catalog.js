@@ -125,6 +125,16 @@ const LabCatalog = (() => {
         return;
       }
 
+      const elevatorModes = ["elevator_jump_normal_ej6_lift5", "elevator_jump_hard_ej6_lift5"];
+      if (elevatorModes.includes(slug)) {
+        const statsSlugs = elevatorModes.filter(mode => bySlug.has(mode));
+        const base = rowToGame(bySlug.get(statsSlugs[0]));
+        games.push({ ...base, slug: "elevator_jump", title: "エレベータージャンプ",
+          detailSlug: "elevator_jump", rankingSlug: base.slug, statsSlugs });
+        statsSlugs.forEach(mode => used.add(mode));
+        return;
+      }
+
       if (slug === "faitofuraito_normal" || slug === "faitofuraito_easy") {
         const normal = bySlug.get("faitofuraito_normal") || row;
         const base = rowToGame(normal);
@@ -188,7 +198,7 @@ const LabCatalog = (() => {
   const areas = {
     action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu uchikaeru yume_wo_mitandakedosa".split(" ") },
     puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
-    timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
+    timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou elevator_jump hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
   };
   const areaByGame = new Map(Object.entries(areas).flatMap(([area, entry]) =>
     entry.games.map(key => [key, area])));

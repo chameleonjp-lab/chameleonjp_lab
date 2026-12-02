@@ -1010,6 +1010,48 @@
       "submission_mode": "shared",
       "score_min": 0,
       "score_max": 16700
+    },
+    {
+      "display_order": 70,
+      "game_slug": "elevator_jump_normal_ej6_lift5",
+      "title": "エレベータージャンプ（ノーマル）",
+      "game_url": "https://chameleonjp-lab.github.io/elevator_jump/",
+      "description": "落下するかごの中。跳べるのは、一度だけ。",
+      "share_text": "エレベータージャンプ",
+      "release_date": "2026-12-01",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "点",
+      "score_scale": 1,
+      "score_decimals": 0,
+      "score_label": "スコア",
+      "first_score_label": "初回スコア",
+      "best_score_label": "自己ベスト",
+      "is_active": true,
+      "submission_mode": "verified",
+      "score_min": 0,
+      "score_max": 6300
+    },
+    {
+      "display_order": 71,
+      "game_slug": "elevator_jump_hard_ej6_lift5",
+      "title": "エレベータージャンプ（ハード）",
+      "game_url": "https://chameleonjp-lab.github.io/elevator_jump/",
+      "description": "落下するかごの中。跳べるのは、一度だけ。",
+      "share_text": "エレベータージャンプ",
+      "release_date": "2026-12-01",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "点",
+      "score_scale": 1,
+      "score_decimals": 0,
+      "score_label": "スコア",
+      "first_score_label": "初回スコア",
+      "best_score_label": "自己ベスト",
+      "is_active": true,
+      "submission_mode": "verified",
+      "score_min": 0,
+      "score_max": 6300
     }
   ]
 }

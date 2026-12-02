@@ -34,7 +34,7 @@
   <script src="./i18n/ranking.js?v=20261126-junglegym-live"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=20261202-mojisu"></script>
+  <script src="./i18n/games-3.js?v=20261202-elevator"></script>
   <script src="./i18n/extras.js?v=20261130-summary"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
@@ -1207,6 +1207,30 @@
         "statsSlugs": [
           "mojisu_mahou"
         ]
+      },
+      {
+        "displayOrder": 70,
+        "slug": "elevator_jump",
+        "title": "エレベータージャンプ",
+        "url": "https://chameleonjp-lab.github.io/elevator_jump/",
+        "description": "落下するかごの中。跳べるのは、一度だけ。",
+        "shareText": "エレベータージャンプ",
+        "releaseDate": "2026-12-01",
+        "topRanking": "best",
+        "scoreOrder": "desc",
+        "scoreUnit": "点",
+        "scoreScale": 1,
+        "scoreDecimals": 0,
+        "scoreLabel": "スコア",
+        "firstScoreLabel": "初回スコア",
+        "bestScoreLabel": "自己ベスト",
+        "isActive": true,
+        "rankingSlug": "elevator_jump_normal_ej6_lift5",
+        "detailSlug": "elevator_jump",
+        "statsSlugs": [
+          "elevator_jump_normal_ej6_lift5",
+          "elevator_jump_hard_ej6_lift5"
+        ]
       }
 ];
 
@@ -1291,6 +1315,7 @@
       ["medjedshin_ha_mamotteru/", "assets/social-card-v1.jpg"],
       ["songen_wo_kakeyouka3/", "assets/social-duel-20261127.jpg"],
       ["galaxy_shark/", "ogp.jpg"],
+      ["elevator_jump/", "images/share.jpg"],
       ["mojisu_mahou/", "assets/share-mage.jpg"]
     ]);
     const CODEBERG_THUMBNAIL_BASE = "https://chameleonjp.codeberg.page/";
@@ -1838,7 +1863,7 @@
 
     function buildShareMessage(item) {
       let shareText = cleanText(item.shareText) || `${item.title || ""}\n${item.description || ""}`.trim();
-      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou") && window.LabI18n) {
+      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou" || item.slug === "elevator_jump") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = cleanText(item.url);

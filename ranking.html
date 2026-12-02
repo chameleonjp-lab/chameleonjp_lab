@@ -19,7 +19,7 @@
   <script src="./i18n/ranking.js?v=20261201-elevator"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=20261202-mojisu"></script>
+  <script src="./i18n/games-3.js?v=20261202-elevator"></script>
   <script src="./i18n/extras.js?v=20261120-15lang"></script>
   <script src="./i18n/hall.js?v=20261120-15lang"></script>
   <script src="./i18n/runtime.js?v=20261127-ranking-pages"></script>
@@ -2359,6 +2359,56 @@
             "difficultyLabel": ""
           }
         ]
+      },
+      {
+        "pageSlug": "elevator_jump",
+        "title": "エレベータージャンプ",
+        "url": "https://chameleonjp-lab.github.io/elevator_jump/",
+        "description": "落下するかごの中。跳べるのは、一度だけ。",
+        "shareText": "エレベータージャンプ",
+        "defaultDifficultyKey": "normal",
+        "difficulties": [
+          {
+            "displayOrder": 70,
+            "slug": "elevator_jump_normal_ej6_lift5",
+            "title": "エレベータージャンプ（ノーマル）",
+            "url": "https://chameleonjp-lab.github.io/elevator_jump/",
+            "description": "落下するかごの中。跳べるのは、一度だけ。",
+            "shareText": "エレベータージャンプ",
+            "releaseDate": "2026-12-01",
+            "topRanking": "best",
+            "scoreOrder": "desc",
+            "scoreUnit": "点",
+            "scoreScale": 1,
+            "scoreDecimals": 0,
+            "scoreLabel": "スコア",
+            "firstScoreLabel": "初回スコア",
+            "bestScoreLabel": "自己ベスト",
+            "isActive": true,
+            "key": "normal",
+            "difficultyLabel": "ノーマル"
+          },
+          {
+            "displayOrder": 71,
+            "slug": "elevator_jump_hard_ej6_lift5",
+            "title": "エレベータージャンプ（ハード）",
+            "url": "https://chameleonjp-lab.github.io/elevator_jump/",
+            "description": "落下するかごの中。跳べるのは、一度だけ。",
+            "shareText": "エレベータージャンプ",
+            "releaseDate": "2026-12-01",
+            "topRanking": "best",
+            "scoreOrder": "desc",
+            "scoreUnit": "点",
+            "scoreScale": 1,
+            "scoreDecimals": 0,
+            "scoreLabel": "スコア",
+            "firstScoreLabel": "初回スコア",
+            "bestScoreLabel": "自己ベスト",
+            "isActive": true,
+            "key": "hard",
+            "difficultyLabel": "ハード"
+          }
+        ]
       }
 ];
 
@@ -2602,7 +2652,7 @@
 
     async function resolveGroupedGameFromSupabase(requestedSlug, requestedDifficulty) {
       const fallbackPage = findPageBySlug(requestedSlug);
-      if (fallbackPage?.pageSlug === "sabasaba") {
+      if (fallbackPage && ["sabasaba", "elevator_jump"].includes(fallbackPage.pageSlug)) {
         const modes = fallbackPage.difficulties.map(({ slug, key, difficultyLabel }) => ({ slug, key, label: difficultyLabel }));
         const rows = await Promise.all(modes.map(({ slug }) => fetchGameRow(slug)));
         const page = buildGroupedPage(fallbackPage.pageSlug, fallbackPage.title, rows, modes, fallbackPage.defaultDifficultyKey);
@@ -2791,7 +2841,7 @@
 
     function buildShareMessage(page) {
       let shareText = cleanText(page.shareText) || `${page.title || ""}\n${page.description || ""}`.trim();
-      if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark" || page.pageSlug === "mojisu_mahou") && window.LabI18n) {
+      if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark" || page.pageSlug === "mojisu_mahou" || page.pageSlug === "elevator_jump") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = cleanText(page.url);
@@ -2970,6 +3020,7 @@
 
       contentAreaEl.innerHTML = `
         <section class="summary-card">
+          ${page.pageSlug === "elevator_jump" ? '<img class="summary-cover" src="https://chameleonjp-lab.github.io/elevator_jump/images/share.jpg" width="1200" height="630" alt="" decoding="async" />' : ''}
           ${game.slug === "mojisu_mahou" ? '<img class="summary-cover" src="https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg" width="1200" height="630" alt="" decoding="async" />' : ''}
           <h2 class="summary-title">${escapeHtml(page.title)}</h2>
           <p class="summary-description">${escapeHtml(cleanText(game.description) || cleanText(page.description) || "説明は準備中です。")}</p>
@@ -3769,41 +3820,6 @@
           apiKey: getSupabasePublishableKey(),
           share: () => shareGame(page)
         });
-        return;
-      }
-
-      // This game has a public result link before its score submission opens.
-      if (gameSlug === "elevator_jump") {
-        const difficulty = params.get("difficulty") === "hard" ? "ハード" : "ノーマル";
-        const title = "エレベータージャンプ 詳細ランキング";
-        pageTitleEl.textContent = title;
-        document.documentElement.dataset.labSourceTitle = title;
-        document.title = window.LabI18n.t(title);
-        pageLeadEl.textContent = difficulty;
-        contentAreaEl.innerHTML = `
-          <section class="ranking-card">
-            <p>ランキングの集計は準備中です。</p>
-            <div class="actions"><a class="button" href="https://chameleonjp-lab.github.io/elevator_jump/">ゲームで遊ぶ</a></div>
-          </section>`;
-        // Resolve the database identifiers from the registered game URL and
-        // the mode titles in its manifest. Submission can remain disabled.
-        const client = await waitForSupabaseSetup();
-        if (client) {
-          const { data, error } = await client.from("games").select(GAME_SELECT_COLUMNS)
-            .eq("game_url", "https://chameleonjp-lab.github.io/elevator_jump/")
-            .eq("is_active", true);
-          if (error) {
-            contentAreaEl.querySelector("p").textContent = "ランキングの取得に失敗しました。";
-          } else {
-            const modes = ["ノーマル", "ハード"].flatMap((label, index) => {
-              const row = data?.find(item => item.title === `エレベータージャンプ（${label}）`);
-              return row ? [{ slug: row.game_slug, key: index ? "hard" : "normal", label }] : [];
-            });
-            const page = buildGroupedPage(gameSlug, "エレベータージャンプ", data || [], modes, "normal");
-            const selected = page?.difficulties.find(mode => mode.difficultyLabel === difficulty);
-            if (selected) await showGamePage(page, selected);
-          }
-        }
         return;
       }
 
