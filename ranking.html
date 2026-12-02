@@ -3379,7 +3379,8 @@
         const unregisteredEl = document.getElementById("unregisteredPlayCount");
         if (unregisteredEl) unregisteredEl.textContent = `名前未登録のプレイ回数：${formatNumber(unregisteredPlayCount)}回（ランキング対象外）`;
 
-        if (!isFlight && totalPlayCount <= 0 && playerCount <= 0) {
+        const isElevatorJump = findPageBySlug(game.slug)?.pageSlug === "elevator_jump";
+        if (!isFlight && !isElevatorJump && totalPlayCount <= 0 && playerCount <= 0) {
           setDetailStatsComingSoon(token);
           return { totalPlayCount, playerCount, unregisteredPlayCount };
         }
