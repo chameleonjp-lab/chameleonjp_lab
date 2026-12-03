@@ -17,6 +17,19 @@ export function mountMedjedRanking(host, { gameUrl, request, share }) {
   });
 }
 
+export function mountSantaRanking(host, { gameUrl, request, share }) {
+  mountPagedRanking(host, {
+    gameUrl, share, unit: ' pt', minScore: 0, maxScore: 88080,
+    board: async (_, offset, limit) => {
+      const rows = await request('santa_ranking_page_v1', {
+        p_game_slug: 'haken_no_santaclaus', p_rules_version: 'santa-manual-v6',
+        p_scenario_id: 'christmas-blocks-v5', p_offset: offset, p_limit: limit,
+      });
+      return rows.map(row => ({ rank: row.rank_no, display_name: row.display_name, score: row.score }));
+    },
+  });
+}
+
 function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], labels = [], unit, minScore, maxScore, showWave = false }) {
   const requested = new URL(location.href).searchParams.get('difficulty');
   let mode = modes.includes(requested) ? requested : modes[0];
@@ -25,8 +38,7 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
 
   host.innerHTML = `
     <section class="summary-card">
-      <div class="stats"><div class="stat-box"><span class="stat-label">プレイ回数</span>
-        <strong class="stat-value" id="jungle-plays">–</strong></div></div>
+      ${stats ? '<div class="stats"><div class="stat-box"><span class="stat-label">プレイ回数</span><strong class="stat-value" id="jungle-plays">–</strong></div></div>' : ''}
       <div class="actions">
         <a class="button link-callout" id="jungle-play">ゲームで遊ぶ</a>
         <button class="button secondary" type="button" id="jungle-share">シェア</button>
@@ -69,6 +81,7 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
   }
 
   async function loadStats() {
+    if (!stats) return;
     try {
       const [value] = await stats();
       if (!Number.isSafeInteger(value.total_play_count) || value.total_play_count < 0) throw new Error('Invalid play count');
