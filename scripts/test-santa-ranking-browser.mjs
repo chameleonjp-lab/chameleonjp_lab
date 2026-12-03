@@ -33,7 +33,7 @@ try {
   await page.locator('#jungle-retry').click();
   const items = page.locator('#jungle-board li');
   await items.first().waitFor();
-  assert.equal(await page.title(), 'Santa for Hire Rankings');
+  assert.equal(await page.title(), 'Santa on Shift · Leaderboard');
   assert.equal(await items.count(), 500);
   assert.equal(await items.first().locator('.player-name').textContent(), '<b>Santa</b>');
   assert.equal(await items.first().locator('b').count(), 0);
