@@ -38,8 +38,7 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
 
   host.innerHTML = `
     <section class="summary-card">
-      <div class="stats" ${stats ? '' : 'hidden'}><div class="stat-box"><span class="stat-label">プレイ回数</span>
-        <strong class="stat-value" id="jungle-plays">–</strong></div></div>
+      ${stats ? '<div class="stats"><div class="stat-box"><span class="stat-label">プレイ回数</span><strong class="stat-value" id="jungle-plays">–</strong></div></div>' : ''}
       <div class="actions">
         <a class="button link-callout" id="jungle-play">ゲームで遊ぶ</a>
         <button class="button secondary" type="button" id="jungle-share">シェア</button>
