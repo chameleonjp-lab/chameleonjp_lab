@@ -16,7 +16,7 @@
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
   <script src="./i18n/common.js?v=20261120-15lang"></script>
-  <script src="./i18n/ranking.js?v=20261204-santa-stats"></script>
+  <script src="./i18n/ranking.js?v=20261204-distance"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=20261202-elevator"></script>
@@ -2409,6 +2409,36 @@
             "difficultyLabel": "ハード"
           }
         ]
+      },
+      {
+        "pageSlug": "tsunawataru",
+        "title": "ツナワタル",
+        "url": "https://chameleonjp-lab.github.io/tsunawataru/",
+        "description": "一輪車で空の綱渡り。姿勢を戻しながら渡った距離を競います。",
+        "shareText": "ツナワタル",
+        "defaultDifficultyKey": "main",
+        "difficulties": [
+          {
+            "displayOrder": 72,
+            "slug": "tsunawataru",
+            "title": "ツナワタル",
+            "url": "https://chameleonjp-lab.github.io/tsunawataru/",
+            "description": "一輪車で空の綱渡り。姿勢を戻しながら渡った距離を競います。",
+            "shareText": "ツナワタル",
+            "releaseDate": "2026-12-03",
+            "topRanking": "best",
+            "scoreOrder": "desc",
+            "scoreUnit": "m",
+            "scoreScale": 100,
+            "scoreDecimals": 2,
+            "scoreLabel": "渡った距離",
+            "firstScoreLabel": "初回の距離",
+            "bestScoreLabel": "自己ベスト",
+            "isActive": true,
+            "key": "main",
+            "difficultyLabel": ""
+          }
+        ]
       }
 ];
 
@@ -2945,7 +2975,7 @@
       const requestedSlug = normalizeGameSlug(params.get("game"));
       const requestedDifficulty = params.get("difficulty");
 
-      // This direct game link works before the Lab lists it in the catalog.
+      // Resolve this game locally so its ranking also opens during a catalog outage.
       if (requestedSlug === "tsunawataru") {
         const game = rowToDifficulty({
           game_slug: "tsunawataru", title: "ツナワタル",

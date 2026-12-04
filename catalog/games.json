@@ -1052,6 +1052,27 @@
       "submission_mode": "verified",
       "score_min": 0,
       "score_max": 6300
+    },
+    {
+      "display_order": 72,
+      "game_slug": "tsunawataru",
+      "title": "ツナワタル",
+      "game_url": "https://chameleonjp-lab.github.io/tsunawataru/",
+      "description": "一輪車で空の綱渡り。姿勢を戻しながら渡った距離を競います。",
+      "share_text": "ツナワタル",
+      "release_date": "2026-12-03",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "m",
+      "score_scale": 100,
+      "score_decimals": 2,
+      "score_label": "渡った距離",
+      "first_score_label": "初回の距離",
+      "best_score_label": "自己ベスト",
+      "is_active": true,
+      "submission_mode": "verified",
+      "score_min": 0,
+      "score_max": 100000000
     }
   ]
 }

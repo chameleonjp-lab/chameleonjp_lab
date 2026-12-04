@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
-test('Tsunawataru records guest starts and named distances while the directory entry stays hidden', async () => {
+test('Tsunawataru preserves existing runs across publication and groups confirmed player identities', async () => {
   const db = await PGlite.create();
   try {
     await db.exec(await read('./fixtures/ironarabe-guest-db.sql'));
@@ -59,5 +59,28 @@ test('Tsunawataru records guest starts and named distances while the directory e
       [{ total_play_count: 4, player_count: 2 }]);
     assert.deepEqual((await db.query("select * from public.lab_ranking_page_v1('other-hidden','best',0,30)")).rows, []);
     await assert.rejects(db.query('select * from private.tsunawataru_named_runs_v1'), /permission denied/);
+    await db.exec('reset role');
+    await db.exec(await read('../docs/chameleonjp-lab/sql/tsunawataru-player-aliases-v1.sql'));
+    await db.exec(await read('../docs/chameleonjp-lab/sql/tsunawataru-publish.sql'));
+    assert.equal((await db.query("select is_active from public.games where game_slug='tsunawataru'")).rows[0].is_active, true);
+    await db.query('insert into private.tsunawataru_player_aliases_v1 values ($1,$2)', [other,player]);
+    await db.exec('set role anon');
+    assert.equal(await finish(three, player, 200), false);
+    assert.equal(await finish(three, other, 200), true);
+    const fourth = randomUUID();
+    assert.equal(await start(fourth, other, '同名'), true);
+    assert.equal(await finish(fourth, other, 250), true);
+    for (const tab of ['best','first','plays']) {
+      const merged = await board(tab);
+      assert.equal(merged.length, 1);
+      assert.deepEqual([merged[0].first_score, merged[0].best_score, merged[0].play_count], [166,250,4]);
+    }
+    const stranger = randomUUID(), fifth = randomUUID();
+    assert.equal(await start(fifth, stranger, '同名'), true);
+    assert.equal(await finish(fifth, stranger, 190), true);
+    assert.equal((await board('best')).length, 2);
+    assert.deepEqual((await db.query("select * from public.get_game_play_stats('tsunawataru')")).rows,
+      [{ total_play_count: 6, player_count: 2 }]);
+    await assert.rejects(db.query('select * from private.tsunawataru_player_aliases_v1'), /permission denied/);
   } finally { await db.close(); }
 });

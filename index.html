@@ -26,12 +26,12 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=282d7398f2fe" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=9b893d10f5b8" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
   <script src="./i18n/common.js?v=20261201-guide"></script>
-  <script src="./i18n/ranking.js?v=20261126-junglegym-live"></script>
+  <script src="./i18n/ranking.js?v=20261204-distance"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=20261202-elevator"></script>
@@ -160,7 +160,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=282d7398f2fe"></script>
+  <script src="./lab-catalog.js?v=9b893d10f5b8"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1231,6 +1231,29 @@
           "elevator_jump_normal_ej6_lift5",
           "elevator_jump_hard_ej6_lift5"
         ]
+      },
+      {
+        "displayOrder": 72,
+        "slug": "tsunawataru",
+        "title": "ツナワタル",
+        "url": "https://chameleonjp-lab.github.io/tsunawataru/",
+        "description": "一輪車で空の綱渡り。姿勢を戻しながら渡った距離を競います。",
+        "shareText": "ツナワタル",
+        "releaseDate": "2026-12-03",
+        "topRanking": "best",
+        "scoreOrder": "desc",
+        "scoreUnit": "m",
+        "scoreScale": 100,
+        "scoreDecimals": 2,
+        "scoreLabel": "渡った距離",
+        "firstScoreLabel": "初回の距離",
+        "bestScoreLabel": "自己ベスト",
+        "isActive": true,
+        "rankingSlug": "tsunawataru",
+        "detailSlug": "tsunawataru",
+        "statsSlugs": [
+          "tsunawataru"
+        ]
       }
 ];
 
@@ -1316,6 +1339,7 @@
       ["songen_wo_kakeyouka3/", "assets/social-duel-20261127.jpg"],
       ["galaxy_shark/", "ogp.jpg"],
       ["elevator_jump/", "images/share.jpg"],
+      ["tsunawataru/", "social/tsunawataru-home.jpg"],
       ["mojisu_mahou/", "assets/share-mage.jpg"]
     ]);
     const CODEBERG_THUMBNAIL_BASE = "https://chameleonjp.codeberg.page/";
