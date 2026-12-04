@@ -212,3 +212,10 @@ test('home loads the current catalog and combines both Elevator Jump modes into 
     assert.equal(catalog.detailUrlFor(elevator[0]), '/chameleonjp_lab/ranking.html?game=elevator_jump');
   }
 });
+
+test('unlisted Santa stays off the live and offline directories while its detail URL works', async () => {
+  const { default: catalog } = await import('../lab-catalog.js');
+  const santa = { slug: 'haken_no_santaclaus', isActive: true };
+  for (const live of [true, false]) assert.equal(catalog.isVisibleGame(santa, live), false);
+  assert.equal(catalog.detailUrlFor(santa), '/chameleonjp_lab/ranking.html?game=haken_no_santaclaus');
+});
