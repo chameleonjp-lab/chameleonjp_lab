@@ -1,6 +1,7 @@
 // Shared by the interactive directory and its static HTML edition.
 const LabCatalog = (() => {
   const HIDDEN_GAME_CARD_SLUGS = new Set([
+    "haken_no_santaclaus",
     "songen_wo_kakeyouka3"
   ]);
 

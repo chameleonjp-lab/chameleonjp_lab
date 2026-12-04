@@ -17,9 +17,15 @@ export function mountMedjedRanking(host, { gameUrl, request, share }) {
   });
 }
 
-export function mountSantaRanking(host, { gameUrl, request, share }) {
+export function mountSantaRanking(host, { gameUrl, request }) {
   mountPagedRanking(host, {
-    gameUrl, share, unit: ' pt', minScore: 0, maxScore: 88080,
+    stats: () => request('santa_play_stats_v1'),
+    gameUrl, explicitPlayLanguage: true, shareLabel: 'Xにシェア',
+    share: () => {
+      const query = new URLSearchParams({ text: document.title, url: gameUrl, hashtags: '派遣のサンタクロース' });
+      window.open('https://twitter.com/intent/tweet?' + query, '_blank', 'noopener,noreferrer');
+    },
+    unit: ' pt', minScore: 0, maxScore: 88080,
     board: async (_, offset, limit) => {
       const rows = await request('santa_ranking_page_v1', {
         p_game_slug: 'haken_no_santaclaus', p_rules_version: 'santa-manual-v6',
@@ -30,7 +36,7 @@ export function mountSantaRanking(host, { gameUrl, request, share }) {
   });
 }
 
-function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], labels = [], unit, minScore, maxScore, showWave = false }) {
+function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', explicitPlayLanguage = false, stats, board, modes = [], labels = [], unit, minScore, maxScore, showWave = false }) {
   const requested = new URL(location.href).searchParams.get('difficulty');
   let mode = modes.includes(requested) ? requested : modes[0];
   let page = 0;
@@ -38,10 +44,10 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
 
   host.innerHTML = `
     <section class="summary-card">
-      ${stats ? '<div class="stats"><div class="stat-box"><span class="stat-label">プレイ回数</span><strong class="stat-value" id="jungle-plays">–</strong></div></div>' : ''}
+      ${stats ? '<div class="stats"><div class="stat-box"><span class="stat-label">プレイ回数</span><strong class="stat-value" id="jungle-plays">–</strong><button class="button secondary" type="button" id="jungle-stats-retry" hidden>再試行</button></div></div>' : ''}
       <div class="actions">
         <a class="button link-callout" id="jungle-play">ゲームで遊ぶ</a>
-        <button class="button secondary" type="button" id="jungle-share">シェア</button>
+        <button class="button secondary" type="button" id="jungle-share">${shareLabel}</button>
       </div>
     </section>
     <section class="summary-card">
@@ -58,7 +64,7 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
   const play = new URL(gameUrl);
   function updatePlayLink() {
     const locale = document.documentElement.lang;
-    if (locale === 'ja') play.searchParams.delete('lang');
+    if (locale === 'ja' && !explicitPlayLanguage) play.searchParams.delete('lang');
     else play.searchParams.set('lang', locale);
     by('play').href = play.href;
   }
@@ -82,12 +88,14 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
 
   async function loadStats() {
     if (!stats) return;
+    by('stats-retry').hidden = true;
     try {
       const [value] = await stats();
       if (!Number.isSafeInteger(value.total_play_count) || value.total_play_count < 0) throw new Error('Invalid play count');
       by('plays').textContent = value.total_play_count.toLocaleString();
     } catch {
       by('plays').textContent = '–';
+      by('stats-retry').hidden = false;
     }
   }
 
@@ -155,7 +163,8 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
 
   by('prev').addEventListener('click', () => { page -= 1; loadBoard(); });
   by('next').addEventListener('click', () => { page += 1; loadBoard(); });
-  by('retry').addEventListener('click', () => { loadBoard(); loadStats(); });
+  by('retry').addEventListener('click', loadBoard);
+  by('stats-retry')?.addEventListener('click', loadStats);
   loadStats();
   loadBoard();
 }

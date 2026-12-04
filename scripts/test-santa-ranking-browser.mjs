@@ -11,6 +11,7 @@ try {
     score: Math.max(0, 500 - i), reindeer_type: 'medium',
   }));
   let fail = true;
+  let statsAttempts = 0;
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.href.startsWith(base.href)) {
@@ -19,6 +20,12 @@ try {
       try {
         return await route.fulfill({ contentType, body: await readFile(new URL('../dist/' + name, import.meta.url)) });
       } catch { return route.abort(); }
+    }
+    if (url.pathname === '/rest/v1/rpc/santa_play_stats_v1') {
+      assert.equal(route.request().method(), 'POST');
+      assert.deepEqual(route.request().postDataJSON(), {});
+      if (++statsAttempts === 1) return route.fulfill({ status: 503 });
+      return route.fulfill({ json: [{ total_play_count: 17, player_count: 2 }] });
     }
     if (url.pathname !== '/rest/v1/rpc/santa_ranking_page_v1') return route.abort();
     const args = route.request().postDataJSON();
@@ -33,7 +40,24 @@ try {
   await page.locator('#jungle-retry').click();
   const items = page.locator('#jungle-board li');
   await items.first().waitFor();
+  assert.equal(await page.locator('#jungle-plays').textContent(), '–');
+  await page.locator('#jungle-stats-retry').click();
+  await page.locator('#jungle-plays').filter({ hasText: /^17$/ }).waitFor();
+  assert.equal(statsAttempts, 2);
+  assert.equal(await page.locator('#jungle-plays').textContent(), '17');
+  const compose = page.getByRole('button', { name: 'Share on X' });
+  await compose.waitFor();
+  await page.context().route('https://twitter.com/intent/tweet?**', route => route.fulfill({ contentType: 'text/html', body: 'compose' }));
+  const popupPromise = page.context().waitForEvent('page');
+  await compose.click();
+  const popup = await popupPromise;
+  await popup.waitForURL('https://twitter.com/intent/tweet?**');
+  assert.equal(new URL(popup.url()).searchParams.get('url'), 'https://chameleonjp-lab.github.io/haken_no_santaclaus/');
+  await popup.close();
   assert.equal(await page.title(), 'Santa on Shift · Leaderboard');
+  assert.equal(new URL(await page.locator('#jungle-play').getAttribute('href')).searchParams.get('lang'), 'en');
+  await page.locator('#labLanguageSelect').selectOption('ja');
+  assert.equal(new URL(await page.locator('#jungle-play').getAttribute('href')).searchParams.get('lang'), 'ja');
   assert.equal(await items.count(), 500);
   assert.equal(await items.first().locator('.player-name').textContent(), '<b>Santa</b>');
   assert.equal(await items.first().locator('b').count(), 0);
