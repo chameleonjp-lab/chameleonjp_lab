@@ -1073,6 +1073,27 @@
       "submission_mode": "verified",
       "score_min": 0,
       "score_max": 100000000
+    },
+    {
+      "display_order": 73,
+      "game_slug": "haken_no_santaclaus",
+      "title": "派遣のサンタクロース",
+      "game_url": "https://chameleonjp-lab.github.io/haken_no_santaclaus/",
+      "description": "人手不足のサンタクロースを手伝おう",
+      "share_text": "派遣のサンタクロース",
+      "release_date": "2026-12-05",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "pt",
+      "score_scale": 1,
+      "score_decimals": 0,
+      "score_label": "スコア",
+      "first_score_label": null,
+      "best_score_label": "自己ベスト",
+      "is_active": true,
+      "submission_mode": "verified",
+      "score_min": 0,
+      "score_max": 20000
     }
   ]
 }

@@ -17,9 +17,9 @@ export const OLD_IRONARABE_URL = 'https://chameleonjp.codeberg.page/ironarabe/';
 // The two Elevator Jump modes were added after checking every prior catalog row.
 // Literal fingerprints keep this check usable in a shallow checkout.
 const baseline = {
-  'catalog/games.json': { hash: 'f2258b132697c8f94d9460bb02fc37556dce0f70daa5a3710b5c151fa9c609a4', occurrences: 2 },
-  'index.html': { hash: 'ed40807a85cf83af422e63f02109ae0d073c20d65820793423774c2e2375398d', occurrences: 2 },
-  'ranking.html': { hash: '4e1a4328eac549d0a4e7f7805a94e70b2a43a80db4c2b44a1af360426eb17c5b', occurrences: 4 }
+  'catalog/games.json': { hash: 'ddb5e3dcaa4d9265829e29267e8df26fed08c4df5d488a3f456afa010ac8f479', occurrences: 2 },
+  'index.html': { hash: '2cbdcc895216df48d843c3e8c87d7a187c68f8f2ac53ac082997c6d59f4902de', occurrences: 2 },
+  'ranking.html': { hash: 'b2f48dc747cd1d38d2d6b1b9b452d1d6884d48aa4d578709a464cd3d621cb057', occurrences: 4 }
 };
 
 function inlineArray(source, marker) {

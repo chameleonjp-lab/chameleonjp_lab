@@ -25,10 +25,11 @@ export function renderGuide(template, index, rows) {
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
     const coverUrl = { mojisu_mahou: 'https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg',
+      haken_no_santaclaus: 'https://chameleonjp-lab.github.io/haken_no_santaclaus/og-image.jpg?v=b8827dde3cc4',
       tsunawataru: 'https://chameleonjp-lab.github.io/tsunawataru/social/tsunawataru-home.jpg',
       elevator_jump: 'https://chameleonjp-lab.github.io/elevator_jump/images/share.jpg' }[game.slug];
     const cover = coverUrl
-      ? `<img class="guide-cover" itemprop="image" src="${coverUrl}" width="1200" height="${game.slug === 'tsunawataru' ? 600 : 630}" alt="" loading="lazy" decoding="async" />`
+      ? `<img class="guide-cover" itemprop="image" src="${coverUrl}" width="1200" height="${['tsunawataru', 'haken_no_santaclaus'].includes(game.slug) ? 600 : 630}" alt="" loading="lazy" decoding="async" />`
       : '';
     group.cards.push(`        <li itemprop="mentions" itemscope itemtype="https://schema.org/VideoGame">
           <h3 id="title-${slug}"><a itemprop="url" href="${escape(url.href)}">${cover}<span itemprop="name">${escape(game.title)}</span></a></h3>
