@@ -29,9 +29,7 @@ try {
     }
     if (url.pathname !== '/rest/v1/rpc/santa_ranking_page_v1') return route.abort();
     const args = route.request().postDataJSON();
-    assert.equal(args.p_game_slug, 'haken_no_santaclaus');
-    assert.equal(args.p_rules_version, 'santa-manual-v7');
-    assert.equal(args.p_scenario_id, 'christmas-blocks-v7');
+    assert.deepEqual(Object.keys(args).sort(), ['p_limit', 'p_offset']);
     assert.equal(args.p_limit, 501);
     if (fail) { fail = false; return route.fulfill({ status: 503 }); }
     return route.fulfill({ json: rows.slice(args.p_offset, args.p_offset + args.p_limit) });
