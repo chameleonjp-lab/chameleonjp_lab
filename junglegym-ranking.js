@@ -25,11 +25,10 @@ export function mountSantaRanking(host, { gameUrl, request }) {
       const query = new URLSearchParams({ text: document.title, url: gameUrl, hashtags: '派遣のサンタクロース' });
       window.open('https://twitter.com/intent/tweet?' + query, '_blank', 'noopener,noreferrer');
     },
-    unit: ' pt', minScore: 0, maxScore: 88080,
+    unit: ' pt', minScore: 0, maxScore: Number.MAX_SAFE_INTEGER,
     board: async (_, offset, limit) => {
       const rows = await request('santa_ranking_page_v1', {
-        p_game_slug: 'haken_no_santaclaus', p_rules_version: 'santa-manual-v7',
-        p_scenario_id: 'christmas-blocks-v7', p_offset: offset, p_limit: limit,
+        p_offset: offset, p_limit: limit,
       });
       return rows.map(row => ({ rank: row.rank_no, display_name: row.display_name, score: row.score }));
     },

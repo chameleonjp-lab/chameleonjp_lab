@@ -3857,7 +3857,7 @@
         pageLeadEl.textContent = "自己ベスト";
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261204-santa-stats");
+        const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261205-santa-current");
         mountSantaRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking });
         return;
       }
