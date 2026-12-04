@@ -2871,7 +2871,7 @@
 
     function buildShareMessage(page) {
       let shareText = cleanText(page.shareText) || `${page.title || ""}\n${page.description || ""}`.trim();
-      if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark" || page.pageSlug === "mojisu_mahou" || page.pageSlug === "elevator_jump") && window.LabI18n) {
+      if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark" || page.pageSlug === "mojisu_mahou" || page.pageSlug === "elevator_jump" || page.pageSlug === "tsunawataru") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = cleanText(page.url);
@@ -3064,6 +3064,7 @@
         <section class="summary-card">
           ${page.pageSlug === "elevator_jump" ? '<img class="summary-cover" src="https://chameleonjp-lab.github.io/elevator_jump/images/share.jpg" width="1200" height="630" alt="" decoding="async" />' : ''}
           ${game.slug === "mojisu_mahou" ? '<img class="summary-cover" src="https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg" width="1200" height="630" alt="" decoding="async" />' : ''}
+          ${game.slug === "tsunawataru" ? '<img class="summary-cover" src="https://chameleonjp-lab.github.io/tsunawataru/social/tsunawataru-home.jpg" width="1200" height="600" alt="" decoding="async" />' : ''}
           <h2 class="summary-title">${escapeHtml(page.title)}</h2>
           <p class="summary-description">${escapeHtml(cleanText(game.description) || cleanText(page.description) || "説明は準備中です。")}</p>
           <div class="badge-row">
