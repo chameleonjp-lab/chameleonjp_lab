@@ -20,6 +20,11 @@ try {
         return await route.fulfill({ contentType, body: await readFile(new URL('../dist/' + name, import.meta.url)) });
       } catch { return route.abort(); }
     }
+    if (url.pathname === '/rest/v1/rpc/santa_play_stats_v1') {
+      assert.equal(route.request().method(), 'POST');
+      assert.deepEqual(route.request().postDataJSON(), {});
+      return route.fulfill({ json: [{ total_play_count: 17, player_count: 2 }] });
+    }
     if (url.pathname !== '/rest/v1/rpc/santa_ranking_page_v1') return route.abort();
     const args = route.request().postDataJSON();
     assert.equal(args.p_game_slug, 'haken_no_santaclaus');
@@ -33,6 +38,17 @@ try {
   await page.locator('#jungle-retry').click();
   const items = page.locator('#jungle-board li');
   await items.first().waitFor();
+  await page.getByText('17', { exact: true }).filter({ visible: true }).first().waitFor();
+  assert.equal(await page.locator('#jungle-plays').textContent(), '17');
+  const compose = page.getByRole('button', { name: 'Share on X' });
+  await compose.waitFor();
+  await page.context().route('https://twitter.com/intent/tweet?**', route => route.fulfill({ contentType: 'text/html', body: 'compose' }));
+  const popupPromise = page.context().waitForEvent('page');
+  await compose.click();
+  const popup = await popupPromise;
+  await popup.waitForURL('https://twitter.com/intent/tweet?**');
+  assert.equal(new URL(popup.url()).searchParams.get('url'), 'https://chameleonjp-lab.github.io/haken_no_santaclaus/');
+  await popup.close();
   assert.equal(await page.title(), 'Santa on Shift · Leaderboard');
   assert.equal(await items.count(), 500);
   assert.equal(await items.first().locator('.player-name').textContent(), '<b>Santa</b>');

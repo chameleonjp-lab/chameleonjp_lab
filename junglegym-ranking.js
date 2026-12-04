@@ -17,9 +17,15 @@ export function mountMedjedRanking(host, { gameUrl, request, share }) {
   });
 }
 
-export function mountSantaRanking(host, { gameUrl, request, share }) {
+export function mountSantaRanking(host, { gameUrl, request }) {
   mountPagedRanking(host, {
-    gameUrl, share, unit: ' pt', minScore: 0, maxScore: 88080,
+    stats: () => request('santa_play_stats_v1'),
+    gameUrl, shareLabel: 'Xにシェア',
+    share: () => {
+      const query = new URLSearchParams({ text: document.title, url: gameUrl, hashtags: '派遣のサンタクロース' });
+      window.open('https://twitter.com/intent/tweet?' + query, '_blank', 'noopener,noreferrer');
+    },
+    unit: ' pt', minScore: 0, maxScore: 88080,
     board: async (_, offset, limit) => {
       const rows = await request('santa_ranking_page_v1', {
         p_game_slug: 'haken_no_santaclaus', p_rules_version: 'santa-manual-v6',
@@ -30,7 +36,7 @@ export function mountSantaRanking(host, { gameUrl, request, share }) {
   });
 }
 
-function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], labels = [], unit, minScore, maxScore, showWave = false }) {
+function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', stats, board, modes = [], labels = [], unit, minScore, maxScore, showWave = false }) {
   const requested = new URL(location.href).searchParams.get('difficulty');
   let mode = modes.includes(requested) ? requested : modes[0];
   let page = 0;
@@ -41,7 +47,7 @@ function mountPagedRanking(host, { gameUrl, share, stats, board, modes = [], lab
       ${stats ? '<div class="stats"><div class="stat-box"><span class="stat-label">プレイ回数</span><strong class="stat-value" id="jungle-plays">–</strong></div></div>' : ''}
       <div class="actions">
         <a class="button link-callout" id="jungle-play">ゲームで遊ぶ</a>
-        <button class="button secondary" type="button" id="jungle-share">シェア</button>
+        <button class="button secondary" type="button" id="jungle-share">${shareLabel}</button>
       </div>
     </section>
     <section class="summary-card">
