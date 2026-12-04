@@ -213,9 +213,26 @@ test('home loads the current catalog and combines both Elevator Jump modes into 
   }
 });
 
-test('unlisted Santa stays off the live and offline directories while its detail URL works', async () => {
+test('published Santa links to the game and ranking and shows its SNS cover in both directories', async () => {
   const { default: catalog } = await import('../lab-catalog.js');
-  const santa = { slug: 'haken_no_santaclaus', isActive: true };
-  for (const live of [true, false]) assert.equal(catalog.isVisibleGame(santa, live), false);
-  assert.equal(catalog.detailUrlFor(santa), '/chameleonjp_lab/ranking.html?game=haken_no_santaclaus');
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  const [index, guide, data] = await Promise.all(['index.html', 'games.html', 'catalog/games.json'].map(source));
+  const slug = 'haken_no_santaclaus';
+  const row = JSON.parse(data).games.find(game => game.game_slug === slug);
+  const cards = JSON.parse(index.match(/let GAMES = (\[[\s\S]*?\n\]);/)[1]);
+  const cover = 'og-image.jpg?v=b8827dde3cc4';
+  for (const [santa, live] of [[cards.find(game => game.slug === slug), false],
+    [catalog.buildGamesFromRows([row], cards.find(game => game.slug === 'sabasaba'))[0], true]]) {
+    assert.equal(catalog.isVisibleGame(santa, live), true);
+    assert.equal(santa.url, row.game_url);
+    assert.equal(catalog.detailUrlFor(santa), '/chameleonjp_lab/ranking.html?game=' + slug);
+  }
+  assert.ok(index.includes(`["${slug}/", "${cover}"]`));
+  for (const html of [guide, renderGuide(guide, index, [row])]) {
+    const card = html.match(/<h3 id="title-haken_no_santaclaus">[^]*?<\/li>/)[0];
+    assert.ok(card.includes(`href="${row.game_url}"`));
+    assert.ok(card.includes(`src="${row.game_url}${cover}"`));
+    assert.ok(card.includes('ranking.html?game=' + slug));
+  }
 });
