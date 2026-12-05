@@ -7,6 +7,32 @@ values ('otoshidama_chinchiro','お年玉チンチロ','https://chameleonjp-lab.
   '最終精算','最高の最終精算','円','verified',-100000000,120015000,false);
 insert into private.lab_counted_start_modes_v1(game_slug,legacy_play_count) values ('otoshidama_chinchiro',0);
 
+-- A game can already be playable while its catalog listing is awaiting release.
+-- Use the same ledger and lock as the Lab counter, including when the listing is hidden.
+create function lab_ranking_private.chinchiro_start_v1(p_play_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare
+  slug constant text := 'otoshidama_chinchiro';
+  existing text;
+begin
+  if p_play_id is null or p_play_id::text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    then return false; end if;
+  perform 1 from private.lab_counted_start_modes_v1 where game_slug=slug for update;
+  if not found then return false; end if;
+  select game_slug into existing from private.lab_counted_starts_v1 where play_id=p_play_id;
+  if found then return existing=slug; end if;
+  if (select count(*) from private.lab_counted_starts_v1 where game_slug=slug
+        and started_at>=now()-interval '1 minute')>=120 then return false; end if;
+  insert into private.lab_counted_starts_v1(play_id,game_slug) values(p_play_id,slug)
+    on conflict(play_id) do nothing;
+  return found;
+end;
+$$;
+create function public.chinchiro_start_v1(p_play_id uuid)
+returns boolean language sql security invoker set search_path='' begin atomic
+  select lab_ranking_private.chinchiro_start_v1(p_play_id);
+end;
+
 create table private.chinchiro_results_v1 (
   play_id uuid primary key references private.lab_counted_starts_v1(play_id),
   player_name text not null,
@@ -32,11 +58,14 @@ begin
     or least(p_wins,p_losses,p_draws,p_streak,p_single,p_winnings) < 0 or rounds < 1
     or p_streak > p_wins or (p_streak=0) <> (p_wins=0) or p_single > 100015000
     or (p_single=0) <> (p_wins=0) or p_winnings < p_single or p_winnings > p_single * p_wins
+    or (p_single>0 and p_single<100) or p_streak::bigint*(1::bigint+p_draws+p_losses)<p_wins
     or p_winnings < 100::bigint * p_wins or p_loss > -100::bigint * p_losses
     or p_loss < -100015000::bigint * p_losses or mod(p_single,100) <> 0
     or mod(p_loss,100) <> 0 or mod(p_winnings,100) <> 0 then return false; end if;
   net := p_winnings + p_loss;
   if net not between -80015000 and 120015000 then return false; end if;
+  if p_wins<7 and (p_winnings>3000*(power(6::numeric,p_wins)-1)
+    or -p_loss>5*(3000+p_winnings::numeric)) then return false; end if;
   if not exists (select from private.lab_counted_starts_v1 where play_id=p_play_id and game_slug=slug)
     then return false; end if;
   insert into private.chinchiro_results_v1 values
@@ -49,12 +78,12 @@ begin
   end if;
   insert into public.players(normalized_name,display_name) values(clean_name,clean_name)
     on conflict (normalized_name) do nothing;
-  insert into public.game_scores as g(normalized_name,game_slug,display_name,first_score,first_score_at,
-    best_score,best_score_at,play_count)
-    values (clean_name,slug,clean_name,net,now(),net,now(),1)
-    on conflict (normalized_name,game_slug) do update set
-      play_count=g.play_count+1, updated_at=now(), best_score=greatest(g.best_score,excluded.best_score),
-      best_score_at=case when excluded.best_score>g.best_score then now() else g.best_score_at end;
+  -- The shared session reader supplies participant counts. Signed money belongs
+  -- to the dedicated receipt: ordinary Lab session scores are nonnegative.
+  insert into private.game_play_sessions(play_id,game_slug,normalized_name,display_name,
+    client_version,result_type,started_at,finished_at,updated_at)
+    select p_play_id,slug,clean_name,clean_name,'chinchiro-1','play',s.started_at,now(),now()
+    from private.lab_counted_starts_v1 s where s.play_id=p_play_id;
   return true;
 end;
 $$;
@@ -73,9 +102,9 @@ language sql stable security definer set search_path='' as $$
     select r.player_name, sum(r.wins) w, sum(r.losses) l, sum(r.draws) d,
       max(r.streak) streak, max(r.single_win) single_win, max(r.winnings) winnings,
       min(r.loss_money) loss_money, max(r.winnings+r.loss_money) settlement
-    from private.chinchiro_results_v1 r join public.game_scores g on g.normalized_name=r.player_name
-      and g.game_slug='otoshidama_chinchiro' and g.ranking_status='normal'
-    where p_metric in ('rounds','streak','single','winnings','loss','net')
+    from private.chinchiro_results_v1 r left join public.game_scores g on g.normalized_name=r.player_name
+      and g.game_slug='otoshidama_chinchiro'
+    where coalesce(g.ranking_status,'normal')='normal' and p_metric in ('rounds','streak','single','winnings','loss','net')
       and p_offset>=0 and p_limit between 1 and 501 group by r.player_name
   ), ranked as (
     select rank() over(order by case p_metric when 'rounds' then w+l+d when 'streak' then streak
@@ -92,11 +121,13 @@ returns table(rank_no bigint,display_name text,wins bigint,losses bigint,draws b
 language sql stable security invoker set search_path='' begin atomic
   select * from lab_ranking_private.chinchiro_board_v1(p_metric,p_offset,p_limit);
 end;
-revoke all on function public.chinchiro_finish_v1(uuid,text,integer,integer,integer,integer,bigint,bigint,bigint),
+revoke all on function public.chinchiro_start_v1(uuid),lab_ranking_private.chinchiro_start_v1(uuid),
+  public.chinchiro_finish_v1(uuid,text,integer,integer,integer,integer,bigint,bigint,bigint),
   lab_ranking_private.chinchiro_finish_v1(uuid,text,integer,integer,integer,integer,bigint,bigint,bigint),
   public.chinchiro_board_v1(text,integer,integer), lab_ranking_private.chinchiro_board_v1(text,integer,integer)
   from public,anon,authenticated;
-grant execute on function public.chinchiro_finish_v1(uuid,text,integer,integer,integer,integer,bigint,bigint,bigint),
+grant execute on function public.chinchiro_start_v1(uuid),lab_ranking_private.chinchiro_start_v1(uuid),
+  public.chinchiro_finish_v1(uuid,text,integer,integer,integer,integer,bigint,bigint,bigint),
   lab_ranking_private.chinchiro_finish_v1(uuid,text,integer,integer,integer,integer,bigint,bigint,bigint),
   public.chinchiro_board_v1(text,integer,integer),lab_ranking_private.chinchiro_board_v1(text,integer,integer) to anon;
 notify pgrst,'reload schema';

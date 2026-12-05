@@ -38,7 +38,7 @@ export function mountSantaRanking(host, { gameUrl, request }) {
 export function mountChinchiroRanking(host, { gameUrl, request, share }) {
   const fields = { net: 'settlement', rounds: 'rounds', streak: 'streak', single: 'single_win', winnings: 'winnings', loss: 'loss_money' };
   mountPagedRanking(host, {
-    gameUrl, share, shareLabel: 'Xにシェア', modes: Object.keys(fields),
+    gameUrl, share, shareLabel: 'Xにシェア', explicitPlayLanguage: true, modes: Object.keys(fields),
     labels: ['最終精算','勝負数','最大連勝','最大一撃','最大勝ち金','最大負け金'],
     groupLabel: 'ランキング切り替え', parameter: 'metric', unit: '', minScore: -Number.MAX_SAFE_INTEGER, maxScore: Number.MAX_SAFE_INTEGER,
     stats: () => request('get_game_play_stats', { p_game_slug: 'otoshidama_chinchiro' }),
@@ -48,7 +48,8 @@ export function mountChinchiroRanking(host, { gameUrl, request, share }) {
         const rounds = row.wins + row.losses + row.draws;
         const score = mode === 'rounds' ? rounds : row[fields[mode]];
         return { rank: row.rank_no, display_name: row.display_name, score,
-          scoreText: (mode === 'rounds' || mode === 'streak' ? '' : '¥') + score.toLocaleString(),
+          scoreText: mode === 'rounds' || mode === 'streak' ? score.toLocaleString()
+            : new Intl.NumberFormat(document.documentElement.lang, {style: 'currency', currency: 'JPY'}).format(score),
           details: mode === 'rounds' ? [['勝ち',row.wins], ['負け',row.losses], ['引き分け',row.draws]] : null };
       });
     }
@@ -149,6 +150,21 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
         const name = document.createElement('span');
         name.className = 'player-name';
         name.textContent = row.display_name;
+        if (showWave) {
+          const wave = document.createElement('small');
+          wave.style.display = 'block';
+          wave.textContent = `到達ウェーブ ${row.wave} / 40`;
+          name.append(wave);
+        }
+        for (const [className, value] of [
+          ['rank-no', row.rank], ['rank-score', row.scoreText ?? ((showWave ? row.score.toLocaleString() : row.score) + unit)],
+        ]) {
+          const cell = document.createElement('span');
+          cell.className = className;
+          cell.textContent = value;
+          item.append(cell);
+        }
+        item.insertBefore(name, item.lastChild);
         if (row.details) {
           const detail = document.createElement('small');
           detail.className = 'round-breakdown';
@@ -159,23 +175,6 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
           }
           item.append(detail);
         }
-        if (showWave) {
-          const wave = document.createElement('small');
-          wave.style.display = 'block';
-          wave.textContent = `到達ウェーブ ${row.wave} / 40`;
-          name.append(wave);
-        }
-        const detail = item.querySelector('.round-breakdown');
-        for (const [className, value] of [
-          ['rank-no', row.rank], ['rank-score', row.scoreText ?? ((showWave ? row.score.toLocaleString() : row.score) + unit)],
-        ]) {
-          const cell = document.createElement('span');
-          cell.className = className;
-          cell.textContent = value;
-          item.append(cell);
-        }
-        item.insertBefore(name, item.lastChild);
-        if (detail) item.append(detail);
         fragment.append(item);
       }
       by('board').append(fragment);

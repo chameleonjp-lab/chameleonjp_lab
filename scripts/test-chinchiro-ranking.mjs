@@ -12,6 +12,8 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
     await db.exec(await read('../docs/chameleonjp-lab/sql/20261013202016_restore_legacy_play_count_ranking.sql'));
     await db.exec(await read('../docs/chameleonjp-lab/sql/lab-ranking-page-v1.sql'));
     await db.exec(`
+      alter table private.game_play_sessions alter start_id drop not null,
+        add column finished_at timestamptz, add column result_type text;
       create table private.ironarabe_guest_plays_v1 (id integer);
       create table private.iroate_guest_plays_v1 (id integer);
       alter table public.games add title text, add game_url text, add description text, add share_text text,
@@ -23,10 +25,10 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
     `);
     await db.exec(await read('../docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'));
     await db.exec(await read('../docs/chameleonjp-lab/sql/otoshidama-chinchiro-v1.sql'));
-    await db.exec(await read('../docs/chameleonjp-lab/sql/otoshidama-chinchiro-publish.sql'));
+
     await db.exec('set role anon');
     const val=async(sql,args=[]) => (await db.query(sql,args)).rows[0].v;
-    const start=id=>val("select public.lab_record_play_start_v1($1,'otoshidama_chinchiro') v",[id]);
+    const start=id=>val("select public.chinchiro_start_v1($1) v",[id]);
     const submit=(id,name,stats)=>val('select public.chinchiro_finish_v1($1,$2,$3,$4,$5,$6,$7,$8,$9) v',[id,name,...stats]);
     const board=async(key)=> (await db.query('select * from public.chinchiro_board_v1($1,0,501)',[key])).rows;
     const stats=async()=> (await db.query("select * from public.get_game_play_stats('otoshidama_chinchiro')")).rows[0];
@@ -49,6 +51,12 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
     assert.equal((await board('rounds'))[0].display_name,'A');
     assert.deepEqual(await board('unknown'),[]);
     assert.equal(await submit(guest,' ',a),false);
+    assert.equal(await submit(guest,'B',[1,0,0,1,100000,100000,0]),false);
+    await db.exec('reset role');
+    await db.exec(await read('../docs/chameleonjp-lab/sql/otoshidama-chinchiro-publish.sql'));
+    await db.exec('set role anon');
+    assert.equal(await start(one),true);
+    assert.deepEqual(await stats(),{total_play_count:4,player_count:2});
     await assert.rejects(db.query('select * from private.chinchiro_results_v1'));
   } finally {await db.close();}
 });
