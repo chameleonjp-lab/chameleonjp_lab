@@ -1,7 +1,8 @@
 // Shared by the interactive directory and its static HTML edition.
 const LabCatalog = (() => {
   const HIDDEN_GAME_CARD_SLUGS = new Set([
-    "songen_wo_kakeyouka3"
+    "songen_wo_kakeyouka3",
+    "liquid_reversi"
   ]);
 
   // Supabaseへ接続できない場合も、非公開にしたゲームを固定一覧から表示しない。
