@@ -58,5 +58,24 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
     assert.equal(await start(one),true);
     assert.deepEqual(await stats(),{total_play_count:4,player_count:2});
     await assert.rejects(db.query('select * from private.chinchiro_results_v1'));
+
+    // Each leaderboard has a different winner, including the most negative loss.
+    for (const [name, record] of [
+      ['C', [4,1,0,4,100,400,-500]],
+      ['D', [1,1,0,1,2000,2000,-2200]],
+      ['E', [3,1,0,2,1000,2600,-2600]],
+      ['F', [0,2,0,0,0,0,-3000]],
+    ]) {
+      const id = randomUUID();
+      assert.equal(await start(id), true);
+      assert.equal(await submit(id, name, record), true);
+    }
+    for (const [metric, winner] of Object.entries({
+      rounds:'A', streak:'C', single:'D', winnings:'E', loss:'F', net:'B',
+    })) {
+      const [first] = await board(metric);
+      assert.equal(first.rank_no, 1, metric);
+      assert.equal(first.display_name, winner, metric);
+    }
   } finally {await db.close();}
 });

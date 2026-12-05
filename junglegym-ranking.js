@@ -36,21 +36,27 @@ export function mountSantaRanking(host, { gameUrl, request }) {
 }
 
 export function mountChinchiroRanking(host, { gameUrl, request, share }) {
-  const fields = { net: 'settlement', rounds: 'rounds', streak: 'streak', single: 'single_win', winnings: 'winnings', loss: 'loss_money' };
+  const fields = { rounds: 'rounds', streak: 'streak', single: 'single_win', winnings: 'winnings', loss: 'loss_money', net: 'settlement' };
   mountPagedRanking(host, {
     gameUrl, share, shareLabel: 'Xにシェア', explicitPlayLanguage: true, modes: Object.keys(fields),
-    labels: ['最終精算','勝負数','最大連勝','最大一撃','最大勝ち金','最大負け金'],
+    labels: ['勝負数', '最大連勝', '最大一撃', '1プレイの勝ち金', '1プレイの負け金', '最終精算'],
     groupLabel: 'ランキング切り替え', parameter: 'metric', unit: '', minScore: -Number.MAX_SAFE_INTEGER, maxScore: Number.MAX_SAFE_INTEGER,
     stats: () => request('get_game_play_stats', { p_game_slug: 'otoshidama_chinchiro' }),
     board: async (mode, offset, limit) => {
       const rows = await request('chinchiro_board_v1', {p_metric: mode, p_offset: offset, p_limit: limit});
+      const locale = document.documentElement.lang;
+      const number = new Intl.NumberFormat(locale);
+      const yen = new Intl.NumberFormat(locale, {style: 'currency', currency: 'JPY'});
+      const percent = new Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 1});
       return rows.map(row => {
         const rounds = row.wins + row.losses + row.draws;
         const score = mode === 'rounds' ? rounds : row[fields[mode]];
         return { rank: row.rank_no, display_name: row.display_name, score,
-          scoreText: mode === 'rounds' || mode === 'streak' ? score.toLocaleString()
-            : new Intl.NumberFormat(document.documentElement.lang, {style: 'currency', currency: 'JPY'}).format(score),
-          details: mode === 'rounds' ? [['勝ち',row.wins], ['負け',row.losses], ['引き分け',row.draws]] : null };
+          scoreText: mode === 'rounds' || mode === 'streak' ? number.format(score) : yen.format(score),
+          details: mode === 'rounds' ? [
+            ['勝ち', number.format(row.wins)], ['負け', number.format(row.losses)],
+            ['引き分け', number.format(row.draws)], ['勝率', percent.format(rounds ? row.wins / rounds : 0)],
+          ] : null };
       });
     }
   });
@@ -169,9 +175,11 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
           const detail = document.createElement('small');
           detail.className = 'round-breakdown';
           for (const [label, value] of row.details) {
+            const pair = document.createElement('span');
             const key = document.createElement('span');
             key.textContent = label;
-            detail.append(key, ' ' + value.toLocaleString() + ' ');
+            pair.append(key, ' ' + value);
+            detail.append(pair);
           }
           item.append(detail);
         }
