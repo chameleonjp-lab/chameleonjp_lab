@@ -1094,6 +1094,27 @@
       "submission_mode": "verified",
       "score_min": 0,
       "score_max": 20000
+    },
+    {
+      "display_order": 74,
+      "game_slug": "otoshidama_chinchiro",
+      "title": "お年玉チンチロ",
+      "game_url": "https://chameleonjp-lab.github.io/otoshidama_chinchiro/",
+      "description": "お年玉3,000円を賭けて、お婆ちゃんとサイコロ勝負。",
+      "share_text": "お年玉チンチロ",
+      "release_date": "2026-12-05",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "円",
+      "score_scale": 1,
+      "score_decimals": 0,
+      "score_label": "最終精算",
+      "first_score_label": null,
+      "best_score_label": "最高の最終精算",
+      "is_active": true,
+      "submission_mode": "verified",
+      "score_min": -100000000,
+      "score_max": 120015000
     }
   ]
 }

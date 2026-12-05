@@ -16,7 +16,7 @@
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
   <script src="./i18n/common.js?v=20261120-15lang"></script>
-  <script src="./i18n/ranking.js?v=20261205-santa"></script>
+  <script src="./i18n/ranking.js?v=20261205-chinchiro-record"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=20261202-elevator"></script>
@@ -869,6 +869,12 @@
     .ikagetto-pages .button, .ranking-pages .button {
       padding-inline: 8px;
       overflow-wrap: anywhere;
+    }
+    .round-breakdown {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25em 1em;
     }
   </style>
   <script defer src="./lab-audio.js?v=20261128-park"></script>
@@ -2469,6 +2475,36 @@
             "difficultyLabel": ""
           }
         ]
+      },
+      {
+        "pageSlug": "otoshidama_chinchiro",
+        "title": "お年玉チンチロ",
+        "url": "https://chameleonjp-lab.github.io/otoshidama_chinchiro/",
+        "description": "お年玉3,000円を賭けて、お婆ちゃんとサイコロ勝負。",
+        "shareText": "お年玉チンチロ",
+        "defaultDifficultyKey": "main",
+        "difficulties": [
+          {
+            "displayOrder": 74,
+            "slug": "otoshidama_chinchiro",
+            "title": "お年玉チンチロ",
+            "url": "https://chameleonjp-lab.github.io/otoshidama_chinchiro/",
+            "description": "お年玉3,000円を賭けて、お婆ちゃんとサイコロ勝負。",
+            "shareText": "お年玉チンチロ",
+            "releaseDate": "2026-12-05",
+            "topRanking": "best",
+            "scoreOrder": "desc",
+            "scoreUnit": "円",
+            "scoreScale": 1,
+            "scoreDecimals": 0,
+            "scoreLabel": "最終精算",
+            "firstScoreLabel": null,
+            "bestScoreLabel": "最高の最終精算",
+            "isActive": true,
+            "key": "main",
+            "difficultyLabel": ""
+          }
+        ]
       }
 ];
 
@@ -3880,6 +3916,17 @@
       }
       if (isKeyUnset) keyNoticeEl.style.display = "block";
 
+      if (gameSlug === "otoshidama_chinchiro") {
+        const page = findPageBySlug(gameSlug);
+        const title = page.title + " 詳細ランキング";
+        pageTitleEl.textContent = title;
+        pageLeadEl.textContent = page.description;
+        document.documentElement.dataset.labSourceTitle = title;
+        document.title = window.LabI18n.t(title);
+        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261205-chinchiro-record");
+        mountChinchiroRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking, share: () => shareGame(page) });
+        return;
+      }
       if (gameSlug === "haken_no_santaclaus") {
         const page = { title: "派遣のサンタクロース", url: "https://chameleonjp-lab.github.io/haken_no_santaclaus/" };
         const title = page.title + " 詳細ランキング";
