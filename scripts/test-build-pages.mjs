@@ -237,27 +237,30 @@ test('published Santa links to the game and ranking and shows its SNS cover in b
   }
 });
 
-test('Liquid Reversi lists one game with its share image and play count', async () => {
+test('unlisted Liquid Reversi retains its catalog metadata and stays out of both directories', async () => {
   const { default: catalog } = await import('../lab-catalog.js');
   const { renderGuide } = await import('./game-guide.mjs');
   const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
   const [index, guide, data] = await Promise.all(['index.html', 'games.html', 'catalog/games.json'].map(source));
   const slug = 'liquid_reversi';
-  const games = JSON.parse(data).games.filter(row => row.game_slug === slug);
-  assert.equal(games.length, 1);
-  const [row] = games;
+  const { games } = JSON.parse(data);
+  const rows = games.filter(row => row.game_slug === slug);
+  assert.equal(rows.length, 1);
+  const [row] = rows;
+  assert.equal(row.is_active, true);
   const fallback = JSON.parse(index.match(/let GAMES = (\[[\s\S]*?\n\]);/)[1]);
-  for (const game of [fallback.find(card => card.slug === slug), catalog.buildGamesFromRows(games, fallback.find(card => card.slug === 'sabasaba'))[0]]) {
+  const [liveGame] = catalog.buildGamesFromRows(rows, fallback.find(card => card.slug === 'sabasaba'));
+  for (const [game, live] of [[fallback.find(card => card.slug === slug), false], [liveGame, true]]) {
     assert.equal(game.title, '液体オセロ');
     assert.equal(game.url, row.game_url);
     assert.deepEqual(game.statsSlugs ?? [game.slug], [slug]);
+    assert.equal(catalog.isVisibleGame(game, live), false);
   }
   const image = 'assets/liquid-reversi-share.jpg';
   assert.ok(index.includes('["' + slug + '/", "' + image + '"]'));
-  for (const html of [guide, renderGuide(guide, index, games)]) {
-    const card = html.match(/<h3 id="title-liquid_reversi">[^]*?<\/li>/)[0];
-    assert.ok(card.includes('href="' + row.game_url + '"'));
-    assert.ok(card.includes('src="' + row.game_url + image + '"'));
-    assert.ok(!card.includes('ranking.html'));
+  const otherPuzzle = games.find(game => game.game_slug === 'chameleol');
+  for (const html of [guide, renderGuide(guide, index, [row, otherPuzzle])]) {
+    assert.ok(!html.includes(row.game_url));
+    assert.ok(html.includes('id="title-chameleol"'));
   }
 });
