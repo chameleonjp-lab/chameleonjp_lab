@@ -349,7 +349,7 @@
       cursor: pointer;
     }
 
-    .ranking-tab.active {
+    .ranking-tab.active, .chinchiro-tabs .ranking-tab[aria-pressed="true"] {
       background: var(--active-tab-bg);
       color: var(--active-tab-text);
       border-color: var(--active-tab-bg);
@@ -870,6 +870,23 @@
       padding-inline: 8px;
       overflow-wrap: anywhere;
     }
+    .ranking-switch.chinchiro-tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 0;
+      gap: 4px;
+    }
+    .chinchiro-tabs .ranking-tab {
+      position: relative;
+      min-width: 0;
+      padding: 4px 2px;
+      font-size: 13px;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+    .chinchiro-tabs .short-label { display: none; }
+    html[lang="ja"] .chinchiro-tabs .full-label { display: inline-block; white-space: nowrap; }
+    html[lang="ja"] .short-label-needed .full-label { position: absolute; left: 0; visibility: hidden; }
+    html[lang="ja"] .short-label-needed .short-label { display: inline; }
     .round-breakdown {
       grid-column: 1 / -1;
       display: flex;
@@ -3923,7 +3940,7 @@
         pageLeadEl.textContent = page.description;
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261205-chinchiro-record");
+        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261205-chinchiro-tabs");
         mountChinchiroRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking, share: () => shareGame(page) });
         return;
       }
