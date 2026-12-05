@@ -15,11 +15,12 @@ export const OLD_IRONARABE_URL = 'https://chameleonjp.codeberg.page/ironarabe/';
 // The Galaxy Shark and grouped Sabasaba entries were checked against every prior catalog row.
 // The Spellweaver entry was checked against every prior catalog row.
 // The two Elevator Jump modes were added after checking every prior catalog row.
+// The Liquid Reversi addition was checked against every prior catalog row.
 // Literal fingerprints keep this check usable in a shallow checkout.
 const baseline = {
-  'catalog/games.json': { hash: '3c82c9d8b2e9c7b3208af5e928d2ac0da90f8dd99639fbab18e60a948abcd9ab', occurrences: 2 },
-  'index.html': { hash: 'b9c80c8e8ac3eada999c600d4acd0a247e2c304655ffe69afaa3e12a8fb8c25a', occurrences: 2 },
-  'ranking.html': { hash: '52161f387610db3808c4a2e1a32848f68653931fd7873409f412f68bd15bc3da', occurrences: 4 }
+  'catalog/games.json': { hash: '47a62e02a40aedaa8b688200133145187b3380557743ffdfb2411328844551c1', occurrences: 2 },
+  'index.html': { hash: '654ec87500c3200309c1bd1700659edb13aa82413f3998f9cb9a17f90e96029e', occurrences: 2 },
+  'ranking.html': { hash: '6023f5ddb9546e1e5131b6a72b59fa1d96915d7f0d88c1cc25476b35f5c72b71', occurrences: 4 }
 };
 
 function inlineArray(source, marker) {

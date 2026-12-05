@@ -20,7 +20,10 @@ for (const engine of [chromium, webkit]) {
       const titles = page.locator('h3 a[itemprop="url"]');
       await page.getByRole('heading', { level: 1, name: 'ゲームの作品一覧' }).waitFor();
       const count = await titles.count();
-      assert.equal(count, await page.locator('.ranking-link').count());
+      const entries = page.locator('li[itemtype="https://schema.org/VideoGame"]');
+      const countOnlyGame = page.locator('#title-liquid_reversi');
+      assert.equal(await entries.filter({ has: countOnlyGame }).locator('.ranking-link').count(), 0);
+      assert.equal(await entries.filter({ hasNot: countOnlyGame }).count(), await page.locator('.ranking-link').count());
       if (!count) await page.getByText('条件に合うゲームがありません。').waitFor();
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base.href + 'games.html');
       for (const [width, height] of [[320, 640], [402, 700], [874, 402]]) {

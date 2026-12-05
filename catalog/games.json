@@ -1115,6 +1115,27 @@
       "submission_mode": "verified",
       "score_min": -100000000,
       "score_max": 120015000
+    },
+    {
+      "display_order": 75,
+      "game_slug": "liquid_reversi",
+      "title": "液体オセロ",
+      "game_url": "https://chameleonjp-lab.github.io/liquid_reversi/",
+      "description": "黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。",
+      "share_text": "液体オセロ",
+      "release_date": "2026-12-05",
+      "top_ranking_type": "best",
+      "score_order": "desc",
+      "score_unit": "回",
+      "score_scale": 1,
+      "score_decimals": 0,
+      "score_label": null,
+      "first_score_label": null,
+      "best_score_label": null,
+      "is_active": true,
+      "submission_mode": "verified",
+      "score_min": 0,
+      "score_max": 0
     }
   ]
 }

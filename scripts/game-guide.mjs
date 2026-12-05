@@ -25,6 +25,7 @@ export function renderGuide(template, index, rows) {
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
     const coverUrl = { mojisu_mahou: 'https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg',
+      liquid_reversi: 'https://chameleonjp-lab.github.io/liquid_reversi/assets/liquid-reversi-share.jpg',
       otoshidama_chinchiro: 'https://chameleonjp-lab.github.io/otoshidama_chinchiro/assets/otoshidama-chinchiro-share.jpg',
       haken_no_santaclaus: 'https://chameleonjp-lab.github.io/haken_no_santaclaus/og-image.jpg?v=b8827dde3cc4',
       tsunawataru: 'https://chameleonjp-lab.github.io/tsunawataru/social/tsunawataru-home.jpg',
@@ -34,8 +35,8 @@ export function renderGuide(template, index, rows) {
       : '';
     group.cards.push(`        <li itemprop="mentions" itemscope itemtype="https://schema.org/VideoGame">
           <h3 id="title-${slug}"><a itemprop="url" href="${escape(url.href)}">${cover}<span itemprop="name">${escape(game.title)}</span></a></h3>
-          <p itemprop="description">${escape(game.description)}</p>
-          <a id="rank-${slug}" class="ranking-link" aria-labelledby="rank-${slug} title-${slug}" href="${escape(detailUrlFor(game))}">詳細ランキングを見る</a>
+          <p itemprop="description">${escape(game.description)}</p>${game.slug === 'liquid_reversi' ? '' : `
+          <a id="rank-${slug}" class="ranking-link" aria-labelledby="rank-${slug} title-${slug}" href="${escape(detailUrlFor(game))}">詳細ランキングを見る</a>`}
         </li>`);
   }
   const published = [...groups].filter(([, group]) => group.cards.length);

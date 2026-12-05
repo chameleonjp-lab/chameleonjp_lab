@@ -26,7 +26,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=1f5e551a35c4" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=5a0fd5c10bfc" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -34,7 +34,7 @@
   <script src="./i18n/ranking.js?v=20261205-chinchiro"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=20261202-elevator"></script>
+  <script src="./i18n/games-3.js?v=5b9c6358621e"></script>
   <script src="./i18n/extras.js?v=20261130-summary"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
@@ -160,7 +160,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=1f5e551a35c4"></script>
+  <script src="./lab-catalog.js?v=5a0fd5c10bfc"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1300,6 +1300,29 @@
         "statsSlugs": [
           "otoshidama_chinchiro"
         ]
+      },
+      {
+        "displayOrder": 75,
+        "slug": "liquid_reversi",
+        "title": "液体オセロ",
+        "url": "https://chameleonjp-lab.github.io/liquid_reversi/",
+        "description": "黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。",
+        "shareText": "液体オセロ",
+        "releaseDate": "2026-12-05",
+        "topRanking": "best",
+        "scoreOrder": "desc",
+        "scoreUnit": "回",
+        "scoreScale": 1,
+        "scoreDecimals": 0,
+        "scoreLabel": null,
+        "firstScoreLabel": null,
+        "bestScoreLabel": null,
+        "isActive": true,
+        "rankingSlug": "liquid_reversi",
+        "detailSlug": "liquid_reversi",
+        "statsSlugs": [
+          "liquid_reversi"
+        ]
       }
 ];
 
@@ -1385,6 +1408,7 @@
       ["songen_wo_kakeyouka3/", "assets/social-duel-20261127.jpg"],
       ["galaxy_shark/", "ogp.jpg"],
       ["elevator_jump/", "images/share.jpg"],
+      ["liquid_reversi/", "assets/liquid-reversi-share.jpg"],
       ["otoshidama_chinchiro/", "assets/otoshidama-chinchiro-share.jpg"],
       ["haken_no_santaclaus/", "og-image.jpg?v=b8827dde3cc4"],
       ["tsunawataru/", "social/tsunawataru-home.jpg"],
@@ -2009,6 +2033,7 @@
     }
 
     function detailButtonHtml(game) {
+      if (game.slug === "liquid_reversi") return "";
       return `<a class="button secondary" href="${escapeHtml(detailUrlFor(game))}" id="detail-${escapeHtml(game.slug)}">詳細ランキングを見る</a>`;
     }
 
@@ -2048,7 +2073,7 @@
             <span class="stat-label">${escapeHtml(playLabel)}</span>
             <span class="stat-value" id="plays-${escapeHtml(game.slug)}">確認中</span>
           </div>
-          <div class="stat-box" id="players-box-${escapeHtml(game.slug)}">
+          <div class="stat-box" id="players-box-${escapeHtml(game.slug)}"${game.slug === "liquid_reversi" ? " hidden" : ""}>
             <span class="stat-label">${escapeHtml(playerLabel)}</span>
             <span class="stat-value" id="players-${escapeHtml(game.slug)}">確認中</span>
           </div>
