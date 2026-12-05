@@ -31,7 +31,7 @@
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
   <script src="./i18n/common.js?v=20261201-guide"></script>
-  <script src="./i18n/ranking.js?v=20261205-santa"></script>
+  <script src="./i18n/ranking.js?v=20261205-chinchiro"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=20261202-elevator"></script>
@@ -1277,6 +1277,29 @@
         "statsSlugs": [
           "haken_no_santaclaus"
         ]
+      },
+      {
+        "displayOrder": 74,
+        "slug": "otoshidama_chinchiro",
+        "title": "お年玉チンチロ",
+        "url": "https://chameleonjp-lab.github.io/otoshidama_chinchiro/",
+        "description": "お年玉3,000円を賭けて、お婆ちゃんとサイコロ勝負。",
+        "shareText": "お年玉チンチロ",
+        "releaseDate": "2026-12-05",
+        "topRanking": "best",
+        "scoreOrder": "desc",
+        "scoreUnit": "円",
+        "scoreScale": 1,
+        "scoreDecimals": 0,
+        "scoreLabel": "最終精算",
+        "firstScoreLabel": null,
+        "bestScoreLabel": "最高の最終精算",
+        "isActive": true,
+        "rankingSlug": "otoshidama_chinchiro",
+        "detailSlug": "otoshidama_chinchiro",
+        "statsSlugs": [
+          "otoshidama_chinchiro"
+        ]
       }
 ];
 
@@ -1362,6 +1385,7 @@
       ["songen_wo_kakeyouka3/", "assets/social-duel-20261127.jpg"],
       ["galaxy_shark/", "ogp.jpg"],
       ["elevator_jump/", "images/share.jpg"],
+      ["otoshidama_chinchiro/", "assets/otoshidama-chinchiro-share.jpg"],
       ["haken_no_santaclaus/", "og-image.jpg?v=b8827dde3cc4"],
       ["tsunawataru/", "social/tsunawataru-home.jpg"],
       ["mojisu_mahou/", "assets/share-mage.jpg"]
@@ -1912,7 +1936,7 @@
 
     function buildShareMessage(item) {
       let shareText = cleanText(item.shareText) || `${item.title || ""}\n${item.description || ""}`.trim();
-      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou" || item.slug === "elevator_jump" || item.slug === "tsunawataru" || item.slug === "haken_no_santaclaus") && window.LabI18n) {
+      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou" || item.slug === "elevator_jump" || item.slug === "tsunawataru" || item.slug === "haken_no_santaclaus" || item.slug === "otoshidama_chinchiro") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = cleanText(item.url);

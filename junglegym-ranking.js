@@ -35,8 +35,28 @@ export function mountSantaRanking(host, { gameUrl, request }) {
   });
 }
 
-function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', explicitPlayLanguage = false, stats, board, modes = [], labels = [], unit, minScore, maxScore, showWave = false }) {
-  const requested = new URL(location.href).searchParams.get('difficulty');
+export function mountChinchiroRanking(host, { gameUrl, request, share }) {
+  const fields = { net: 'settlement', rounds: 'rounds', streak: 'streak', single: 'single_win', winnings: 'winnings', loss: 'loss_money' };
+  mountPagedRanking(host, {
+    gameUrl, share, shareLabel: 'Xにシェア', modes: Object.keys(fields),
+    labels: ['最終精算','勝負数','最大連勝','最大一撃','最大勝ち金','最大負け金'],
+    groupLabel: 'ランキング切り替え', parameter: 'metric', unit: '', minScore: -Number.MAX_SAFE_INTEGER, maxScore: Number.MAX_SAFE_INTEGER,
+    stats: () => request('get_game_play_stats', { p_game_slug: 'otoshidama_chinchiro' }),
+    board: async (mode, offset, limit) => {
+      const rows = await request('chinchiro_board_v1', {p_metric: mode, p_offset: offset, p_limit: limit});
+      return rows.map(row => {
+        const rounds = row.wins + row.losses + row.draws;
+        const score = mode === 'rounds' ? rounds : row[fields[mode]];
+        return { rank: row.rank_no, display_name: row.display_name, score,
+          scoreText: (mode === 'rounds' || mode === 'streak' ? '' : '¥') + score.toLocaleString(),
+          details: mode === 'rounds' ? [['勝ち',row.wins], ['負け',row.losses], ['引き分け',row.draws]] : null };
+      });
+    }
+  });
+}
+
+function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', explicitPlayLanguage = false, stats, board, modes = [], labels = [], parameter = 'difficulty', groupLabel = '難易度', unit, minScore, maxScore, showWave = false }) {
+  const requested = new URL(location.href).searchParams.get(parameter);
   let mode = modes.includes(requested) ? requested : modes[0];
   let page = 0;
   let token = 0;
@@ -50,7 +70,7 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
       </div>
     </section>
     <section class="summary-card">
-      <div class="actions" role="group" aria-label="難易度" id="jungle-modes" ${modes.length ? '' : 'hidden'}></div>
+      <div class="actions" role="group" aria-label="${groupLabel}" id="jungle-modes" ${modes.length ? '' : 'hidden'}></div>
       <p id="jungle-status" role="status"></p>
       <ol class="ranking-list" id="jungle-board"></ol>
       <div class="actions">
@@ -102,7 +122,7 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
     const current = ++token;
     if (mode) {
       const url = new URL(location.href);
-      url.searchParams.set('difficulty', mode);
+      url.searchParams.set(parameter, mode);
       history.replaceState(null, '', url);
     }
     for (const button of by('modes').children) {
@@ -129,14 +149,25 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
         const name = document.createElement('span');
         name.className = 'player-name';
         name.textContent = row.display_name;
+        if (row.details) {
+          const detail = document.createElement('small');
+          detail.className = 'round-breakdown';
+          for (const [label, value] of row.details) {
+            const key = document.createElement('span');
+            key.textContent = label;
+            detail.append(key, ' ' + value.toLocaleString() + ' ');
+          }
+          item.append(detail);
+        }
         if (showWave) {
           const wave = document.createElement('small');
           wave.style.display = 'block';
           wave.textContent = `到達ウェーブ ${row.wave} / 40`;
           name.append(wave);
         }
+        const detail = item.querySelector('.round-breakdown');
         for (const [className, value] of [
-          ['rank-no', row.rank], ['rank-score', (showWave ? row.score.toLocaleString() : row.score) + unit],
+          ['rank-no', row.rank], ['rank-score', row.scoreText ?? ((showWave ? row.score.toLocaleString() : row.score) + unit)],
         ]) {
           const cell = document.createElement('span');
           cell.className = className;
@@ -144,6 +175,7 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
           item.append(cell);
         }
         item.insertBefore(name, item.lastChild);
+        if (detail) item.append(detail);
         fragment.append(item);
       }
       by('board').append(fragment);
