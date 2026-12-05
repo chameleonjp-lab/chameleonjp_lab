@@ -35,8 +35,26 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await rows.count(),500);
     assert.equal(await rows.first().locator('.player-name').innerText(),'<れん>');
     const buttons = page.locator('#jungle-modes button');
-    assert.deepEqual(await buttons.allTextContents(),
-      ['勝負数', '最大連勝', '最大一撃', '1プレイの勝ち金', '1プレイの負け金', '最終精算']);
+    for (const width of [320, 402, 874]) {
+      await page.setViewportSize({width, height:700});
+      await page.waitForFunction(() => {
+        const button = document.querySelector('[data-difficulty="winnings"]');
+        const full = button.querySelector('.full-label');
+        const style = getComputedStyle(button);
+        const available = button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return button.classList.contains('short-label-needed') === (full.offsetWidth > available);
+      });
+      const boxes = await buttons.evaluateAll(nodes => nodes.map(node => {
+        const {x,y,height} = node.getBoundingClientRect();
+        return {x,y,height};
+      }));
+      assert.equal(new Set(boxes.map(box => box.x)).size, 3);
+      assert.equal(new Set(boxes.map(box => box.y)).size, 2);
+      assert.ok(boxes.every(box => Math.abs(box.height - 46) < 1), JSON.stringify(boxes));
+      const labels = await buttons.allInnerTexts();
+      assert.match(labels[3], width === 320 ? /^1回の勝ち金$/ : width === 874 ? /^1プレイの勝ち金$/ : /^1(回|プレイ)の勝ち金$/);
+      assert.equal(labels[4], labels[3].replace('勝ち','負け'));
+    }
     assert.equal(new URL(page.url()).searchParams.get('metric'), 'rounds');
     const breakdown = rows.first().locator('.round-breakdown > span');
     assert.deepEqual(await breakdown.allTextContents(), ['勝ち 3', '負け 2', '引き分け 1', '勝率 50%']);

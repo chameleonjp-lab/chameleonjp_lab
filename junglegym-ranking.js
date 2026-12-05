@@ -60,6 +60,30 @@ export function mountChinchiroRanking(host, { gameUrl, request, share }) {
       });
     }
   });
+  const group = host.querySelector('#jungle-modes');
+  group.className = 'ranking-switch chinchiro-tabs';
+  const observer = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      const button = target.closest('button');
+      const full = button.querySelector('.full-label');
+      const style = getComputedStyle(button);
+      const width = button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      button.classList.toggle('short-label-needed', full.offsetWidth > width);
+    }
+  });
+  for (const button of group.children) {
+    button.className = 'ranking-tab';
+    if (!['winnings', 'loss'].includes(button.dataset.difficulty)) continue;
+    const full = document.createElement('span');
+    full.className = 'full-label';
+    full.textContent = button.textContent;
+    const short = document.createElement('span');
+    short.className = 'short-label';
+    short.textContent = full.textContent.replace('プレイ', '回');
+    button.replaceChildren(full, short);
+    observer.observe(button);
+    observer.observe(full);
+  }
 }
 
 function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', explicitPlayLanguage = false, stats, board, modes = [], labels = [], parameter = 'difficulty', groupLabel = '難易度', unit, minScore, maxScore, showWave = false }) {
