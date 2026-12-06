@@ -1,0 +1,28 @@
+# 初回カナリア・既定OFF：ギャラクシーシャークのみ
+
+**現状：本番未反映・有効化未承認／未実施。** 次工程の担当者用。SQL読取例も本番では実行していない。パリパリは実UIからの隔離合格実績があるが、既存V1有効化を必須にした公式SQLまで固定確認できるギャラクシーシャークを先行候補とする。1モードに限定：ゲーム側 main、共通側 default、DB slug galaxy_shark。debug/星・海などの進行局面を別モードにしない。01:44 JST公開Labにカード確認。ゲーム配備元 setup/pages-base a07e2ba47dc65a60e52cf45bee0aa357d14907e7 の Actions 47667321401 成功（直配信バイト未確認）。[公式のゲーム登録SQL](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/e585f1011b134a176620a47fc17d5baab1a1cfb4/docs/chameleonjp-lab/sql/galaxy-shark-lab-activate.sql) は shared・正規URL・台帳68を条件とし、V1有効化を必須（実DBで適用済みとは限らない）。
+
+- [Lab #120](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/120) 62710a6d はバッチ基盤・隔離SQL試験。PR checks 成功、当該マージ後Pagesは取消。
+- [Lab #121](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/121) 0fd6e2b4 は旧方式キュー保全と再送間隔、マージ後配備47673627841合格。
+- [Lab #125](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/125) 760df1f8／マージ668d3c0、マージ後[47677810600](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47677810600)のvalidate・配備成功。共通allowlist空、共有JSは既存V1 UUIDと旧試行経路を新V2へ移さない。v2の durable marker/readback は受付成功ではない。いずれもSQLを本番に適用済みという証明にはならない。
+- 隔離Chromiumでゲームの実 ranking-client＋現在の共通JS＋実IndexedDB、匿名/名前あり開始2→共通1POST、debug0、結果から名前を付けても開始追加なし、旧開始・再読込を検証済み。ゲーム画面通し実機、X、本番送信は未実施。元のランキング/スコア証明の即時通信は残るため全通信2→1ではない。
+
+## 担当チェック（観測不一致で止める）
+
+1. **本人／DB担当の事前証跡**：正規Pages URLと配信版、公開カタログの active/shared/slug/単一行、旧V1の有効化履歴と締切 enabled_at を、同じ環境で照合。 existing V1 receipt、legacy_play_count、同日の専用／旧証明による二重加算有無。V1行欠落なら自動で現行回数をスナップショットし直さない。過去の集計の正本や境界が不明なら進めない。read-only.sql は定義・権限・集計の確認用。推測でトークン/名前を集めない。
+2. **移行**：隔離で当該スキーマと定義ハッシュを再現。既存の V1 counted foundation と現行summary/monthly が前提。承認済みの範囲で #120 のバッチ基盤→当該ゲームに無関係な既設専用移行を巻き戻さず、承認版の #122系JST reader overlay／その後の互換readerの順を適用履歴に一致させる。以前の本番 reader を単純再適用しない。migration guard / owner / ACL / PostgREST schema反映不一致は fail closed。全 mode OFF のまま、既存 totals/player countと更新前同じ timestampでの今日、7、30日、月別差ゼロ。検証中の通常新規プレイは分離。
+3. **サーバ先行 → クライアント**：別途承認後、owner専用ヘルパーで galaxy_shark 一件のみ受付を設定し、readbackで accepting・最初のJST日・他モード不変を記録する。公開URLの共通JSがまだ空の間は新規V2を出さない。次にallowlistだけ galaxy_shark/default を明示する最小のLab PR、本人マージ後に公開バイトとキャッシュ伝播を読取確認。先に再訪復帰の[ゲーム側 #17](https://github.com/chameleonjp-lab/galaxy_shark/pull/17)が公開版に入ったことを確認する。共通バッチ経路のためのゲーム個別設定は追加しない。データを送る試験は隔離だけ。iPhone 17 Pro Safariの縦・横、閉じる→再開・切断回復・別タブは隔離環境で別枠検証、未実施なら未確認。
+4. **反映監視**：既存の無料ログ範囲で自然流入のみ。旧V1＋名前あり別証明は継続。共通バッチ日別の件数＝当日highwater合計、ゲーム lifetime＝legacy snapshot＋V1＋バッチ、期間＝当該経路を日時別に各1回、rankingの登録者不変。JST日は初回の発生時刻、月替わりをまたいで遅着しても元日。スロットルは増えない間のPOSTなし、429/timeoutで保全、120/分は暫定上限であり無料枠保証ではない。既存のログだけでPOST数・bytes・DB処理時間・timeoutが取れない場合は欠測扱い。受理累計増分を実参加者数と読み替えない。
+5. **戻し方**：新規V2の選択だけ先に空へ戻す。受理コードとJST reader、既存V1/V2ローカルキュー・サーバ受理累計は保持し、古い開きっぱなしのJS・長時間オフラインから自然排出できるよう batch受付を残す。未知の端末保留は完了に数えない。即時遮断が必要なら ownerが別承認の上で受付だけpausedにし、disabled応答では同一V2を保留、旧RPCへ流さない。再開で同じ producer/day/累計を受理。既存端末の再試行が終わった証明なしに停止期限・削除・本番試験を設けない。部分障害でも他ゲーム、既存スコア、履歴は操作しない。
+
+## 04:45 JST枠の追加検証：共通クライアントから隔離DBまで
+
+ゲームの固定ランキングアダプター `a07e2ba` と、[実験場の配備コミット `e221df2`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/e221df226469074a984e0044c4345fb42320f2a0) の共通コードで、ChromiumのIndexedDB → ループバック受付 → メモリ内PostgreSQLの旧・新受付SQL → 通算集計を通した。4 SQLとCI用fixtureは同コミットとGit blob一致。順位RPCは模擬で、開始受付と通算は実SQL。実ゲームの3D全編や本番はこの試験の対象外。
+
+- 既存履歴を7とした検証データに、旧経路1と新経路2を追加。通算10・登録者1。新経路2回は1回のPOSTにまとまり、累計2の再送では通算10のまま。名前なし、名前ありと結果時の名前登録の既存証明を保持。
+- 隔離環境の受付を一時停止中に開始を1回追加。通算10のまま、旧受付への付け替えなし。受付再開後も最短の再送間隔を守り、同じ端末ID・JST日・累計で再送。通算は11に1回だけ増えた。実測待機時間ではなく、ブラウザの試験時計を進めて確認。
+- 本番の有効登録、旧受付の適用、実機Safariは未照合。ゲームや本番の設定を変更せず、新規クライアントの許可表も空のまま。
+
+## 05:00 JST枠の追加検証：ホームだけの再訪
+
+試験で「すでにDBへ確定したが応答が届かず、その後にゲームを開始せずホームを開き直す」ことを検証。従来は最初の試合まで共通モジュールを読み込まないため、次回訪問時の再送が始まらなかった。ギャラクシー [#17](https://github.com/chameleonjp-lab/galaxy_shark/pull/17)、パリパリ [#27](https://github.com/chameleonjp-lab/paripari/pull/27) に、未送信の可能性を示す端末情報がある場合だけ共通モジュールを再起動する修正を提出した。初回のモジュール取得にも一時的な503を返し、接続回復後に新しいプレイなしで同じ累計を再送できることを固定Lab版 `e221df2` と隔離DBで確認。受理済みの通算は増えず、空のホーム・練習・再現用デバッグを通常開始として数えない。未マージの間は切替前提未達。本番へ開始は送っておらず、実機確認は残る。

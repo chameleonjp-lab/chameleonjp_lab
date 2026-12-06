@@ -1,0 +1,113 @@
+# 開始回数まとめ送信：対象別の確認台帳
+
+> 2026-12-07 02:23 JSTの確認時点。PR検査、マージ、配備、本番バッチ・実機確認を区別する。**この表に載っていても、新方式の本番有効化やiPhone実機合格を意味しない。**
+
+実験場の公開画面は02:00前の確認で47カード、集計欄は取得不可。既存DB台帳の読取は接続タイムアウト。過去の53作品／GitHubフォールバック48カード・54集計スラッグとの差異は未確定。違いを理由に対象外にしない。
+
+| ゲーム・モード | PR／確認SHA | PR検査 | マージ後Actions |
+|---|---|---|---|
+| 実験場共通 | [#120](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/120) `62710a6d` マージ済み | [47672915381](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47672915381) 合格、[47672915314](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47672915314) 合格 | [47673587364](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47673587364) 取消 |
+|  | [#121](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/121) `0fd6e2b4` マージ済み | [47673201167](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47673201167) 合格 | [47673627841](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47673627841) 合格 |
+|  | [#122](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/122) `d0d6d93c` マージ済み | [47674209684](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47674209684) 合格、[47674209672](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47674209672) 合格 | [47674571142](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47674571142) 取消 |
+|  | [#124](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/124) `4c2f528d` マージ済み | [47676186806](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47676186806) 合格、[47676186861](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47676186861) 合格 | [47676456242](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47676456242) 合格 |
+|  | [#125](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/125) `760df1f8` マージ済み | [47676920339](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47676920339) 合格 | [47677810600](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47677810600) 合格 |
+|  | [#126](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/126) `c5d95881` マージ済み | [47678166146](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47678166146) 合格 | [47678620410](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47678620410) 実行中 |
+| リキッドリバーシ：CPU・端末内2Pを先行、オンラインは既存開始ID | [#14](https://github.com/chameleonjp-lab/liquid_reversi/pull/14) `fc462e17` マージ済み | [47672221960](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/47672221960) 合格 | [47673549628](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/47673549628) 実行中 |
+|  | [#16](https://github.com/chameleonjp-lab/liquid_reversi/pull/16) `574ce7cd` マージ済み | [47674459363](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/47674459363) 合格 | [47676167210](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/47676167210) 合格 |
+| お年玉チンチロ：専用開始と同じID、後から名前を入れる場合も維持 | [#11](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/11) `f599894f` マージ済み | [47672782117](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/47672782117) 合格 | [47673597634](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/47673597634) 合格 |
+| 派遣のサンタクロース：既存機体・条件・同じ開始/結果。全体JST出力の旧件数突合は残る | [#37](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/37) `54bc4eed` マージ済み | [47673352297](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/47673352297) 合格 | 未確認 |
+|  | [#38](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/38) `46157b12` マージ済み | [47675194942](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/47675194942) 合格 | 未確認 |
+| ツナワタル：匿名をバッチ化、名前付き即時時間証明は従来 | [#26](https://github.com/chameleonjp-lab/tsunawataru/pull/26) `154f76e5` マージ済み | [47672810484](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/47672810484) 合格 | [47673616820](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/47673616820) 実行中 |
+| エレベータージャンプ：通常・ハード。練習0、既存結果と同じ開始ID | [#34](https://github.com/chameleonjp-lab/elevator_jump/pull/34) `f8c7398d` マージ済み | [47673336740](https://github.com/chameleonjp-lab/elevator_jump/actions/runs/47673336740) 合格 | 未確認 |
+| 文字数魔法：名前付き結果IDを維持。専用受付・日別の検証が残る | [#12](https://github.com/chameleonjp-lab/mojisu_mahou/pull/12) `23971a58` マージ済み | [47674105320](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/47674105320) 合格 | 未確認 |
+| 尊厳3オンライン：既存試合・席の同じイベント、Worker設定変更なし | [#44](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/44) `e415a100` マージ済み | [47674657973](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47674657973) 合格 | 未確認 |
+| メジェド神は守ってる：1モード・旧キュー保全。専用SQL/日別未接続 | [#23](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/23) `e11ee162` マージ済み | [47674365918](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/47674365918) 合格 | 未確認 |
+| ジャングルジム鬼ごっこ：通常・ハード・鬼ハード、専用開始の時刻を維持しJST日を別保存 | [#15](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/15) `f32a3c10` マージ済み | [47675306604](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/47675306604) 合格 | 未確認 |
+| イカゲット：釣り・解体・調理、総計は釣りのみ。専用SQL連携残り | [#19](https://github.com/chameleonjp-lab/ikagetto/pull/19) `38413b6a` マージ済み | [47674929285](https://github.com/chameleonjp-lab/ikagetto/actions/runs/47674929285) 合格 | 未確認 |
+| イヌボー：競技匿名の旧100件の切捨防止。専用DB隔離合格、全体日別と新接続未完 | [#50](https://github.com/chameleonjp-lab/inubo/pull/50) `cb2e026d` マージ済み | [47675369290](https://github.com/chameleonjp-lab/inubo/actions/runs/47675369290) 合格 | 未確認 |
+| トマトオク：公式匿名だけ新バッチ。記名のトークンは従来、日別・通算の突合残り | [#46](https://github.com/chameleonjp-lab/tomatooku/pull/46) `c48956a8` マージ済み | [47677015997](https://github.com/chameleonjp-lab/tomatooku/actions/runs/47677015997) 合格 | [47677824576](https://github.com/chameleonjp-lab/tomatooku/actions/runs/47677824576) 合格 |
+| ゴリラ豪雨：復帰を開始と数えない。マージ後CI成功・Pagesは「旧公開方式」設定で停止 | [#22](https://github.com/chameleonjp-lab/goriragouu/pull/22) `e26cf6a3` マージ済み | [47677385798](https://github.com/chameleonjp-lab/goriragouu/actions/runs/47677385798) 合格 | [47677833455](https://github.com/chameleonjp-lab/goriragouu/actions/runs/47677833455) 失敗、[47677833474](https://github.com/chameleonjp-lab/goriragouu/actions/runs/47677833474) 合格 |
+| 尊厳を賭けようか2：待機では数えず最初の操作可能時に一度 | [#25](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/25) `40bf281b` マージ済み | [47677413316](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/47677413316) 合格 | [47678582256](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/47678582256) 実行中 |
+| コロシャイン：操作開始一度。初回読み込み失敗でも端末保全 | [#26](https://github.com/chameleonjp-lab/koroshine/pull/26) `9f6c139e` マージ済み | [47677506570](https://github.com/chameleonjp-lab/koroshine/actions/runs/47677506570) 合格 | [47678591490](https://github.com/chameleonjp-lab/koroshine/actions/runs/47678591490) 合格 |
+| ビンカラビン：中止を数えず開始・結果の既存証明を維持 | [#21](https://github.com/chameleonjp-lab/binkarabin/pull/21) `c99cf7e6` マージ済み | [47678436608](https://github.com/chameleonjp-lab/binkarabin/actions/runs/47678436608) 合格 | [47678757293](https://github.com/chameleonjp-lab/binkarabin/actions/runs/47678757293) 実行中 |
+| うちかえる：武器選択後の第1波で一度 | [#41](https://github.com/chameleonjp-lab/uchikaeru/pull/41) `13eb4a10` マージ済み | [47677867149](https://github.com/chameleonjp-lab/uchikaeru/actions/runs/47677867149) 合格 | [47678603088](https://github.com/chameleonjp-lab/uchikaeru/actions/runs/47678603088) 実行中 |
+| トレメシ：最初の回答可能な問題だけ。CI再確認中 | [#22](https://github.com/chameleonjp-lab/toremeshi/pull/22) `d2c98685` 未マージ | [47678410337](https://github.com/chameleonjp-lab/toremeshi/actions/runs/47678410337) 実行中 | 未確認 |
+| カニジャン：実開始・再戦を区別し読み込み失敗でも保全 | [#16](https://github.com/chameleonjp-lab/kanijan/pull/16) `d3aa4cde` マージ済み | [47678212301](https://github.com/chameleonjp-lab/kanijan/actions/runs/47678212301) 合格 | [47678767202](https://github.com/chameleonjp-lab/kanijan/actions/runs/47678767202) 実行中 |
+| 3度一致：実開始だけ、同じUUIDと元の時刻 | [#9](https://github.com/chameleonjp-lab/sandoicchi/pull/9) `ec8e0e03` 未マージ | [47678315477](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/47678315477) 合格 | 未確認 |
+| ジョーバ：走行可能になった時だけ。Pages公開枝へのPR | [#10](https://github.com/chameleonjp-lab/johba/pull/10) `540fc927` 未マージ | [47678599889](https://github.com/chameleonjp-lab/johba/actions/runs/47678599889) 実行中 | 未確認 |
+| 熊のFP探し：実ダンジョン開始のみ。旧公開枝へのPR | [#13](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/13) `abef5866` 未マージ | [47678650769](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/actions/runs/47678650769) 実行中 | 未確認 |
+
+## 追加の対象と保留条件
+
+- ギャラクシーシャーク・パリパリ：既存共通コードのまま隔離Chromiumで確認済み。2回開始を1送信、待機や結果再送では追加なし。個別PR不要。実験場の受理設定確認までは既定OFF。
+- サイノメ：Lab #126で新しい開始UUIDと結果の対応・JST日の隔離SQL合格。ゲームの旧保存が新保存を消さないよう、端末上の保存場所の分離を検証中。
+- カメレオる（通常・タイムアタック）、サバサバ（通常・エンドレス）：専用の開始証明を確定したまま切替が必要。既定OFFの候補と局所試験まで、ゲーム・DB連携は未完。通常からTAへ流用して加算しない。
+- イロナラベ：匿名の一プレイが旧共通と専用の両経路へ別IDで送られることを隔離再現。本番で二重に数えているかは未確認。旧匿名と名前付きの経路の整理が先。
+- ファイトフライト、タッケウ、ハナビン、サイスピ、マス目ん、カコマレ：今回の公開47カードだけでは確認できず。以前確認した台帳と現在の登録を照合する。公開変更なし。
+- 間違いみっけ以下の公開ゲームは順次対象。未検証ゲームは開始条件、登録スラッグ、名前付き結果の照合が完了するまで新経路を有効にしない。
+
+## 数値の根拠
+
+[隔離PostgreSQLの実測](./24_batch_play_starts_postgres_benchmark.md)は100開始/試行で、旧100→新20呼び出し、本文9,000→3,900バイト、3試行のSQL時間18.298→8.382ms。全試行で過不足なし。合成モデルの36,384→5,480とは別で、実環境の月間使用量・iPhone・無料枠内の継続運用は未確認。
+
+## 02:51 JST 追記（02:23 時点の表は当時の記録として保持）
+
+| ゲーム・対象 | PR・確認SHA | PRの検査（公開完了ではない） |
+|---|---|---|
+| サイノメ | [#91](https://github.com/chameleonjp-lab/sainome/pull/91) `7dba5ee4` | [47679522488](https://github.com/chameleonjp-lab/sainome/actions/runs/47679522488) 合格、[47679514404](https://github.com/chameleonjp-lab/sainome/actions/runs/47679514404) 合格 |
+| ヒトを許すな！ | [#11](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/11) `7a539018` | [47680026658](https://github.com/chameleonjp-lab/hito_wo_yurusuna/actions/runs/47680026658) 合格 |
+| 尊厳を賭けようか（無印） | [#16](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/16) `48d47597` | [47680570319](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/actions/runs/47680570319) 合格 |
+| ベク取る | [#8](https://github.com/chameleonjp-lab/bekutoru/pull/8) `c1803a69` | [47680061311](https://github.com/chameleonjp-lab/bekutoru/actions/runs/47680061311) 合格 |
+| あなたの1秒って | [#10](https://github.com/chameleonjp-lab/anatano_1byou/pull/10) `4bd0e780` | [47680080592](https://github.com/chameleonjp-lab/anatano_1byou/actions/runs/47680080592) 合格 |
+| 負けたらお前のせいだから | [#9](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/9) `5f33e961` | [47680057283](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/47680057283) 合格 |
+| 充電ｶﾞｯ | [#10](https://github.com/chameleonjp-lab/juuden_ga/pull/10) `062cad0c` | [47680087563](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/47680087563) 合格 |
+| 上手に描けるかな？ | [#7](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/7) `0c4609d9` | [47680148285](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/47680148285) 合格 |
+| 夢を見たんだけどさ | [#7](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/7) `e87fdd43` | [47680222940](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/47680222940) 合格 |
+| 水滴キャッチ | [#13](https://github.com/chameleonjp-lab/suitekicatch/pull/13) `2aa4404a` | [47680301821](https://github.com/chameleonjp-lab/suitekicatch/actions/runs/47680301821) 合格 |
+| 暇つぶし | [#7](https://github.com/chameleonjp-lab/himatubushi/pull/7) `99964b25` | [47680404055](https://github.com/chameleonjp-lab/himatubushi/actions/runs/47680404055) 合格 |
+| 虎に優しく | [#12](https://github.com/chameleonjp-lab/toraniyasashiku/pull/12) `173aedcf` | [47680403264](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/47680403264) 合格 |
+| 実験場（専用DB） | [#128](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/128) `1e0da148` | [47680466001](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47680466001) 合格 |
+| サバサバ（通常・無限の匿名候補） | [#69](https://github.com/chameleonjp-lab/sabasaba/pull/69) `c796cf33` | [47681519759](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47681519759) 進行中、[47681519744](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47681519744) 進行中 |
+| 実験場（専用DB） | [#129](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/129) `cc66b86c` | [47680979877](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47680979877) 合格 |
+
+- 文字数魔法 #128は旧・新受付のUUID・時刻と名前あり結果の隔離SQL検査合格。#129はイヌボー・イカゲット（釣りのみ）・メジェド・サンタの統合日別検査合格。適用・有効化は別。
+- カメレオるは通常・タイムアタック専用の試験で既存証明と同一UUIDを確認。実操作の開始点、Edge経路、旧版同士の競合確認が残る。トマトオクは旧履歴と専用受付を隔離照合、実測の旧経路が不明で本番切替なし。イロアテとイロナラベは匿名の二経路を隔離再現したが、本番の二重計上は未確認。
+- タッケウ・ハナビン・サイスピ・マス目ん・カコマレ・ファイトフライトは[静的一覧の固定版](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/e585f1011b134a176620a47fc17d5baab1a1cfb4/games.html)に掲載。現在のDB有効登録を静的一覧で代替しない。
+- 本番を書き換えず、隔離ブラウザ／隔離DB／PR CIとiPhone実機を区別する。新方式の本番有効化はまだ行っていない。
+
+## 04:26 JST 追記：5モード・500開始の隔離比較（2026-12-07）
+
+実験用の5種別（CPU、2人、オンライン、通常、ハード）それぞれ100開始。各モードで20ブラウザ相当が1分枠内に5回ずつ開始する同一条件を、旧方式・一括方式でそれぞれ3回比較した。通信異常なし、または各モード1件ずつDB確定後の応答を失う条件を合わせて、計12試行の最終値はすべて各モード100回・合計500回だった。実作品5件の動作実績ではない。
+
+| 条件・指標 | 旧方式 | 一括方式 |
+|---|---:|---:|
+| 通常：呼び出し | 500 | 100 |
+| 通常：要求のJSON本文 | 40,600 B | 12,320 B |
+| 通常：応答のJSON本文 | 2,000 B | 6,700 B |
+| 通常：送受信のJSON本文合計 | 42,600 B | 19,020 B |
+| 通常：全呼び出し待ち時間の合計（3試行の中央値） | 296.854 ms | 90.297 ms |
+| 通常：1呼び出し待ち時間 p95（3試行の中央値） | 0.879 ms | 1.645 ms |
+| 応答消失5件：再送込み呼び出し | 505 | 105 |
+| 応答消失5件：要求＋生成済み応答のJSON本文 | 43,026 B | 19,971 B |
+| 応答消失5件：再送後の重複・欠落／SQLエラー | 0／0 | 0／0 |
+
+計測はメモリ内の隔離PostgreSQL（PGlite 0.3.15）を1接続で直列実行。時間はJSからSQL結果が返るまでで、DB内部の処理時間ではない。JSONは未圧縮本文のみ。HTTPヘッダーやネットワーク、実際のタイムアウト待ち、同時接続のロック競合、Safari実機は測っていない。失われた5応答は返答断を模擬した件数であり、DB側のタイムアウトは発生させていない。1呼び出しあたりのp95は通常条件で増えており、送信総数減と混同しない。
+
+測定したSQLのSHA-256：旧受付 `cd1683b205c9772e48695dfb9a2cde2a9bf610003ede5d498936a3bb23144065`、累計受付 `0296be8d98dc3be98591b5bfee79765e4a207cb6b3b5ae8ef17541e03c9dd44a`。同時実行・DB側時間切れは[別の隔離PostgreSQL試験](./24_batch_play_starts_postgres_benchmark.md)と区別する。36,384→5,480件の試算、本番負荷、無料枠の保証とは別。有効登録を照合できていない6作品はまだ対象判定保留、先行候補の有効化も行っていない。
+
+### GitHub固定版で再実行（同日）
+
+検証コミット [`689c225`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/689c22547a5375a22aebdabcef432ca15595ed4b) から旧・新受付SQL、月次・全体集計の土台、既存CI用fixtureをGit blob照合して取得し、一切書き換えず、同じ12試行を実行した。全試行で500開始・各モード100、再送後の誤差0、呼び出し数・JSON本文は上表と同じ。通常時の全呼び出し待ち中央値291.981→72.461 ms、1呼び出しp95 0.864→0.943 ms。受付済み応答5件消失時の全呼び出し待ち中央値433.715→73.625 ms。時間は別セッションの実測であり、初回からの性能改善とは扱わない。固定版の旧受付SQL SHA-256は `ff9290659cc6752936eb081296b82a8bc1e44f0eb33e0732d032b73f2b2df25e`、新受付は上表と同一。いずれも本番・iPhone実機・無料枠は未検証。
+
+### 切替判定の追加条件：1分に少数の開始が多い場合（同日、固定版）
+
+上の固定版で、端末×モード100組を変えず、各1分枠1／2／3／5開始にばらして照合した。どの条件も集計値は入力どおり。
+
+| 1枠の開始 | 呼び出し（旧→新） | 送受信JSON合計（旧→新） | 応答JSONのみ（旧→新） |
+|---:|---:|---:|---:|
+| 1 | 100→100 | 8,520→19,020 B | 400→6,700 B |
+| 2 | 200→100 | 17,040→19,020 B | 800→6,700 B |
+| 3 | 300→100 | 25,560→19,020 B | 1,200→6,700 B |
+| 5 | 500→100 | 42,600→19,020 B | 2,000→6,700 B |
+
+疎な1～2開始の条件では転送本文の合計は増え、応答だけの合計はどの条件でも増えた。試験のJSON本文は、圧縮・通信ヘッダーや、[Supabaseの組織単位の転送量](https://supabase.com/docs/guides/platform/manage-your-usage/egress)とは別の数値。切替判断には本番へテストを送らず、既存観測の1分枠の開始頻度、Database Egress（応答）、組織全体の残量、DB時間切れ、正規記録の未送信滞留を別々に使う。取れない指標は未確認にする。開始が少ないことを理由に既に新方式が預かった記録を旧経路へ付け替えない。既存データ・受付上限・有効化設定は変えない。
