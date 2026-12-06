@@ -21,7 +21,7 @@ test('original Jungle Gym SQL and batch atomic receipt/score ownership',async()=
  const status=async(mode,p,n,ids,names,days,player=id(8))=>(await first('select public.junglegym_start_batch_v1($1,$2,$3,$4,$5,$6,$7) result',[p,mode,n,ids,ids.map(()=>player),names,days])).result;
  const legacy=(run,mode,name)=>first('select public.junglegym_start_v1($1,$2,$3,$4) ok',[run,id(8),mode,name]).then(r=>r.ok);
  const finish=(run,n)=>first('select public.junglegym_finish_v1($1,$2,$3) ok',[run,id(8),n]).then(r=>r.ok);
- const day=(off)=>first("select ((now() at time zone 'Asia/Tokyo')::date+$1::integer)::text day",[off]).then(r=>r.day);
+ const day=(off)=>first("select ((now() at time zone 'Asia/Tokyo')::date+$1::integer)::text as play_day",[off]).then(r=>r.play_day);
  const count=()=>first("select total_play_count::int total from public.junglegym_stats_v1()").then(r=>r.total);
  try {
   let support=await fixture(staged?'../../../lab-candidate/scripts/fixtures/lab-batch-foundation.sql':'./fixtures/lab-batch-foundation.sql');
