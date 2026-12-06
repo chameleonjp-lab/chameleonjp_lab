@@ -111,3 +111,43 @@
 | 5 | 500→100 | 42,600→19,020 B | 2,000→6,700 B |
 
 疎な1～2開始の条件では転送本文の合計は増え、応答だけの合計はどの条件でも増えた。試験のJSON本文は、圧縮・通信ヘッダーや、[Supabaseの組織単位の転送量](https://supabase.com/docs/guides/platform/manage-your-usage/egress)とは別の数値。切替判断には本番へテストを送らず、既存観測の1分枠の開始頻度、Database Egress（応答）、組織全体の残量、DB時間切れ、正規記録の未送信滞留を別々に使う。取れない指標は未確認にする。開始が少ないことを理由に既に新方式が預かった記録を旧経路へ付け替えない。既存データ・受付上限・有効化設定は変えない。
+
+## 05:40 JSTの追記：ホーム再訪だけで保留分を再送する修正（30作品）
+
+対象は、共通側にだけ残る開始記録について、ホームではゲーム独自の控えが空だと再送処理が起動しない28作品と、既存の先行2作品。実験場配備版 `e221df226469074a984e0044c4345fb42320f2a0` に固定し、実ブラウザのIndexedDBで原本と修正版を比較。空のホームは0、再訪で既存1件だけ、共通JS初回503後も同じJST日へ再送、新規開始ゼロ。目押しを制すは通常・ハードをそれぞれ確認し、両処理が同じ画面で起動する場合も二重送信しない。先行2作品は隔離PostgreSQLまで確認、その他は模擬受理。ゲーム本編すべてをプレイした証拠ではなく、iPhone実機、本番DBの有効登録と受理、公開後の反映は別。
+
+| ゲームのリポジトリ | 再訪修正のPR | 確認SHA |
+|---|---|---|
+| galaxy_shark | [#17](https://github.com/chameleonjp-lab/galaxy_shark/pull/17) | `9e103743` |
+| paripari | [#27](https://github.com/chameleonjp-lab/paripari/pull/27) | `08d4211c` |
+| kanijan | [#17](https://github.com/chameleonjp-lab/kanijan/pull/17) | `3d6fa108` |
+| goriragouu | [#23](https://github.com/chameleonjp-lab/goriragouu/pull/23) | `d5b7671d` |
+| toremeshi | [#23](https://github.com/chameleonjp-lab/toremeshi/pull/23) | `78916a6a` |
+| matigaimikke | [#9](https://github.com/chameleonjp-lab/matigaimikke/pull/9) | `e96bd867` |
+| shiwakezaru | [#9](https://github.com/chameleonjp-lab/shiwakezaru/pull/9) | `f21a50d8` |
+| binkarabin | [#22](https://github.com/chameleonjp-lab/binkarabin/pull/22) | `e84857fa` |
+| sandoicchi | [#10](https://github.com/chameleonjp-lab/sandoicchi/pull/10) | `aadb55a5` |
+| koroshine | [#27](https://github.com/chameleonjp-lab/koroshine/pull/27) | `cb56eb66` |
+| songen_wo_kakeyouka2 | [#26](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/26) | `57447297` |
+| emojihiroi | [#11](https://github.com/chameleonjp-lab/emojihiroi/pull/11) | `52689dd4` |
+| uchikaeru | [#42](https://github.com/chameleonjp-lab/uchikaeru/pull/42) | `46678764` |
+| torebaiinoyo | [#11](https://github.com/chameleonjp-lab/torebaiinoyo/pull/11) | `1c7b21f1` |
+| kuma_no_fpsagashi | [#14](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/14) | `cc8f7703` |
+| johba | [#11](https://github.com/chameleonjp-lab/johba/pull/11) | `3fd1bb72` |
+| songen_wo_kakeyouka | [#17](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/17) | `123f911c` |
+| kodomodemo_toketyau | [#12](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/12) | `2bb843a8` |
+| bekutoru | [#9](https://github.com/chameleonjp-lab/bekutoru/pull/9) | `1c9f2214` |
+| meoshi_wo_seisu | [#12](https://github.com/chameleonjp-lab/meoshi_wo_seisu/pull/12) | `7e8b9ecc` |
+| maron_hikou | [#15](https://github.com/chameleonjp-lab/maron_hikou/pull/15) | `3957c892` |
+| yume_wo_mitandakedosa | [#8](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/8) | `d5510e18` |
+| suitekicatch | [#14](https://github.com/chameleonjp-lab/suitekicatch/pull/14) | `f343f72e` |
+| juuden_ga | [#11](https://github.com/chameleonjp-lab/juuden_ga/pull/11) | `265ec441` |
+| himatubushi | [#8](https://github.com/chameleonjp-lab/himatubushi/pull/8) | `84a2e3a2` |
+| hito_wo_yurusuna | [#12](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/12) | `ad9a229e` |
+| jouzunikakerukana | [#8](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/8) | `c9127945` |
+| anatano_1byou | [#11](https://github.com/chameleonjp-lab/anatano_1byou/pull/11) | `51aed36d` |
+| toraniyasashiku | [#13](https://github.com/chameleonjp-lab/toraniyasashiku/pull/13) | `97def535` |
+| maketara_omaenoseidakara | [#10](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/10) | `106e0c67` |
+
+
+元の開始判定・日時・ランキング、配信設定は変更しない。公開版へ反映するには本人のマージと配備後の読み取りを要する。開始がまだ未送信なら共有側の同じIDを保持し、旧方式に別IDで付け替えない。配備検査用の固定SHAを持つ2作品では、実ファイル照合後にマニフェストとテスト内の固定値だけを同PRで一致させ、検査は残した。
