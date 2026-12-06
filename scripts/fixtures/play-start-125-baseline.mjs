@@ -1,0 +1,205 @@
+const DB = 'chameleonjp-lab-play-start-batch-v2';
+const ACTIVE = Number.MAX_SAFE_INTEGER;
+const MAX_TOTAL = 2147483647;
+const MINUTE = 60_000;
+const LEASE = 20_000;
+const JST = 9 * 60 * MINUTE;
+const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const gameSlug = /^[a-z0-9][a-z0-9_-]{0,79}$/;
+
+export function tokyoPlayDay(ms) {
+  if (!Number.isFinite(ms) || ms < 0 || ms > 253402214399999) throw new RangeError('invalid time');
+  return new Date(ms + JST).toISOString().slice(0, 10);
+}
+export function nextRetryAt(now, attempts, seconds = 0, random = Math.random) {
+  const backoff = Math.min(15 * MINUTE, 15_000 * 2 ** Math.min(6, attempts));
+  return now + Math.max(backoff * (0.75 + Math.max(0, Math.min(1, random())) * 0.5),
+    Math.min(3600, Math.max(0, Number(seconds) || 0)) * 1000);
+}
+const req = request => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+function openStore(indexedDB, dbName) {
+  if (!indexedDB) return Promise.reject(new Error('Durable play count storage unavailable'));
+  const q = indexedDB.open(dbName, 1);
+  q.onupgradeneeded = () => {
+    const db = q.result;
+    db.createObjectStore('meta');
+    db.createObjectStore('starts');
+    db.createObjectStore('buckets', { keyPath: 'key' }).createIndex('due', 'due');
+  };
+  return req(q).then(db => {
+    db.onversionchange = () => db.close();
+    return db;
+  });
+}
+function transaction(db, stores, work) {
+  const tx = db.transaction(stores, 'readwrite');
+  const complete = new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('Play count transaction aborted'));
+  });
+  return Promise.all([Promise.resolve().then(() => work(tx)).catch(error => {
+    try { tx.abort(); } catch {}
+    throw error;
+  }), complete]).then(([value]) => value);
+}
+
+// A stable start identity is required from the game. The insertion of that ID and
+// the cumulative increment are one transaction, also across tabs/reloads.
+export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
+  let ready;
+  async function db() {
+    try { return await (ready ??= openStore(indexedDB, dbName)); }
+    catch (error) { ready = undefined; throw error; }
+  }
+  return {
+    async append(slug, playId, current, mode = 'default') {
+      if (typeof slug !== 'string' || !gameSlug.test(slug) || typeof mode !== 'string' || !gameSlug.test(mode) || typeof playId !== 'string' || !playId.trim() || playId.length > 160)
+        throw new TypeError('Invalid game slug or play identity');
+      const day = tokyoPlayDay(current);
+      return transaction(await db(), ['meta', 'starts', 'buckets'], async tx => {
+        const meta = tx.objectStore('meta'), starts = tx.objectStore('starts'), buckets = tx.objectStore('buckets');
+        const identity = playId;
+        if (await req(starts.get(identity))) return false;
+        const producerKey = JSON.stringify(['producer', slug, mode]);
+        let producer = await req(meta.get(producerKey));
+        if (!producer) {
+          producer = uuid();
+          if (!uuidV4.test(producer)) throw new Error('Invalid producer identity');
+          await req(meta.add(producer, producerKey));
+        }
+        const key = JSON.stringify([slug, mode, day]);
+        const before = await req(buckets.get(key));
+        const row = before ?? {key, slug, mode, day, producer, total:0, ack:0, attempts:0, due:current + MINUTE, leaseUntil:0};
+        if (row.total >= MAX_TOTAL) throw new RangeError('Daily play count capacity reached');
+        if (row.total === row.ack) row.due = current + MINUTE;
+        row.total++;
+        await req(starts.add(1, identity));
+        await req(buckets.put(row));
+        return true;
+      });
+    },
+    async claim(now, owner, flushEarly) {
+      return transaction(await db(), ['buckets'], async tx => {
+        const store = tx.objectStore('buckets');
+        const rows = await req(store.index('due').getAll(IDBKeyRange.upperBound(flushEarly ? ACTIVE - 1 : now)));
+        const row = rows.find(x => x.total > x.ack && !x.terminal
+          && (!x.leaseUntil || x.leaseUntil <= now)
+          && (x.due <= now || (flushEarly && !x.attempts)));
+        if (!row) return null;
+        row.leaseOwner = owner;
+        row.leaseUntil = now + LEASE;
+        await req(store.put(row));
+        return row;
+      });
+    },
+    async settle(sent, current, outcome, random) {
+      return transaction(await db(), ['buckets'], async tx => {
+        const store = tx.objectStore('buckets');
+        const row = await req(store.get(sent.key));
+        if (!row || row.leaseOwner !== sent.leaseOwner) return;
+        delete row.leaseOwner;
+        row.leaseUntil = 0;
+        if (outcome.status === 'accepted' && outcome.acceptedTotal >= row.ack
+            && outcome.acceptedTotal <= row.total) {
+          row.ack = outcome.acceptedTotal;
+          const complete = row.ack === row.total;
+          const partial = row.ack < sent.total;
+          row.attempts = partial ? row.attempts + 1 : 0;
+          row.due = complete ? ACTIVE : partial
+            ? nextRetryAt(current, row.attempts, outcome.retryAfterSeconds, random) : current + MINUTE;
+        } else if (outcome.status === 'invalid') {
+          // Keep the terminal row intact for diagnosis; never retry or silently delete it.
+          row.terminal = outcome.reason;
+          row.due = ACTIVE;
+        } else {
+          row.attempts++;
+          row.due = nextRetryAt(current, row.attempts, outcome.retryAfterSeconds, random);
+        }
+        await req(store.put(row));
+      });
+    },
+  };
+}
+
+export async function sendCumulativePlay({fetch, endpoint, publishableKey}, row) {
+  const response = await fetch(endpoint, {
+    method:'POST', credentials:'omit', redirect:'error', keepalive:true,
+    headers:{apikey:publishableKey,'content-type':'application/json'},
+    signal:globalThis.AbortSignal?.timeout?.(8000),
+    body:JSON.stringify({
+      p_producer_id:row.producer, p_game_slug:row.slug, p_play_day:row.day, p_total:row.total,
+    }),
+  });
+  if (!response.ok) {
+    const header = response.headers?.get('retry-after');
+    const retrySeconds = /^\d+$/.test(header ?? '') ? Number(header)
+      : header ? Math.max(0, (Date.parse(header) - Date.now()) / 1000) : 0;
+    // Gateway or authentication errors may be transient during staged deployment.
+    // Only a recognized JSON result from a successful RPC can stop a journal entry.
+    return {status:'retry', retryAfterSeconds:[429,503].includes(response.status) ? retrySeconds : 0};
+  }
+  const data = await response.json();
+  const retryAfterSeconds = Number.isSafeInteger(data?.retry_after_seconds) ? data.retry_after_seconds : 0;
+  if (data?.status === 'accepted' && Number.isSafeInteger(data.accepted_total)
+      && data.accepted_total >= 0 && data.accepted_total <= MAX_TOTAL)
+    return {status:'accepted', acceptedTotal:data.accepted_total, retryAfterSeconds};
+  if (data?.status === 'invalid' && ['invalid_input','day_outside_rollout'].includes(data.reason))
+    return {status:'invalid', reason:data.reason};
+  return {status:'retry', retryAfterSeconds:data?.status === 'disabled' ? Math.max(300,retryAfterSeconds) : retryAfterSeconds};
+}
+
+export function createPlayBatchSender({store, send, now = Date.now, uuid, random = Math.random,
+                                        online = () => true, report = () => {}}) {
+  let run;
+  async function flush(flushEarly = false) {
+    if (run || !online()) return run;
+    run = (async () => {
+      const owner = uuid();
+      for (let i=0; i < (flushEarly ? 1 : 4); i++) {
+        const row = await store.claim(now(), owner, flushEarly);
+        if (!row) break;
+        let result;
+        try { result = await send(row); }
+        catch { result = {status:'retry'}; }
+        await store.settle(row, now(), result, random);
+      }
+    })().catch(error => report({code:'outbox_flush_failed', error})).finally(() => { run = undefined; });
+    return run;
+  }
+  return {
+    async record(slug, playId, startedAt = now(), mode = 'default') {
+      try { return await store.append(slug, playId, startedAt, mode); }
+      catch(error) { report({code:'outbox_write_failed', error}); throw error; }
+    },
+    flush,
+  };
+}
+
+export function startPlayBatchInBrowser({window, endpoint, publishableKey, report}) {
+  const uuid = () => window.crypto.randomUUID();
+  const store = createIndexedPlayOutbox({indexedDB:window.indexedDB, uuid});
+  const batch = createPlayBatchSender({
+    store, uuid, online:() => window.navigator.onLine, report,
+    send:row => sendCumulativePlay({fetch:window.fetch.bind(window),endpoint,publishableKey},row),
+  });
+  const pump = window.setInterval(() => void batch.flush(), 3_000);
+  const onOpen = () => void batch.flush();
+  const onClose = () => void batch.flush(true);
+  const onVisibility = () => window.document.visibilityState === 'hidden' ? onClose() : onOpen();
+  window.addEventListener('online', onOpen);
+  window.addEventListener('pagehide', onClose);
+  window.document.addEventListener('visibilitychange', onVisibility);
+  onOpen();
+  return {
+    record:batch.record, flush:batch.flush,
+    disconnect() {
+      window.clearInterval(pump);
+      window.removeEventListener('online', onOpen);
+      window.removeEventListener('pagehide', onClose);
+      window.document.removeEventListener('visibilitychange', onVisibility);
+    },
+  };
+}

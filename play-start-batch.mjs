@@ -76,10 +76,35 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
         if (row.total >= MAX_TOTAL) throw new RangeError('Daily play count capacity reached');
         if (row.total === row.ack) row.due = current + MINUTE;
         row.total++;
-        await req(starts.add(1, identity));
+        // Store an ordinal in the same commit as the increment. Old markers are
+        // not assigned an ordinal retroactively; no historical status is inferred.
+        const marker=mode==='default' && (slug==='iroate'||slug==='ironarabe')
+          ? {version:1, key, slug, mode, producer, day, startedAt:current, ordinal:row.total} : 1;
+        await req(starts.add(marker, identity));
         await req(buckets.put(row));
         return true;
       });
+    },
+    async confirmation(slug, playId, startedAt, mode='default') {
+      const untracked={status:'untracked'};
+      if (mode!=='default' || (slug!=='iroate' && slug!=='ironarabe') ||
+          typeof playId!=='string' || !Number.isSafeInteger(startedAt)) return untracked;
+      let day;
+      try { day=tokyoPlayDay(startedAt); } catch { return untracked; }
+      const key=JSON.stringify([slug,mode,day]);
+      const tx=(await db()).transaction(['starts','buckets'],'readonly');
+      const marker=await req(tx.objectStore('starts').get(playId));
+      if(marker?.version!==1 || marker.key!==key || marker.slug!==slug || marker.mode!==mode ||
+        marker.day!==day || marker.startedAt!==startedAt || !uuidV4.test(marker.producer) ||
+        !Number.isSafeInteger(marker.ordinal) || marker.ordinal<1) return untracked;
+      const row=await req(tx.objectStore('buckets').get(key));
+      if(!row || row.producer!==marker.producer || row.slug!==slug || row.mode!==mode || row.day!==day ||
+        !Number.isSafeInteger(row.ack) || !Number.isSafeInteger(row.total) || marker.ordinal>row.total ||
+        row.ack<0 || row.ack>row.total) return untracked;
+      // Preserve already-credited prefix even when a subsequent request made
+      // the tail terminal. The UI should never convert a pending/retry to a success.
+      if(row.ack>=marker.ordinal) return {status:'confirmed'};
+      return row.terminal ? {status:'terminal'} : {status:'pending'};
     },
     async claim(now, owner, flushEarly) {
       return transaction(await db(), ['buckets'], async tx => {
@@ -99,12 +124,16 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
       return transaction(await db(), ['buckets'], async tx => {
         const store = tx.objectStore('buckets');
         const row = await req(store.get(sent.key));
-        if (!row || row.leaseOwner !== sent.leaseOwner) return;
+        if (!row || !sent.leaseOwner || row.leaseOwner !== sent.leaseOwner ||
+            row.producer!==sent.producer || row.slug!==sent.slug || row.mode!==sent.mode || row.day!==sent.day ||
+            !Number.isSafeInteger(sent.total) || sent.total<1 || sent.total>row.total) return;
         delete row.leaseOwner;
         row.leaseUntil = 0;
         if (outcome.status === 'accepted' && outcome.acceptedTotal >= row.ack
-            && outcome.acceptedTotal <= row.total) {
-          row.ack = outcome.acceptedTotal;
+            && Number.isSafeInteger(outcome.acceptedTotal) && outcome.acceptedTotal <= row.total) {
+          // A response can report a previously accepted higher watermark after
+          // a lease expiry. Do not attribute the unseen tail to this request.
+          row.ack = Math.min(sent.total, outcome.acceptedTotal);
           const complete = row.ack === row.total;
           const partial = row.ack < sent.total;
           row.attempts = partial ? row.attempts + 1 : 0;
@@ -194,7 +223,7 @@ export function startPlayBatchInBrowser({window, endpoint, publishableKey, repor
   window.document.addEventListener('visibilitychange', onVisibility);
   onOpen();
   return {
-    record:batch.record, flush:batch.flush,
+    record:batch.record, flush:batch.flush, confirmation:store.confirmation,
     disconnect() {
       window.clearInterval(pump);
       window.removeEventListener('online', onOpen);
