@@ -74,3 +74,6 @@ test('one JST overlay keeps first-owned receipt only across old and new paths',a
     } finally {await db.exec('reset role');}
   } finally {await db.close();}
 });
+
+// Register the unified dedicated-reader regression in the existing suite.
+await import('./test-lab-dedicated-start-receipts-v3.mjs');
