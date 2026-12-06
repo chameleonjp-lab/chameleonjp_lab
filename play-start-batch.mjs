@@ -55,23 +55,24 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
     catch (error) { ready = undefined; throw error; }
   }
   return {
-    async append(slug, playId, current) {
-      if (typeof slug !== 'string' || !gameSlug.test(slug) || typeof playId !== 'string' || !playId.trim() || playId.length > 160)
+    async append(slug, playId, current, mode = 'default') {
+      if (typeof slug !== 'string' || !gameSlug.test(slug) || typeof mode !== 'string' || !gameSlug.test(mode) || typeof playId !== 'string' || !playId.trim() || playId.length > 160)
         throw new TypeError('Invalid game slug or play identity');
       const day = tokyoPlayDay(current);
       return transaction(await db(), ['meta', 'starts', 'buckets'], async tx => {
         const meta = tx.objectStore('meta'), starts = tx.objectStore('starts'), buckets = tx.objectStore('buckets');
         const identity = playId;
         if (await req(starts.get(identity))) return false;
-        let producer = await req(meta.get('producer'));
+        const producerKey = JSON.stringify(['producer', slug, mode]);
+        let producer = await req(meta.get(producerKey));
         if (!producer) {
           producer = uuid();
           if (!uuidV4.test(producer)) throw new Error('Invalid producer identity');
-          await req(meta.add(producer, 'producer'));
+          await req(meta.add(producer, producerKey));
         }
-        const key = JSON.stringify([slug, day]);
+        const key = JSON.stringify([slug, mode, day]);
         const before = await req(buckets.get(key));
-        const row = before ?? {key, slug, day, producer, total:0, ack:0, attempts:0, due:current + MINUTE, leaseUntil:0};
+        const row = before ?? {key, slug, mode, day, producer, total:0, ack:0, attempts:0, due:current + MINUTE, leaseUntil:0};
         if (row.total >= MAX_TOTAL) throw new RangeError('Daily play count capacity reached');
         if (row.total === row.ack) row.due = current + MINUTE;
         row.total++;
@@ -169,8 +170,8 @@ export function createPlayBatchSender({store, send, now = Date.now, uuid, random
     return run;
   }
   return {
-    async record(slug, playId, startedAt = now()) {
-      try { return await store.append(slug, playId, startedAt); }
+    async record(slug, playId, startedAt = now(), mode = 'default') {
+      try { return await store.append(slug, playId, startedAt, mode); }
       catch(error) { report({code:'outbox_write_failed', error}); throw error; }
     },
     flush,

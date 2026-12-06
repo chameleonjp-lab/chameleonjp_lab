@@ -81,6 +81,16 @@ try {
   await b.close();b=await page();await setup(b);
   const old = await claim(b,now+365*86400000,'long-offline');
   assert.equal(old.key, day2.key, 'no expiry or capacity trimming of unsent records');
+  const isolatedModes = await a.evaluate(async (time) => {
+    await queue.append('liquid_reversi','cpu-distinct',time,'cpu');
+    await queue.append('liquid_reversi','local-distinct',time,'local_2p');
+    const cpu=await queue.claim(time+60_000,'cpu-test',false);
+    const local=await queue.claim(time+60_000,'local-test',false);
+    return [cpu,local].map(({mode,producer,slug,total})=>({mode,producer,slug,total}));
+  },now+510_000);
+  assert.deepEqual(isolatedModes.map(x=>x.mode).sort(),['cpu','local_2p']);
+  assert.notEqual(isolatedModes[0].producer,isolatedModes[1].producer);
+  assert.ok(isolatedModes.every(x=>x.slug==='liquid_reversi'&&x.total===1));
   const diagnosis = await a.evaluate(async () => {
     const reqs=[];
     const mock = (status, body, retryAfter) => async (_url,options) => {
