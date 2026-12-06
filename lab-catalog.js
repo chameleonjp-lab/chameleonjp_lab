@@ -84,18 +84,20 @@ const LabCatalog = (() => {
   }
 
   function rowToGame(row) {
-    const title = cleanText(row.title) || cleanText(row.game_slug) || "タイトル確認中";
+    const slug = cleanText(row.game_slug);
+    const title = slug === "liquid_reversi" ? "リキッドリバーシ" : cleanText(row.title) || slug || "タイトル確認中";
     const description = cleanText(row.description) || "説明は準備中です。";
     const url = cleanText(row.game_url) || "";
+    const shareText = shareTextFor(row, title, description, url);
     return {
       displayOrder: Number(row.display_order || 0),
-      slug: cleanText(row.game_slug),
+      slug,
       title,
       url,
       description,
       isActive: row.is_active !== false,
       releaseDate: cleanText(row.release_date),
-      shareText: shareTextFor(row, title, description, url)
+      shareText: slug === "liquid_reversi" ? shareText.replaceAll("液体オセロ", title) : shareText
     };
   }
 

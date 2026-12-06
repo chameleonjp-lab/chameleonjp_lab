@@ -15,12 +15,12 @@ export const OLD_IRONARABE_URL = 'https://chameleonjp.codeberg.page/ironarabe/';
 // The Galaxy Shark and grouped Sabasaba entries were checked against every prior catalog row.
 // The Spellweaver entry was checked against every prior catalog row.
 // The two Elevator Jump modes were added after checking every prior catalog row.
-// The Liquid Reversi addition was checked against every prior catalog row.
+// The Liquid Reversi addition and Japanese title rename were checked against every prior catalog row.
 // Literal fingerprints keep this check usable in a shallow checkout.
 const baseline = {
-  'catalog/games.json': { hash: '47a62e02a40aedaa8b688200133145187b3380557743ffdfb2411328844551c1', occurrences: 2 },
-  'index.html': { hash: '654ec87500c3200309c1bd1700659edb13aa82413f3998f9cb9a17f90e96029e', occurrences: 2 },
-  'ranking.html': { hash: '6023f5ddb9546e1e5131b6a72b59fa1d96915d7f0d88c1cc25476b35f5c72b71', occurrences: 4 }
+  'catalog/games.json': { hash: '8daa6e4be0d9f4c974b5f7f70fb217bf3eee667e794454ce6cb954d90ce4fbab', occurrences: 2 },
+  'index.html': { hash: '310470f63ff85611bebfdca3687251f6d028cd9522440f8019a09c1bba415e88', occurrences: 2 },
+  'ranking.html': { hash: 'ced35db48f079a792153efc1c554fbf8e188a6d891190c9171e91d2446684ce0', occurrences: 4 }
 };
 
 function inlineArray(source, marker) {

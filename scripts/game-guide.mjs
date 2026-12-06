@@ -25,7 +25,7 @@ export function renderGuide(template, index, rows) {
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
     const coverUrl = { mojisu_mahou: 'https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg',
-      liquid_reversi: 'https://chameleonjp-lab.github.io/liquid_reversi/assets/liquid-reversi-share.jpg',
+      liquid_reversi: 'https://chameleonjp-lab.github.io/liquid_reversi/assets/liquid-reversi-share.jpg?v=2',
       otoshidama_chinchiro: 'https://chameleonjp-lab.github.io/otoshidama_chinchiro/assets/otoshidama-chinchiro-share.jpg',
       haken_no_santaclaus: 'https://chameleonjp-lab.github.io/haken_no_santaclaus/og-image.jpg?v=b8827dde3cc4',
       tsunawataru: 'https://chameleonjp-lab.github.io/tsunawataru/social/tsunawataru-home.jpg',
