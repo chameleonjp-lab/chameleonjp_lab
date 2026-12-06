@@ -1,6 +1,7 @@
 /** Private isolated fixture harness; it never accepts a connection string or existing cluster. */
 import test from 'node:test';
 import {runBatchTiming, runBatchContention} from './batch-timing.mjs';
+import {runInuboNative} from './inubo-start-fixture.mjs';
 import assert from 'node:assert/strict';
 import {accessSync, constants, mkdtempSync, mkdirSync, readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -68,7 +69,7 @@ function newContainerCluster(){
  assert.equal(guard(['inspect','--type','container','--format',format,container]),'postgres:17|0|true|fixture',
               'expected ephemeral unexposed PostgreSQL 17 START service');
  const makeArgs=dbName=>{
-  assert.ok(dbName==='start_fixture'||dbName===ciDb);
+  assert.ok(dbName==='start_fixture'||dbName===ciDb||dbName==='inubo_batch_fixture');
   return ['exec','-i',container,'env','-i','PATH=/usr/local/bin:/usr/bin:/bin',
     'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-h','/var/run/postgresql','-p','5432','-U','postgres','-d',dbName];
  };
@@ -83,7 +84,8 @@ function newContainerCluster(){
  const psql=input=>guard(makeArgs(ciDb),prefix+input);
  assert.equal(psql("select current_database()='start_batch_fixture' and current_setting('server_version_num')::int/10000=17 and inet_server_addr() is null;"),'t');
  assert.equal(psql("select count(*) from pg_namespace where nspname in ('private','lab_ranking_private');"),'0');
- return {psql,existingFixtureRoles:true,cleanup(){/* disposable service is torn down by Actions */},
+ const verifyInubo = () => runInuboNative({bootstrap,run:input=>guard(makeArgs('inubo_batch_fixture'),prefix+input)});
+ return {psql,verifyInubo,existingFixtureRoles:true,cleanup(){/* disposable service is torn down by Actions */},
    connect:()=>fixtureClient(spawn(docker,makeArgs(ciDb),{env:childEnv,stdio:['pipe','pipe','pipe']}))
  };
 }
@@ -154,6 +156,7 @@ const skip=hasContainer?false:!pgOptIn?'opt-in only: LAB_RUN_ISOLATED_BATCH_PG=1
 test('concurrent transactions do not queue behind hot mode; replay credits once', {skip}, async()=>{
  const x=hasContainer?newContainerCluster():newCluster(), clients=[];
  try {
+   if (hasContainer) console.log(JSON.stringify(x.verifyInubo()));
    if(!hasContainer)assert.equal(x.psql('show listen_addresses;'),'');
    assert.equal(x.psql('select inet_server_addr() is null;'),'t');
    assert.equal(x.psql('show default_transaction_isolation;'),'read committed');
