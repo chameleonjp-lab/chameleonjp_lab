@@ -151,3 +151,19 @@
 
 
 元の開始判定・日時・ランキング、配信設定は変更しない。公開版へ反映するには本人のマージと配備後の読み取りを要する。開始がまだ未送信なら共有側の同じIDを保持し、旧方式に別IDで付け替えない。配備検査用の固定SHAを持つ2作品では、実ファイル照合後にマニフェストとテスト内の固定値だけを同PRで一致させ、検査は残した。
+
+### 専用受付のマージ後ソースでの追加再検証
+
+以下は実験場の共通ホーム修正を横展開せず、本人マージ後の固定ソースをGit blob照合して、それぞれの専用の再送処理を隔離で再実行した結果。本番DBへの適用、実機、公開バイトの照合とは別。
+
+| 対象 | 固定コミット | 隔離確認 |
+|---|---|---|
+| エレベータージャンプ | [`2a6e117`](https://github.com/chameleonjp-lab/elevator_jump/commit/2a6e117966c253a5a092c5f43409453a07c619bf) | Chromium。通常・ハード、練習除外、同一ID、JST、長期保留、旧方式と名あり結果の証明、および終了時の送信上限。 |
+| ツナワタル | [`888149e`](https://github.com/chameleonjp-lab/tsunawataru/commit/888149ed8fdf6742397199e068e2137ce09a5289) | Chromium。匿名の再訪、複数タブ、部分受理、元JST、旧経路、名前付き開始は既存順位証明と同一。 |
+| お年玉チンチロ | [`5e1d87f`](https://github.com/chameleonjp-lab/otoshidama_chinchiro/commit/5e1d87f82801d976ad2d6a7913db9768f2526fec) | Chromium。複数タブで同一記録の取り合い、JST日付境界、部分受理、遅れて開いたときの再送。 |
+| メジェド神は守ってる | [`424632d`](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/commit/424632de088957f45f4a05cc498162a78d782178) | Chromium。匿名と記名、順位証明の不正ACK拒否、旧100件の段階再送、フラグ停止後も長期保留を回復、空の間は送信0。 |
+| イカゲット | [`2ddfb50`](https://github.com/chameleonjp-lab/ikagetto/commit/2ddfb503619fdaa7fcd0ffd480a210fbcfd0f0fc) | Chromium。釣り・捌き・料理の3モードを混ぜず、部分拒否の後ろの有効記録を保全。釣りのランキング証明と記録は維持。 |
+| ジャングルジム鬼ごっこ | [`2ed4c92`](https://github.com/chameleonjp-lab/junglegym_onigokko/commit/2ed4c929df5334b167cd86ec9e7cad7080d57c1e) | Chromium。3モード、JST日付、閉じ直し、複数タブ、部分ACK、結果ID。 |
+| イヌボー | [`d94055f`](https://github.com/chameleonjp-lab/inubo/commit/d94055fa3db62bde7c13836e7b00a4051332dc60) | Node＋模擬永続化。106件を期限・件数で削らず、旧と新を区別、参加区分、再訪、待機時間と終端拒否。 |
+
+またイロアテ [#14](https://github.com/chameleonjp-lab/iroate/pull/14) とイロナラベ [#37](https://github.com/chameleonjp-lab/ironarabe/pull/37) は、既に共通側が持つ記録のホーム再訪だけを修正。専用匿名受付を始める・止める変更はしていない。専用匿名と旧共通のうちどちらが本番の集計正本かは現物の読取待ち。過去の別UUIDは日付・名前で推定結合しない。
