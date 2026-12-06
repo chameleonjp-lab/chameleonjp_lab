@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const src=(await readFile(new URL('../play-start.js',import.meta.url),'utf8'))
+  .replace('export const PLAY_START_DURABLE_HANDOFF','const PLAY_START_DURABLE_HANDOFF')
   .replace('export function recordPlayStart','function recordPlayStart')
   .replace("import('./play-start-batch.mjs')","loadMockModule()")
-  +'\nglobalThis.start=recordPlayStart;';
+  +'\nglobalThis.start=recordPlayStart;globalThis.handoff=PLAY_START_DURABLE_HANDOFF;';
 const legacy='chameleonjp-lab:play-start:v1:';
 const shadow='chameleonjp-lab:play-start-retained:v2:';
 const ingress='chameleonjp-lab:play-start-batch-ingress:v2:';
@@ -13,16 +14,16 @@ const uuid=n=>'00000000-1111-4000-8000-'+String(n).padStart(12,'0');
 const startTime=Date.parse('2026-12-06T14:59:59Z');
 const yieldToBrowser=()=>new Promise(r=>setImmediate(r));
 function make({disk=new Map(),activation=false,clock={now:startTime},network=[],batch=[],online=true,lock={held:false}}={}) {
-  let n=500,jobs=0,mockTime=0,response=true,failImport=false;
+  let n=500,jobs=0,mockTime=0,response=true,failImport=false,httpStatus=200,retryAfter="",storageFailed=false;
   class LocalDate extends Date{static now(){return clock.now;}}
   const listeners={};
-  const storage={getItem:k=>disk.has(k)?disk.get(k):null,setItem:(k,v)=>disk.set(k,String(v)),removeItem:k=>disk.delete(k),get length(){return disk.size;},key:n=>[...disk.keys()][n]??null};
+  const storage={getItem:k=>disk.has(k)?disk.get(k):null,setItem:(k,v)=>{if(storageFailed)throw Error("storage unavailable");disk.set(k,String(v));},removeItem:k=>disk.delete(k),get length(){return disk.size;},key:n=>[...disk.keys()][n]??null};
   const window={location:{origin:'https://chameleonjp-lab.github.io'},addEventListener:(t,h)=>listeners[t]=h,dispatchEvent(){}};
   const state={window,document:{visibilityState:'visible',addEventListener:(t,h)=>listeners[t]=h},location:window.location,
     crypto:{randomUUID:()=>uuid(n++)}, Date:LocalDate, localStorage:storage, Math:Object.create(Math),
     clearTimeout(){},setTimeout(){return ++jobs;}, navigator:{onLine:online,locks:{request:async(_name,_o,cb)=>{
       if(lock.held)return cb(null);lock.held=true;try{return await cb({});}finally{lock.held=false;}}}},
-    fetch:async(_url,my)=>{network.push(JSON.parse(my.body));return {ok:true,headers:{get:()=>''},json:async()=>response};},
+    fetch:async(_url,my)=>{network.push(JSON.parse(my.body));return {ok:httpStatus===200,status:httpStatus,headers:{get:k=>k.toLowerCase()==='retry-after'?retryAfter:''},json:async()=>response};},
     loadMockModule:async()=>{if(failImport) throw Error('not deployed'); return {
       startPlayBatchInBrowser:()=>({record:async(...x)=>{batch.push(x);return true;},flush:async()=>{mockTime++;}}),
     };},
@@ -30,8 +31,9 @@ function make({disk=new Map(),activation=false,clock={now:startTime},network=[],
   state.Math.random=()=>0;
   const c=vm.createContext(state);
   vm.runInContext(activation?src.replace('Object.freeze({})',"Object.freeze({game:['cpu']})"):src,c);
+  assert.equal(c.handoff,1);
   return {start:c.start,fire:t=>listeners[t](),network,batch,disk,
-    setResponse:x=>response=x,setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
+    setResponse:x=>response=x,setStorageFailed:x=>storageFailed=x,http:(status,ra='')=>{httpStatus=status;retryAfter=ra;},setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
 }
 {
   const disk=new Map();
@@ -73,8 +75,84 @@ function make({disk=new Map(),activation=false,clock={now:startTime},network=[],
   assert.equal(batch.length,1);
   assert.deepEqual(batch[0],['game',uuid(400),startTime,'cpu']);
   assert.equal(disk.has(ingress+uuid(400)),false,'clear ingress only after IDB ack');
-  assert.equal(network.length,0,'toggle and failed import do not reroute');
+  assert.deepEqual(network,[{p_play_id:uuid(401),p_game_slug:'game'}],'close attempts only the deliberately separate legacy start');
   clock.now+=30_000;b.fire('online');await yieldToBrowser();
   assert.deepEqual(network,[{p_play_id:uuid(401),p_game_slug:'game'}]);
 }
 console.log('PASS: 90 legacy starts restored, old-tab trim, shared retry fence, v2 rollback drain, cross-mode/JST timestamp; no external network.');
+
+{
+  const disk=new Map(),clock={now:startTime},network=[],lock={held:false};
+  const a=make({disk,clock,network,lock}),b=make({disk,clock,network,lock});
+  a.start('game',{id:uuid(420)});
+  b.start('other',{id:uuid(421)});
+  await yieldToBrowser();
+  assert.equal(network.length,0,'regular first starts still wait for the normal window');
+  a.fire('pagehide');b.fire('pagehide');
+  await yieldToBrowser();
+  assert.equal(network.length,1,'close makes one attempt, even across tabs at the same millisecond');
+  assert.equal(network[0].p_play_id,uuid(420));
+  assert.ok(disk.has(shadow+uuid(421)),'later start remains durable');
+  a.fire('pagehide');b.fire('pagehide');await yieldToBrowser();
+  assert.equal(network.length,1,'a second hide must not bypass the send reservation');
+  clock.now+=60001;b.fire('online');await yieldToBrowser();
+  assert.equal(network.length,2);
+  assert.equal(network[1].p_play_id,uuid(421));
+}
+{
+  const clock={now:startTime},disk=new Map(),network=[];
+  const a=make({disk,clock,network});
+  a.http(429,'180');
+  a.start('game',{id:uuid(422)});
+  a.fire('pagehide');
+  await yieldToBrowser();assert.equal(network.length,1);
+  assert.ok(disk.has(shadow+uuid(422)));
+  const b=make({disk,clock,network});
+  clock.now+=179999;b.fire('pagehide');await yieldToBrowser();
+  assert.equal(network.length,1,'reloading or hiding must honor Retry-After');
+  clock.now+=2;b.fire('pagehide');await yieldToBrowser();
+  assert.equal(network.length,2,'same UUID retries after the limit');
+  assert.equal(network[1].p_play_id,uuid(422));
+}
+{
+  const network=[],disk=new Map(),a=make({disk,network,online:false});
+  a.start('game',{id:uuid(423)});a.fire('pagehide');await yieldToBrowser();
+  assert.equal(network.length,0);
+  assert.ok(disk.has(shadow+uuid(423)),'offline close must preserve the start');
+}
+console.log('PASS: initial close only, cooldown, Retry-After and offline durability.');
+
+{
+  const disk=new Map(),network=[],clock={now:startTime+72000};
+  const a=make({disk,clock,network,online:false});
+  a.setStorageFailed(true);
+  const original={id:uuid(425),mode:'default',startedAt:startTime};
+  assert.equal(a.start('game',original),false,'RAM alone must not acknowledge handoff');
+  assert.equal(disk.has(shadow+uuid(425)),false);
+  a.setStorageFailed(false);
+  assert.equal(a.start('game',original),true,'retry must persist the original receipt');
+  assert.equal(JSON.parse(disk.get(shadow+uuid(425))).time,startTime,'deferred handoff keeps the original JST date');
+  assert.equal(a.start('other',original),false,'same UUID does not change game ownership');
+  assert.equal(a.start('game',{...original,mode:'pvp'}),false,'same UUID does not change mode ownership');
+  assert.equal(a.start('game',{...original,startedAt:startTime+1}),false,'same UUID does not change original timestamp');
+  assert.equal(a.start('game',{id:uuid(426),startedAt:clock.now+60001}),false,'future time does not poison a queue');
+  assert.equal(a.start('game',original),true,'exact replay already retained');
+  assert.equal([...disk.keys()].filter(k=>k.startsWith(shadow)).length,1);
+}
+console.log('PASS: durable handoff receipt, original JST date, no acknowledgement on failed storage.');
+
+{
+  const disk=new Map(),network=[],batch=[],clock={now:startTime+120000};
+  const old=uuid(428), acceptedGone=uuid(429);
+  disk.set(legacy+old,JSON.stringify({id:old,slug:'game',mode:'cpu',time:clock.now-1000}));
+  const a=make({disk,clock,network,batch,online:false,activation:true});
+  assert.equal(a.start('game',{id:old,mode:'cpu',startedAt:startTime,legacyOwned:true}),true);
+  assert.equal(JSON.parse(disk.get(shadow+old)).time,clock.now-1000,'retain the previous legacy timestamp');
+  assert.equal(a.start('game',{id:acceptedGone,mode:'cpu',startedAt:startTime,legacyOwned:true}),true);
+  assert.ok(disk.has(shadow+acceptedGone),'an already-acknowledged legacy ID may have no local copy; replay v1 only');
+  assert.equal(disk.has(ingress+acceptedGone),false,'legacy ownership never turns into scalar credit');
+  a.online(true);a.fire('pagehide');await yieldToBrowser();
+  assert.deepEqual(network,[{p_play_id:acceptedGone,p_game_slug:'game'}]);
+  assert.equal(batch.length,0);
+}
+console.log('PASS: old receipt ownership remains V1 across bounded replay even after a mode is enabled.');

@@ -68,37 +68,50 @@ function recover() {
     }
     saved.clear();for(const key of keys)saved.add(key);
     const seen=JSON.parse(localStorage.getItem(retryKey)||'null');
-    if(Number.isSafeInteger(seen?.due)&&Number.isSafeInteger(seen?.attempts)&&seen.due>legacyCooldown.due)
+    if(Number.isSafeInteger(seen?.due)&&Number.isSafeInteger(seen?.attempts)&&
+      (seen.due>legacyCooldown.due||(seen.due===legacyCooldown.due&&legacyCooldown.initial===true&&seen.initial!==true)))
       legacyCooldown=seen;
   } catch { emit('legacy_storage_read_failed'); }
 }
 function save(play, batch) {
   const prefix=batch?batchPrefix:legacyShadow, map=batch?ingress:legacy;
-  if (map.has(play.id)) return;
   map.set(play.id,play);
+  const k=prefix+play.id;
   try {
-    const k=prefix+play.id;localStorage.setItem(k,JSON.stringify(play));saved.add(k);
+    const text=JSON.stringify(play);
+    localStorage.setItem(k,text);
+    if(localStorage.getItem(k)!==text) throw new Error('start persistence readback mismatch');
+    saved.add(k);
     if (batch) localStorage.setItem(batchUsed,'1');
   } catch { emit('legacy_storage_write_failed'); }
+  return saved.has(k);
+}
+function retained(id,batch) {
+  return batch?saved.has(batchPrefix+id):saved.has(legacyShadow+id)||saved.has(legacyPrefix+id);
 }
 function remove(play, batch) {
   const keys=(batch?[batchPrefix]:[legacyShadow,legacyPrefix]).map(prefix=>prefix+play.id);
   (batch?ingress:legacy).delete(play.id);
   for (const key of keys) try {localStorage.removeItem(key);saved.delete(key);} catch {}
 }
-function delayLegacy(due,attempts) {
-  legacyCooldown={due,attempts};
+function delayLegacy(due,attempts,initial=false) {
+  legacyCooldown=initial?{due,attempts,initial:true}:{due,attempts};
   try {localStorage.setItem(retryKey,JSON.stringify(legacyCooldown));} catch {}
 }
 function backoff(attempts,base) {
   return Math.min(15*minute,base*2**Math.min(6,attempts-1))+Math.floor(Math.random()*10_000);
 }
-async function sendOneV1() {
+function canSendLegacy(now,closing) {
+  return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
+}
+async function sendOneV1(closing) {
   recover();
-  if (navigator.onLine===false||Date.now()<legacyCooldown.due) return;
+  if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
   const next=[...legacy.values()].filter(play=>!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=Date.now()).sort((a,b)=>a.time-b.time)[0];
   if (!next) return;
   const now=Date.now(), tries=legacyCooldown.attempts;
+  // Clear the never-attempted marker before any request. Subsequent close
+  // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
   let retryAfter=0, ambiguousFalse=false;
   try {
@@ -134,13 +147,13 @@ async function sendOneV1() {
   const attempt=Math.min(8,tries+1);
   delayLegacy(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
 }
-async function drainLegacy() {
-  if(legacyBusy||!legacy.size||navigator.onLine===false||Date.now()<legacyCooldown.due)return;
+async function drainLegacy(closing) {
+  if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing))return;
   legacyBusy=true;
   try {
     if (navigator.locks?.request)
-      await navigator.locks.request(legacyPrefix+'send',{ifAvailable:true},lock=>lock?sendOneV1():undefined);
-    else await sendOneV1();
+      await navigator.locks.request(legacyPrefix+'send',{ifAvailable:true},lock=>lock?sendOneV1(closing):undefined);
+    else await sendOneV1(closing);
   } finally {legacyBusy=false;}
 }
 async function drainBatch(closing) {
@@ -167,22 +180,42 @@ async function drainBatch(closing) {
 }
 function pump(closing=false) {
   clearTimeout(timer);recover();
-  void drainLegacy().catch(()=>emit('legacy_send_deferred'));
+  void drainLegacy(closing).catch(()=>emit('legacy_send_deferred'));
   void drainBatch(closing);
   if(!closing&&(legacy.size||ingress.size))timer=setTimeout(pump,5000);
 }
+export const PLAY_START_DURABLE_HANDOFF = 1;
+
 export function recordPlayStart(slug,options) {
-  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return;
+  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
-  if(typeof mode!=='string'||!validSegment.test(mode))return;
+  if(typeof mode!=='string'||!validSegment.test(mode))return false;
   const id=options?.id??globalThis.crypto?.randomUUID?.();
-  if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return;}
-  recover();if(legacy.has(id)||ingress.has(id))return;
-  const batched=Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode);
-  save({id,slug,mode,time:Date.now()},batched);
+  if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return false;}
+  const now=Date.now(), startedAt=options?.startedAt??now;
+  // A game may have kept a local receipt while this module or the network
+  // was unavailable. Carry its original day, not the day of redistribution.
+  if(!Number.isSafeInteger(startedAt)||startedAt<0||startedAt>now+minute) {
+    emit('start_time_invalid');return false;
+  }
+  recover();
+  const legacyOwned=options?.legacyOwned===true;
+  const legacyPrevious=legacy.get(id), batchPrevious=ingress.get(id);
+  const previous=legacyPrevious??batchPrevious;
+  if((legacyOwned&&batchPrevious)||(previous&&(previous.slug!==slug||(previous.mode??'default')!==mode||
+      (options?.startedAt!=null&&previous.time!==startedAt&&!(legacyOwned&&legacyPrevious))))){
+    emit('start_identity_conflict');return false;
+  }
+  // If an older module was already attempted, its copy might be accepted
+  // and gone. Only replay that UUID via legacy, never as another scalar
+  // credit. A still-present legacy copy keeps its existing timestamp.
+  // Receipt acknowledgements still mean local ownership, not server acceptance.
+  const batched=!legacyOwned&&(previous?!!batchPrevious:Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
+  const copied=previous&&retained(id,batched)||save(previous??{id,slug,mode,time:startedAt},batched);
   if(batched)alreadyUsed=true;
-  else if(!legacyCooldown.due)delayLegacy(Date.now()+minute,0);
+  else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
   pump();
+  return copied;
 }
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('online',()=>pump());
