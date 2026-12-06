@@ -75,12 +75,19 @@ function recover() {
 }
 function save(play, batch) {
   const prefix=batch?batchPrefix:legacyShadow, map=batch?ingress:legacy;
-  if (map.has(play.id)) return;
   map.set(play.id,play);
+  const k=prefix+play.id;
   try {
-    const k=prefix+play.id;localStorage.setItem(k,JSON.stringify(play));saved.add(k);
+    const text=JSON.stringify(play);
+    localStorage.setItem(k,text);
+    if(localStorage.getItem(k)!==text) throw new Error('start persistence readback mismatch');
+    saved.add(k);
     if (batch) localStorage.setItem(batchUsed,'1');
   } catch { emit('legacy_storage_write_failed'); }
+  return saved.has(k);
+}
+function retained(id,batch) {
+  return batch?saved.has(batchPrefix+id):saved.has(legacyShadow+id)||saved.has(legacyPrefix+id);
 }
 function remove(play, batch) {
   const keys=(batch?[batchPrefix]:[legacyShadow,legacyPrefix]).map(prefix=>prefix+play.id);
@@ -178,17 +185,31 @@ function pump(closing=false) {
   if(!closing&&(legacy.size||ingress.size))timer=setTimeout(pump,5000);
 }
 export function recordPlayStart(slug,options) {
-  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return;
+  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
-  if(typeof mode!=='string'||!validSegment.test(mode))return;
+  if(typeof mode!=='string'||!validSegment.test(mode))return false;
   const id=options?.id??globalThis.crypto?.randomUUID?.();
-  if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return;}
-  recover();if(legacy.has(id)||ingress.has(id))return;
-  const batched=Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode);
-  save({id,slug,mode,time:Date.now()},batched);
+  if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return false;}
+  const now=Date.now(), startedAt=options?.startedAt??now;
+  // A game may have kept a local receipt while this module or the network
+  // was unavailable. Carry its original day, not the day of redistribution.
+  if(!Number.isSafeInteger(startedAt)||startedAt<0||startedAt>now+minute) {
+    emit('start_time_invalid');return false;
+  }
+  recover();
+  const previous=legacy.get(id)??ingress.get(id);
+  if(previous&&(previous.slug!==slug||(previous.mode??'default')!==mode||
+      (options?.startedAt!=null&&previous.time!==startedAt))){
+    emit('start_identity_conflict');return false;
+  }
+  // Existing ownership wins even if rollout changes. The synchronous return
+  // acknowledges a local durable copy only, not server acceptance.
+  const batched=previous?ingress.has(id):Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode);
+  const copied=previous&&retained(id,batched)||save(previous??{id,slug,mode,time:startedAt},batched);
   if(batched)alreadyUsed=true;
-  else if(!legacyCooldown.due)delayLegacy(Date.now()+minute,0,true);
+  else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
   pump();
+  return copied;
 }
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('online',()=>pump());

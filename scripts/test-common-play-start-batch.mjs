@@ -13,10 +13,10 @@ const uuid=n=>'00000000-1111-4000-8000-'+String(n).padStart(12,'0');
 const startTime=Date.parse('2026-12-06T14:59:59Z');
 const yieldToBrowser=()=>new Promise(r=>setImmediate(r));
 function make({disk=new Map(),activation=false,clock={now:startTime},network=[],batch=[],online=true,lock={held:false}}={}) {
-  let n=500,jobs=0,mockTime=0,response=true,failImport=false,httpStatus=200,retryAfter="";
+  let n=500,jobs=0,mockTime=0,response=true,failImport=false,httpStatus=200,retryAfter="",storageFailed=false;
   class LocalDate extends Date{static now(){return clock.now;}}
   const listeners={};
-  const storage={getItem:k=>disk.has(k)?disk.get(k):null,setItem:(k,v)=>disk.set(k,String(v)),removeItem:k=>disk.delete(k),get length(){return disk.size;},key:n=>[...disk.keys()][n]??null};
+  const storage={getItem:k=>disk.has(k)?disk.get(k):null,setItem:(k,v)=>{if(storageFailed)throw Error("storage unavailable");disk.set(k,String(v));},removeItem:k=>disk.delete(k),get length(){return disk.size;},key:n=>[...disk.keys()][n]??null};
   const window={location:{origin:'https://chameleonjp-lab.github.io'},addEventListener:(t,h)=>listeners[t]=h,dispatchEvent(){}};
   const state={window,document:{visibilityState:'visible',addEventListener:(t,h)=>listeners[t]=h},location:window.location,
     crypto:{randomUUID:()=>uuid(n++)}, Date:LocalDate, localStorage:storage, Math:Object.create(Math),
@@ -31,7 +31,7 @@ function make({disk=new Map(),activation=false,clock={now:startTime},network=[],
   const c=vm.createContext(state);
   vm.runInContext(activation?src.replace('Object.freeze({})',"Object.freeze({game:['cpu']})"):src,c);
   return {start:c.start,fire:t=>listeners[t](),network,batch,disk,
-    setResponse:x=>response=x,http:(status,ra='')=>{httpStatus=status;retryAfter=ra;},setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
+    setResponse:x=>response=x,setStorageFailed:x=>storageFailed=x,http:(status,ra='')=>{httpStatus=status;retryAfter=ra;},setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
 }
 {
   const disk=new Map();
@@ -119,3 +119,22 @@ console.log('PASS: 90 legacy starts restored, old-tab trim, shared retry fence, 
   assert.ok(disk.has(shadow+uuid(423)),'offline close must preserve the start');
 }
 console.log('PASS: initial close only, cooldown, Retry-After and offline durability.');
+
+{
+  const disk=new Map(),network=[],clock={now:startTime+72000};
+  const a=make({disk,clock,network,online:false});
+  a.setStorageFailed(true);
+  const original={id:uuid(425),mode:'default',startedAt:startTime};
+  assert.equal(a.start('game',original),false,'RAM alone must not acknowledge handoff');
+  assert.equal(disk.has(shadow+uuid(425)),false);
+  a.setStorageFailed(false);
+  assert.equal(a.start('game',original),true,'retry must persist the original receipt');
+  assert.equal(JSON.parse(disk.get(shadow+uuid(425))).time,startTime,'deferred handoff keeps the original JST date');
+  assert.equal(a.start('other',original),false,'same UUID does not change game ownership');
+  assert.equal(a.start('game',{...original,mode:'pvp'}),false,'same UUID does not change mode ownership');
+  assert.equal(a.start('game',{...original,startedAt:startTime+1}),false,'same UUID does not change original timestamp');
+  assert.equal(a.start('game',{id:uuid(426),startedAt:clock.now+60001}),false,'future time does not poison a queue');
+  assert.equal(a.start('game',original),true,'exact replay already retained');
+  assert.equal([...disk.keys()].filter(k=>k.startsWith(shadow)).length,1);
+}
+console.log('PASS: durable handoff receipt, original JST date, no acknowledgement on failed storage.');
