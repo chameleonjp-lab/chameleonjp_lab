@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tokyoPlayDay, nextRetryAt } from '../play-start-batch.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browserName = process.argv.includes('--webkit') ? 'webkit' : 'chromium';
+
+const source = await readFile(new URL('../play-start-batch.mjs', import.meta.url));
+const html = `<meta charset=utf-8><script type=module>
+import * as m from "/play-start-batch.mjs";
+Object.assign(window,{m});
+</script>`;
+const server = http.createServer((request,response) => {
+  if (request.url === '/play-start-batch.mjs') {
+    response.writeHead(200,{'Content-Type':'text/javascript'}).end(source);
+  } else response.writeHead(200,{'Content-Type':'text/html'}).end(html);
+});
+await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+const base = 'http://127.0.0.1:' + server.address().port;
+const browser = await (browserName === 'webkit' ? webkit : chromium).launch(browserName === 'webkit'
+  ? {} : {...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {}),args:['--no-sandbox']});
+const now = Date.parse('2026-12-07T14:59:45.000Z');
+assert.equal(tokyoPlayDay(now), '2026-12-07');
+assert.equal(tokyoPlayDay(now + 20_000), '2026-12-08');
+assert.equal(nextRetryAt(1000,1,60,()=>0.5),61000);
+const context = await browser.newContext({serviceWorkers:'block'});
+await context.route('**/*', route => route.request().url().startsWith(base + '/') ? route.continue() : route.abort('blockedbyclient'));
+let a,b;
+async function page(){const p=await context.newPage();await p.goto(base);await p.waitForFunction(()=>window.m);return p;}
+const setup = p => p.evaluate(() => {
+  window.uuid = () => crypto.randomUUID();
+  window.queue = m.createIndexedPlayOutbox({indexedDB,uuid});
+});
+const append = (p,id,time=now) => p.evaluate(([id,time])=>queue.append('liquid_reversi',id,time),[id,time]);
+const claim = (p,t,owner,early=false) => p.evaluate(([t,owner,early])=>queue.claim(t,owner,early),[t,owner,early]);
+const settle = (p,row,t,outcome) => p.evaluate(([row,t,outcome])=>queue.settle(row,t,outcome,()=>0.5),[row,t,outcome]);
+try {
+  [a,b]=await Promise.all([page(),page()]);
+  await Promise.all([setup(a),setup(b)]);
+  const first = await Promise.all([append(a,'same-match'),append(b,'same-match'),append(a,'solo-2')]);
+  assert.equal(first.filter(Boolean).length,2,'cross-tab same start increments once');
+  assert.equal(await a.evaluate(now=>queue.append('another-mode','same-match',now),now),false,'same global start cannot count again through a mode alias');
+  assert.equal(await claim(a,now+59_999,'a'),null,'not sent before regular 60s');
+  const both = await Promise.all([claim(a,now+60_000,'sender-a'),claim(b,now+60_000,'sender-b')]);
+  assert.equal(both.filter(Boolean).length,1,'one claim per stream while leased');
+  const firstSend = both.find(Boolean);
+  assert.equal(firstSend.total,2);
+  // New play in another tab while sender uses previous stable snapshot.
+  assert.equal(await append(b,'during-upload',now+5_000),true);
+  await settle(a,firstSend,now+60_010,{status:'accepted',acceptedTotal:2});
+  assert.equal(await claim(a,now+60_010,'no-repeat'),null);
+  let pending = await claim(b,now+60_050,'close-flush',true);
+  assert.equal(pending.total,3);
+  assert.equal(pending.ack,2);
+  await settle(a,pending,now+60_100,{status:'retry',retryAfterSeconds:61});
+  assert.equal(await claim(b,now+80_000,'too-early',true),null,'closing again does not bypass backoff');
+
+  // Reloaded tab inherits producer and unconfirmed cumulative state.
+  await b.close();b=await page();await setup(b);
+  const retry = await claim(b,now+121_100,'new-tab');
+  assert.equal(retry.producer,firstSend.producer);
+  assert.equal(retry.total,3);
+  assert.equal(retry.ack,2);
+  // An old transport completes after this lease expires. It cannot settle a newer lease.
+  const retry2 = await claim(a,now+142_000,'next-owner');
+  assert.equal(retry2.total,3);
+  await settle(b,retry,now+142_100,{status:'invalid',reason:'invalid_input'});
+  await settle(a,retry2,now+142_200,{status:'accepted',acceptedTotal:3});
+  assert.equal(await claim(b,now+320_000,'no-repeat'),null);
+
+  const one = await append(b,'same-match',now+20_000);
+  assert.equal(one,false,'same existing start crossing JST midnight is not recounted');
+  assert.equal(await append(b,'next-day',now+20_000),true);
+  const day2=await claim(a,now+142_200,'day2-owner');
+  assert.equal(day2.day,'2026-12-08');
+  assert.equal(day2.total,1);
+  await settle(a,day2,now+142_300,{status:'retry',retryAfterSeconds:61});
+  await b.close();b=await page();await setup(b);
+  const old = await claim(b,now+365*86400000,'long-offline');
+  assert.equal(old.key, day2.key, 'no expiry or capacity trimming of unsent records');
+  const isolatedModes = await a.evaluate(async (time) => {
+    await queue.append('liquid_reversi','cpu-distinct',time,'cpu');
+    await queue.append('liquid_reversi','local-distinct',time,'local_2p');
+    const cpu=await queue.claim(time+60_000,'cpu-test',false);
+    const local=await queue.claim(time+60_000,'local-test',false);
+    return [cpu,local].map(({mode,producer,slug,total})=>({mode,producer,slug,total}));
+  },now+510_000);
+  assert.deepEqual(isolatedModes.map(x=>x.mode).sort(),['cpu','local_2p']);
+  assert.notEqual(isolatedModes[0].producer,isolatedModes[1].producer);
+  assert.ok(isolatedModes.every(x=>x.slug==='liquid_reversi'&&x.total===1));
+  const diagnosis = await a.evaluate(async () => {
+    const reqs=[];
+    const mock = (status, body, retryAfter) => async (_url,options) => {
+      reqs.push({body:JSON.parse(options.body),keepalive:options.keepalive,redirect:options.redirect});
+      return new Response(JSON.stringify(body),{status,headers:retryAfter?{'Retry-After':retryAfter}:{}});
+    };
+    const row={producer:uuid(),slug:'liquid_reversi',day:'2026-12-07',total:22};
+    const tx=mock=>m.sendCumulativePlay({fetch:mock,endpoint:'/never-network',publishableKey:'mock'},row);
+    return {
+      results:await Promise.all([tx(mock(200,{status:'accepted',accepted_total:18})),tx(mock(200,{status:'disabled'})),
+        tx(mock(429,{},'123')),tx(mock(400,{status:'invalid',reason:'invalid_input'})),
+        tx(mock(200,{status:'invalid',reason:'invalid_input'}))]),reqs
+    };
+  });
+  assert.deepEqual(diagnosis.results,[
+    {status:'accepted',acceptedTotal:18,retryAfterSeconds:0},{status:'retry',retryAfterSeconds:300},
+    {status:'retry',retryAfterSeconds:123},{status:'retry',retryAfterSeconds:0},{status:'invalid',reason:'invalid_input'}
+  ]);
+  assert.ok(diagnosis.reqs.every(r=>r.keepalive&&r.redirect==='error'&&r.body.p_total===22));
+  console.log(`${browserName}: duplicate tabs, cumulative snapshots, JST boundaries, network backoff, reload, lease race, valid long-offline backlog and mock RPC all pass; no external traffic.`);
+} finally {await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
