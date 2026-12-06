@@ -80,7 +80,9 @@ test('browser paces an actual start, retries the same V1 ID, and only sends slug
       return {ok:true, headers:{get:()=>''}, json:async()=>calls.length > 1};
     },
   };
-  runInNewContext(source.replace('export function', 'function'), scope);
+  const fixtureSource = source.replace('export const PLAY_START_DURABLE_HANDOFF', 'const PLAY_START_DURABLE_HANDOFF')
+    .replace('export function', 'function');
+  runInNewContext(fixtureSource, scope);
   scope.recordPlayStart('tomatoku_competition_v1');
   scope.location.origin = 'https://chameleonjp-lab.github.io';
   scope.recordPlayStart('invalid slug');
