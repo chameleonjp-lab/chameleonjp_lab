@@ -190,6 +190,10 @@ export function recordPlayStart(slug,options) {
   if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
   if(typeof mode!=='string'||!validSegment.test(mode))return false;
+  const requireBatch=options?.requireBatch===true;
+  if(requireBatch&&(options?.legacyOwned===true||typeof options?.id!=='string'||!Number.isSafeInteger(options?.startedAt))){
+    emit('batch_handoff_identity_required');return false;
+  }
   const id=options?.id??globalThis.crypto?.randomUUID?.();
   if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return false;}
   const now=Date.now(), startedAt=options?.startedAt??now;
@@ -211,12 +215,20 @@ export function recordPlayStart(slug,options) {
   // credit. A still-present legacy copy keeps its existing timestamp.
   // Receipt acknowledgements still mean local ownership, not server acceptance.
   const batched=!legacyOwned&&(previous?!!batchPrevious:Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
+  // A caller already committed to the batched path cannot silently move its
+  // pending receipt to V1 when a mode is disabled or a cached policy is stale.
+  if(requireBatch&&!batched){
+    emit('batch_handoff_deferred');return false;
+  }
   const copied=previous&&retained(id,batched)||save(previous??{id,slug,mode,time:startedAt},batched);
   if(batched)alreadyUsed=true;
   else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
   pump();
   return copied;
 }
+// Callers must check this capability before relying on requireBatch.
+// Older modules may ignore the option and choose the legacy transport.
+Object.defineProperty(recordPlayStart,'batchOnlyProtocol',{value:1});
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('online',()=>pump());
   window.addEventListener('pagehide',()=>pump(true));
