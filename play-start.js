@@ -184,6 +184,8 @@ function pump(closing=false) {
   void drainBatch(closing);
   if(!closing&&(legacy.size||ingress.size))timer=setTimeout(pump,5000);
 }
+export const PLAY_START_DURABLE_HANDOFF = 1;
+
 export function recordPlayStart(slug,options) {
   if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';

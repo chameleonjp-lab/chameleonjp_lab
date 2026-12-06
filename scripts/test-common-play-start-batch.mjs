@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const src=(await readFile(new URL('../play-start.js',import.meta.url),'utf8'))
+  .replace('export const PLAY_START_DURABLE_HANDOFF','const PLAY_START_DURABLE_HANDOFF')
   .replace('export function recordPlayStart','function recordPlayStart')
   .replace("import('./play-start-batch.mjs')","loadMockModule()")
-  +'\nglobalThis.start=recordPlayStart;';
+  +'\nglobalThis.start=recordPlayStart;globalThis.handoff=PLAY_START_DURABLE_HANDOFF;';
 const legacy='chameleonjp-lab:play-start:v1:';
 const shadow='chameleonjp-lab:play-start-retained:v2:';
 const ingress='chameleonjp-lab:play-start-batch-ingress:v2:';
@@ -30,6 +31,7 @@ function make({disk=new Map(),activation=false,clock={now:startTime},network=[],
   state.Math.random=()=>0;
   const c=vm.createContext(state);
   vm.runInContext(activation?src.replace('Object.freeze({})',"Object.freeze({game:['cpu']})"):src,c);
+  assert.equal(c.handoff,1);
   return {start:c.start,fire:t=>listeners[t](),network,batch,disk,
     setResponse:x=>response=x,setStorageFailed:x=>storageFailed=x,http:(status,ra='')=>{httpStatus=status;retryAfter=ra;},setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
 }
