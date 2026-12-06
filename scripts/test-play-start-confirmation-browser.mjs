@@ -2,23 +2,25 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const mobile=process.argv.includes('--webkit');
 const source=await readFile(new URL('../play-start-batch.mjs',import.meta.url));
 const oldSource=await readFile(new URL('./fixtures/play-start-125-baseline.mjs',import.meta.url));
 const now=Date.parse('2026-12-06T14:59:45.000Z');
 const server=http.createServer((q,r)=>{
  if(q.url==='/candidate.mjs'||q.url==='/baseline.mjs')
  return r.writeHead(200,{'Content-Type':'text/javascript'}).end(q.url==='/candidate.mjs'?source:oldSource);
- return r.writeHead(200,{'Content-Type':'text/html'}).end(`<meta charset=utf8><script type=module>
+ return r.writeHead(200,{'Content-Type':'text/html'}).end(`<meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><script type=module>
  import * as m from '/candidate.mjs'; import * as original from '/baseline.mjs';
  Object.assign(window,{m,original,queue:m.createIndexedPlayOutbox({indexedDB,uuid:()=>crypto.randomUUID()})});
  </script>`);
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+let browser;
 try{
- const context=await browser.newContext({serviceWorkers:'block'});
+ browser=await (mobile?webkit.launch():chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}));
+ const context=await browser.newContext({serviceWorkers:'block',...(mobile?{viewport:{width:402,height:700},deviceScaleFactor:3,isMobile:true,hasTouch:true}:{})});
  const wire=[]; const replies=[];
  await context.route('**/*',async route=>{
   if(route.request().url()===base+'/mock-rpc'){
@@ -31,6 +33,7 @@ try{
  });
  const page=async()=>{const p=await context.newPage();await p.goto(base);await p.waitForFunction(()=>window.queue);return p;};
  let a=await page(), b=await page();
+ if(mobile)await b.setViewportSize({width:700,height:402});
  async function record(p,id,tm=now,slug='iroate',old=false){
   return p.evaluate(([id,tm,slug,old])=>(old?original.createIndexedPlayOutbox({indexedDB,uuid:()=>crypto.randomUUID()}):queue).append(slug,id,tm),
     [id,tm,slug,old]);
@@ -112,5 +115,5 @@ try{
  assert.equal(await view(over,'tail',overshootTime),'pending','concurrent unrequested tail stays pending');
  assert.equal(wire.length,5);
  assert.ok(wire.every(r=>Object.keys(r).sort().join(',')==='p_game_slug,p_play_day,p_producer_id,p_total'));
- console.log('PASS real Chromium IndexedDB: 2 tabs, reload, old marker unknown, partial ACK, concurrent append, wrong producer/stale lease, lost response, day/slug isolation, terminal, 5 existing RPC calls only / no status GET or metadata leakage');
-} finally{await browser.close();await new Promise(r=>server.close(r));}
+ console.log('PASS '+(mobile?'WebKit mobile emulation':'Chromium')+' IndexedDB: 2 tabs, reload, old marker unknown, partial ACK, concurrent append, wrong producer/stale lease, lost response, day/slug isolation, terminal, 5 existing RPC calls only / no status GET or metadata leakage');
+} finally{await browser?.close();await new Promise(r=>server.close(r));}
