@@ -22,8 +22,8 @@ async function fixture(t) {
   for (const file of files) await writeFile(join(root, file), `fixture:${file}`, { flag: 'wx' });
   return root;
 }
-const build = (root, commit = sha, preload) => spawnSync(process.execPath, [...(preload ? ['--import', preload] : []), script], {
-  cwd: root, env: { ...process.env, GITHUB_SHA: commit }, encoding: 'utf8', timeout: 15000
+const build = (root, commit = sha, preload, refresh = '0') => spawnSync(process.execPath, [...(preload ? ['--import', preload] : []), script], {
+  cwd: root, env: { ...process.env, GITHUB_SHA: commit, LAB_REFRESH_GAME_GUIDE: refresh }, encoding: 'utf8', timeout: 15000
 });
 async function oldOutput(root) {
   await mkdir(join(root, 'dist'));
@@ -62,6 +62,36 @@ test('fresh output builds without a previous-output backup', async t => {
   assert.equal(run.status, 0, run.stderr);
   await verify(root);
   assert.deepEqual(await retained(root), []);
+});
+
+test('two catalog timeouts publish the checked-in guide with the current release', async t => {
+  const root = await fixture(t);
+  const index = 'const SUPABASE_URL = "https://catalog.example";\nconst SUPABASE_PUBLISHABLE_KEY = "test";';
+  await writeFile(join(root, 'index.html'), index);
+  const preload = join(root, 'catalog-timeout.mjs');
+  await writeFile(preload, `let attempts = 0;
+globalThis.fetch = async () => {
+  console.log('catalog attempt', ++attempts);
+  throw new DOMException('Timed out', 'TimeoutError');
+};`);
+  const run = build(root, sha, preload, '1');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /catalog attempt 2/);
+  assert.match(run.stderr, /Catalog refresh timed out after retry/);
+  assert.equal(await readFile(join(root, 'dist/games.html'), 'utf8'), 'fixture:games.html');
+  assert.deepEqual(JSON.parse(await readFile(join(root, 'dist/release.json'), 'utf8')), { commit: sha });
+});
+
+test('a rejected catalog request still fails the build and preserves the previous output', async t => {
+  const root = await fixture(t);
+  await oldOutput(root);
+  await writeFile(join(root, 'index.html'), 'const SUPABASE_URL = "https://catalog.example";\nconst SUPABASE_PUBLISHABLE_KEY = "test";');
+  const preload = join(root, 'catalog-rejected.mjs');
+  await writeFile(preload, 'globalThis.fetch = async () => new Response(null, { status: 403 });');
+  const run = build(root, sha, preload, '1');
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /Active catalog returned HTTP 403/);
+  assert.equal(await readFile(join(root, 'dist/stale.js'), 'utf8'), 'old build');
 });
 
 test('invalid commit and missing input preserve the existing artifact', async t => {
