@@ -5,6 +5,11 @@ on:
       - 'scripts/fixtures/common-start-ledger.sql'
       - 'scripts/fixtures/common-start-wrappers.sql'
       - 'scripts/test-common-start-postgres.mjs'
+      - 'scripts/test-lab-play-start-batch-postgres.mjs'
+      - 'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
       - '.github/workflows/start-adversarial.yml'
 permissions:
   contents: read
@@ -35,3 +40,9 @@ jobs:
           CI: 'true'
           START_TEST_CONTAINER: ${{ job.services.postgres.id }}
         run: node scripts/test-common-start-postgres.mjs
+      - name: Exercise batch races in the same disposable PostgreSQL service
+        env:
+          CI: 'true'
+          START_TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/test-lab-play-start-batch-postgres.mjs
+
