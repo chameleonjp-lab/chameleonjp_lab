@@ -109,3 +109,6 @@ test('Unified dedicated game days and guarded Santa replacement keep one authori
 
 // Exercise the exact reviewed Sabasaba follow-up after the unified readers.
 await import('./test-sabasaba-start-batch.mjs');
+
+// Check the disabled Tomato reader against both supported predecessor digests.
+await import('./test-tomatoku-lab-reader-v1.mjs');
