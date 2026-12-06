@@ -156,3 +156,73 @@ console.log('PASS: durable handoff receipt, original JST date, no acknowledgemen
   assert.equal(batch.length,0);
 }
 console.log('PASS: old receipt ownership remains V1 across bounded replay even after a mode is enabled.');
+
+{
+  const disk=new Map(),network=[],batch=[],clock={now:startTime+50_000};
+  const request={id:uuid(460),mode:'cpu',startedAt:startTime,requireBatch:true};
+  const off=make({disk,network,batch,clock});
+  assert.equal(off.start.batchOnlyProtocol,1);
+  assert.equal(off.start('game',request),false,'a game must keep the same receipt while rollout is off');
+  assert.equal(off.start('game',{...request,id:undefined}),false,'never generate a new ID for owned V2');
+  assert.equal(off.start('game',{...request,startedAt:undefined}),false,'never reset the start date');
+  assert.equal(off.start('game',{...request,legacyOwned:true}),false,'old and new authority cannot be combined');
+  assert.equal(disk.has(shadow+request.id),false);
+  assert.equal(disk.has(ingress+request.id),false);
+  off.fire('pagehide');await yieldToBrowser();
+  assert.deepEqual(network,[]);
+  const on=make({disk,network,batch,clock,activation:true});
+  assert.equal(on.start('game',request),true);
+  await yieldToBrowser();
+  assert.deepEqual(batch,[['game',request.id,startTime,'cpu']]);
+  assert.deepEqual(network,[]);
+}
+{
+  const disk=new Map(),network=[],batch=[],clock={now:startTime+60_000};
+  const id=uuid(461),req={id,mode:'cpu',startedAt:startTime,requireBatch:true};
+  disk.set(shadow+id,JSON.stringify({id,mode:'cpu',slug:'game',time:startTime}));
+  const on=make({disk,network,batch,clock,activation:true,online:false});
+  assert.equal(on.start('game',req),false,'do not switch a receipt already owned by V1');
+  assert.equal(disk.has(shadow+id),true);
+  assert.equal(disk.has(ingress+id),false);
+  assert.deepEqual(batch,[]);
+  const other=uuid(462);disk.set(ingress+other,JSON.stringify({id:other,mode:'cpu',slug:'game',time:startTime}));
+  const off=make({disk,network,batch,clock,activation:false});
+  assert.equal(off.start('game',{...req,id:other}),true,'an already-owned V2 ingress can still drain after OFF');
+  await yieldToBrowser();
+  assert.deepEqual(batch,[['game',other,startTime,'cpu']]);
+  assert.equal(disk.has(shadow+other),false);
+}
+console.log('PASS: strict V2 handoff rejects stale/off, missing ID/date and legacy ownership; no V1 fallback, existing V2 still drains.');
+
+{
+  const t0=startTime,clock={now:t0},disk=new Map(),network=[],lock={held:false};
+  const first=uuid(491),later=uuid(492);
+  const a=make({disk,clock,network,lock});
+  a.http(522);
+  assert.equal(a.start('game',{id:first,startedAt:t0}),true);
+  a.fire('pagehide');await yieldToBrowser();
+  const firstRetry=JSON.parse(disk.get(retry));
+  assert.equal(firstRetry.attempts,1);
+  assert.equal(firstRetry.due-t0,60_000);
+  assert.equal(JSON.parse(disk.get(shadow+first)).time,t0);
+  clock.now=t0+30_000;
+  const b=make({disk,clock,network,lock});b.http(522);
+  assert.equal(b.start('other',{id:later,startedAt:clock.now}),true);
+  b.fire('pagehide');b.fire('online');a.fire('pagehide');await yieldToBrowser();
+  assert.equal(network.length,1,'reopen + online + repeated close cannot burst through cooldown');
+  clock.now=firstRetry.due;
+  b.fire('online');a.fire('online');await yieldToBrowser();
+  assert.equal(network.length,2);
+  assert.deepEqual(network[0],network[1]);
+  const secondRetry=JSON.parse(disk.get(retry));
+  assert.equal(secondRetry.attempts,2);
+  assert.equal(secondRetry.due-clock.now,120_000);
+  assert.ok(disk.has(shadow+first));assert.ok(disk.has(shadow+later));
+  const c=make({disk,clock,network,lock});
+  clock.now=secondRetry.due-1;c.fire('pagehide');await yieldToBrowser();assert.equal(network.length,2);
+  clock.now=secondRetry.due;c.fire('online');await yieldToBrowser();assert.equal(network.length,3);
+  assert.deepEqual(network[2],network[0]);assert.equal(disk.has(shadow+first),false);
+  clock.now+=60_000;c.fire('pagehide');await yieldToBrowser();assert.equal(network.length,4);
+  assert.deepEqual(network[3],{p_play_id:later,p_game_slug:'other'});assert.equal(disk.has(shadow+later),false);
+}
+console.log('PASS: legacy 522 logged twice; 60s then 120s retry, no reopen/close burst, both known identities remain until matching accept responses; mocked HTTP.');
