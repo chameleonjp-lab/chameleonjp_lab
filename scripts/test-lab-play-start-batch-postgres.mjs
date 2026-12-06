@@ -189,6 +189,7 @@ test('concurrent transactions do not queue behind hot mode; replay credits once'
    assert.equal(x.psql("select sum(play_count) from private.lab_play_batch_days_v1 where game_slug='fixture_normal';"),'31');
    console.log(JSON.stringify(runBatchTiming(x.psql)));
    console.log(JSON.stringify(await runBatchContention(a,b)));
+   const legacyCountBefore=Number(x.psql("select count(*) from private.lab_counted_starts_v1;"));
    const legacyLockGuard=source('lab-legacy-start-lock-timeout-v1.sql');
    x.psql(legacyLockGuard);
    x.psql(legacyLockGuard); // Idempotent when the already-installed limit is identical.
@@ -209,7 +210,8 @@ test('concurrent transactions do not queue behind hot mode; replay credits once'
    assert.equal(await a.query('rollback;'),'');
    assert.equal(await b.query(`select public.lab_record_play_start_v1('${D}','fixture_normal');`),'t');
    assert.equal(await b.query(`select public.lab_record_play_start_v1('${D}','fixture_normal');`),'t','same UUID replays successfully');
-   assert.equal(x.psql("select count(*) from private.lab_counted_starts_v1;"),'2','successful retry contributes once and the other game is counted');
+   assert.equal(Number(x.psql("select count(*) from private.lab_counted_starts_v1;"))-legacyCountBefore,2,'successful retry contributes once and the other game is counted');
+   assert.equal(x.psql(`select string_agg(game_slug, ',' order by play_id) from private.lab_counted_starts_v1 where play_id in ('${D}','${E}');`),'fixture_normal,fixture_hard');
    console.log('PASS: legacy lock timeout retains same UUID and admission, and other modes stay available in isolated PostgreSQL');
  } finally {
    try {await Promise.all(clients.map(c=>c.close()));} finally {x.cleanup();}
