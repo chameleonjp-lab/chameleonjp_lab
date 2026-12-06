@@ -46,8 +46,8 @@ for (const file of files) await copyFile(join(root, file), join(stage, file), co
 if (process.env.LAB_REFRESH_GAME_GUIDE === '1') {
   const index = await readFile(join(stage, 'index.html'), 'utf8');
   const rows = await publishedRows(index).catch(error => {
-    if (error.name !== 'TimeoutError') throw error;
-    console.warn('Catalog refresh timed out after retry. Publishing the checked-in games.html.');
+    if (error.name !== 'TimeoutError' && error.name !== 'CatalogServiceError') throw error;
+    console.warn(`Catalog refresh failed after retry (${error.message}). Publishing the checked-in games.html.`);
     return undefined;
   });
   if (rows !== undefined) {
