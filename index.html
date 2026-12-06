@@ -128,7 +128,7 @@
             <img
               class="diagnosis-banner-img"
               id="diagnosisBannerImage"
-              data-lazy-src="banner"
+              src="banner"
               alt="カメレオン診断 あなたの色と相性をチェック"
               width="2173"
               height="724"
@@ -1769,39 +1769,6 @@
       });
     }
 
-    function scheduleLazyBannerLoad() {
-      const image = document.getElementById("diagnosisBannerImage");
-      if (!image) return;
-
-      const start = () => {
-        const loadImage = () => {
-          const src = image.dataset.lazySrc;
-          if (!src || image.getAttribute("src")) return;
-
-          image.addEventListener(
-            "load",
-            () => {
-              image.classList.add("loaded");
-            },
-            { once: true }
-          );
-          image.setAttribute("src", src);
-        };
-
-        if ("requestIdleCallback" in window) {
-          window.requestIdleCallback(loadImage, { timeout: 1800 });
-        } else {
-          window.setTimeout(loadImage, 900);
-        }
-      };
-
-      if (document.readyState === "complete") {
-        start();
-      } else {
-        window.addEventListener("load", start, { once: true });
-      }
-    }
-
     const GAME_SELECT_COLUMNS = "display_order, game_slug, title, game_url, description, is_active, release_date";
     const GAME_SELECT_COLUMNS_WITH_SHARE_TEXT = `${GAME_SELECT_COLUMNS}, share_text`;
 
@@ -1913,21 +1880,23 @@
     }
 
     async function loadGamesFromSupabase() {
-      if (isKeyUnset) return;
-      await waitForSupabaseSetup();
+      if (isKeyUnset) return false;
 
       try {
+        await waitForSupabaseSetup();
         const { data, error } = await fetchActiveGamesCatalog();
 
         if (error) throw error;
-        if (!Array.isArray(data)) return;
+        if (!Array.isArray(data)) return false;
 
         GAMES = buildGamesFromRows(data, SABASABA_CARD).map(withVerifiedPlayUrl);
         assignAddedOrder();
         hasLiveGamesCatalog = true;
+        return true;
       } catch (error) {
         hasLiveGamesCatalog = false;
         console.warn("games catalog load failed; using fallback GAMES:", error);
+        return false;
       }
     }
 
@@ -2459,12 +2428,14 @@
       GAMES = GAMES.map(withVerifiedPlayUrl);
       if (isKeyUnset) keyNoticeEl.style.display = "block";
       void loadPlaySummary();
-      await loadGamesFromSupabase();
       renderCards();
       setupParkMap();
       setupSortControls();
       applySortStatus();
-      scheduleLazyBannerLoad();
+      if (await loadGamesFromSupabase()) {
+        renderCards();
+        indexSearchText();
+      }
     }
 
     init();
