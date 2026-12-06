@@ -1,3 +1,4 @@
+import './test-common-play-start-batch.mjs';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -59,23 +60,24 @@ test('opt-in starts preserve legacy totals, deduplicate retries, and keep names 
   }
 });
 
-test('browser sends only a fresh start ID and slug, and retries with the same ID', async () => {
+test('browser paces an actual start, retries the same V1 ID, and only sends slug plus UUID', async () => {
   const source = await readFile(new URL('../play-start.js', import.meta.url), 'utf8');
-  const stored = {};
-  const calls = [];
-  const timers = [];
-  const localStorage = Object.assign(stored, {
-    getItem: key => stored[key],
-    setItem: (key, value) => { stored[key] = value; },
-    removeItem: key => { delete stored[key]; },
-  });
+  const stored = new Map(), calls = [];
+  const shadow = 'chameleonjp-lab:play-start-retained:v2:';
+  let now = 1796554800000;
+  class FakeDate extends Date { static now() { return now; } }
+  const localStorage = {
+    get length() { return stored.size; }, key: index => [...stored.keys()][index] ?? null,
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => { stored.set(key, value); },
+    removeItem: key => { stored.delete(key); },
+  };
   const scope = {
-    crypto: { randomUUID }, Date, AbortSignal, localStorage,
-    location: { origin: 'http://localhost:8000' },
-    setTimeout: callback => timers.push(callback),
+    crypto: { randomUUID }, Date: FakeDate, AbortSignal, localStorage, navigator: { onLine: true },
+    location: { origin: 'http://localhost:8000' }, setTimeout() {}, clearTimeout() {},
     fetch: async (_url, request) => {
       calls.push(JSON.parse(request.body));
-      return { ok: true, json: async () => calls.length > 1 };
+      return {ok:true, headers:{get:()=>''}, json:async()=>calls.length > 1};
     },
   };
   runInNewContext(source.replace('export function', 'function'), scope);
@@ -84,14 +86,19 @@ test('browser sends only a fresh start ID and slug, and retries with the same ID
   scope.recordPlayStart('invalid slug');
   scope.recordPlayStart('tomatoku_competition_v1');
   await new Promise(setImmediate);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length,0);
+  assert.equal([...stored.keys()].filter(key=>key.startsWith(shadow)).length,1);
+  now+=60_000;scope.pump();
+  await new Promise(setImmediate);
+  assert.equal(calls.length,1);
   assert.deepEqual(Object.keys(calls[0]).sort(), ['p_game_slug', 'p_play_id']);
-  assert.equal(Object.keys(stored).filter(key => key.includes(':play-start:')).length, 1);
-  timers[0]();
+  assert.equal([...stored.keys()].filter(key=>key.startsWith(shadow)).length,1);
+  now+=180_000;scope.pump();
   await new Promise(setImmediate);
-  assert.deepEqual(calls[1], calls[0]);
-  assert.equal(Object.keys(stored).filter(key => key.includes(':play-start:')).length, 0);
+  assert.deepEqual(calls[1],calls[0]);
+  assert.equal([...stored.keys()].filter(key=>key.startsWith(shadow)).length,0);
   scope.recordPlayStart('tomatoku_competition_v1');
+  now+=60_000;scope.pump();
   await new Promise(setImmediate);
-  assert.notEqual(calls[2].p_play_id, calls[0].p_play_id);
+  assert.notEqual(calls[2].p_play_id,calls[0].p_play_id);
 });
