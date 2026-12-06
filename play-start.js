@@ -1,90 +1,192 @@
-// Shared browser counter. One call at the point a new ordinary play begins.
-const prefix = 'chameleonjp-lab:play-start:v1:';
-const api = 'https://mlpnjgezrnhdxsxolyzj.supabase.co/rest/v1/rpc/lab_record_play_start_v1';
+// One call at the point a new ordinary play actually begins, not on results.
+const legacyPrefix = 'chameleonjp-lab:play-start:v1:';
+const legacyShadow = 'chameleonjp-lab:play-start-retained:v2:';
+const batchPrefix = 'chameleonjp-lab:play-start-batch-ingress:v2:';
+const batchUsed = 'chameleonjp-lab:play-start-batch-used:v2';
+const retryKey = 'chameleonjp-lab:play-start-legacy-retry:v2';
+const path = 'https://mlpnjgezrnhdxsxolyzj.supabase.co/rest/v1/rpc/';
 const publishableKey = 'sb_publishable_drzcy0v97knU6FgjqSgBHw_0A9XPdFM';
 const officialOrigin = 'https://chameleonjp-lab.github.io';
-const maxStored = 60;
-const expiresAfter = 7 * 24 * 60 * 60_000;
-const pending = new Map();
-const inFlight = new Set();
-
-function remember(play) {
-  pending.set(play.id, play);
-  try { localStorage.setItem(prefix + play.id, JSON.stringify(play)); } catch {}
+// Every game is off until its actual start hooks, mode mapping, receipts and the
+// accepting receiver have been proved. Existing V1 receipts never move to V2.
+const BATCH_MODES = Object.freeze({});
+const legacy = new Map();
+const ingress = new Map();
+const saved = new Set();
+const minute = 60_000;
+const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validSegment = /^[a-z0-9][a-z0-9_-]{0,79}$/;
+let alreadyUsed = false;
+let legacyBusy = false;
+let batchBusy;
+let batchInstance;
+let timer;
+let ingressRetryAt = 0;
+let failures = 0;
+let legacyCooldown = {due:0,attempts:0};
+function emit(code) {
+  try { globalThis.window?.dispatchEvent?.(new CustomEvent('lab-play-count-warning',{detail:{code}})); } catch {}
 }
-
-function forget(id) {
-  pending.delete(id);
-  try { localStorage.removeItem(prefix + id); } catch {}
+function routes(key) {
+  if (key.startsWith(legacyPrefix)) return [legacy,legacyPrefix];
+  if (key.startsWith(legacyShadow)) return [legacy,legacyShadow];
+  if (key.startsWith(batchPrefix)) return [ingress,batchPrefix];
+  return null;
 }
-
-async function send(play) {
-  if (inFlight.has(play.id) || !pending.has(play.id)) return;
-  inFlight.add(play.id);
-  try {
-    const response = await fetch(api, {
-      method: 'POST',
-      headers: { apikey: publishableKey, 'content-type': 'application/json' },
-      body: JSON.stringify({ p_play_id: play.id, p_game_slug: play.slug }),
-      credentials: 'omit',
-      redirect: 'error',
-      keepalive: true,
-      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
-    });
-    if (response.ok && await response.json() === true) forget(play.id);
-  } catch {
-    // Gameplay continues. Keep the same ID for the next retry.
-  } finally {
-    inFlight.delete(play.id);
-  }
-}
-
 function recover() {
+  const keys = new Set();
   try {
-    const keys = Object.keys(localStorage).filter(key => key.startsWith(prefix));
-    for (const key of keys) {
-      const play = JSON.parse(localStorage.getItem(key));
-      if (play?.id === key.slice(prefix.length) && typeof play.slug === 'string'
-        && Number.isFinite(play.time)) {
-        pending.set(play.id, play);
+    alreadyUsed ||= localStorage.getItem(batchUsed)==='1';
+    const snapshot=Array.from({length:localStorage.length},(_,n)=>localStorage.key(n));
+    for (const key of snapshot) {
+      const pair=key&&routes(key);
+      if (!pair) continue;
+      const [map,prefix]=pair;
+      const id=key.slice(prefix.length);
+      let value;
+      try { value=JSON.parse(prefix===legacyPrefix ? (localStorage.getItem(legacyShadow+id) ?? localStorage.getItem(key)) : localStorage.getItem(key)); } catch { continue; }
+      if (uuidV4.test(id) && value?.id===id && typeof value.slug==='string' && validSegment.test(value.slug)
+          && Number.isSafeInteger(value.time) && value.time>=0
+          && (map!==ingress || (typeof value.mode==='string'&&validSegment.test(value.mode)))) {
+        map.set(id,value);keys.add(key);
+        if (prefix===legacyPrefix) {
+          // An older open tab can trim its own keys. Mirror every valid old
+          // receipt we have seen, without changing the destination or UUID.
+          const shadow=legacyShadow+id;
+          try {
+            if (localStorage.getItem(shadow)===null) localStorage.setItem(shadow,JSON.stringify(value));
+            keys.add(shadow);
+          } catch { emit('legacy_shadow_write_failed'); }
+        }
       }
     }
-  } catch {}
-}
-
-function trim() {
-  const oldest = [...pending.values()].sort((a, b) => a.time - b.time);
-  for (const [index, play] of oldest.entries()) {
-    if (Date.now() - play.time > expiresAfter || index < oldest.length - maxStored) {
-      forget(play.id);
+    for (const key of saved) {
+      if (keys.has(key)) continue;
+      const [map,prefix]=routes(key);
+      const id=key.slice(prefix.length);
+      if(map!==legacy||(!keys.has(legacyPrefix+id)&&!keys.has(legacyShadow+id)))map.delete(id);
     }
-  }
+    saved.clear();for(const key of keys)saved.add(key);
+    const seen=JSON.parse(localStorage.getItem(retryKey)||'null');
+    if(Number.isSafeInteger(seen?.due)&&Number.isSafeInteger(seen?.attempts)&&seen.due>legacyCooldown.due)
+      legacyCooldown=seen;
+  } catch { emit('legacy_storage_read_failed'); }
 }
-
-function flush() {
-  recover();
-  trim();
-  for (const play of [...pending.values()].slice(0, 6)) void send(play);
-}
-
-export function recordPlayStart(slug) {
-  if (globalThis.location?.origin !== officialOrigin) return;
+function save(play, batch) {
+  const prefix=batch?batchPrefix:legacyShadow, map=batch?ingress:legacy;
+  if (map.has(play.id)) return;
+  map.set(play.id,play);
   try {
-    if (typeof slug !== 'string' || !/^[a-z0-9_]{1,80}$/.test(slug)) return;
-    const play = { id: crypto.randomUUID(), slug, time: Date.now() };
-    remember(play);
-    trim();
-    void send(play);
-    setTimeout(() => void send(play), 3500);
-  } catch {
-    // Older or restricted browsers can still play normally.
-  }
+    const k=prefix+play.id;localStorage.setItem(k,JSON.stringify(play));saved.add(k);
+    if (batch) localStorage.setItem(batchUsed,'1');
+  } catch { emit('legacy_storage_write_failed'); }
 }
-
-if (typeof window !== 'undefined' && window.location.origin === officialOrigin) {
-  window.addEventListener('online', flush);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') flush();
-  });
-  flush();
+function remove(play, batch) {
+  const keys=(batch?[batchPrefix]:[legacyShadow,legacyPrefix]).map(prefix=>prefix+play.id);
+  (batch?ingress:legacy).delete(play.id);
+  for (const key of keys) try {localStorage.removeItem(key);saved.delete(key);} catch {}
+}
+function delayLegacy(due,attempts) {
+  legacyCooldown={due,attempts};
+  try {localStorage.setItem(retryKey,JSON.stringify(legacyCooldown));} catch {}
+}
+function backoff(attempts,base) {
+  return Math.min(15*minute,base*2**Math.min(6,attempts-1))+Math.floor(Math.random()*10_000);
+}
+async function sendOneV1() {
+  recover();
+  if (navigator.onLine===false||Date.now()<legacyCooldown.due) return;
+  const next=[...legacy.values()].filter(play=>!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=Date.now()).sort((a,b)=>a.time-b.time)[0];
+  if (!next) return;
+  const now=Date.now(), tries=legacyCooldown.attempts;
+  delayLegacy(now+minute,tries);
+  let retryAfter=0, ambiguousFalse=false;
+  try {
+    const response=await fetch(path+'lab_record_play_start_v1',{
+      method:'POST',credentials:'omit',redirect:'error',keepalive:true,
+      headers:{apikey:publishableKey,'content-type':'application/json'},
+      signal:globalThis.AbortSignal?.timeout?.(8000),
+      body:JSON.stringify({p_play_id:next.id,p_game_slug:next.slug}),
+    });
+    const h=response.headers?.get('retry-after')??'';
+    retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
+    const decision=response.ok ? await response.json() : null;
+    ambiguousFalse=decision===false;
+    if(decision===true){
+      remove(next,false);
+      delayLegacy(Date.now()+minute,0);
+      return;
+    }
+    // A legacy false conflates admission pressure and invalid inputs; never
+    // discard a valid recorded start just because the server returned false.
+  } catch {}
+  if(ambiguousFalse){
+    // An obsolete slug must not permanently block unrelated valid starts.
+    // Park only this entry but keep its original UUID and contents.
+    const itemAttempts=Math.min(8,(Number.isSafeInteger(next.itemAttempts)?Math.max(0,next.itemAttempts):0)+1);
+    const later={...next,itemAttempts,retryNotBefore:Date.now()+backoff(itemAttempts,2*minute)};
+    legacy.set(next.id,later);
+    try{const key=legacyShadow+next.id;localStorage.setItem(key,JSON.stringify(later));saved.add(key);}
+    catch{emit('legacy_storage_write_failed');}
+    delayLegacy(Date.now()+minute,0);
+    return;
+  }
+  const attempt=Math.min(8,tries+1);
+  delayLegacy(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
+}
+async function drainLegacy() {
+  if(legacyBusy||!legacy.size||navigator.onLine===false||Date.now()<legacyCooldown.due)return;
+  legacyBusy=true;
+  try {
+    if (navigator.locks?.request)
+      await navigator.locks.request(legacyPrefix+'send',{ifAvailable:true},lock=>lock?sendOneV1():undefined);
+    else await sendOneV1();
+  } finally {legacyBusy=false;}
+}
+async function drainBatch(closing) {
+  if(batchBusy||(!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return batchBusy;
+  batchBusy=(async()=>{
+    if(!batchInstance){
+      const {startPlayBatchInBrowser}=await import('./play-start-batch.mjs');
+      batchInstance=startPlayBatchInBrowser({window,endpoint:path+'lab_record_play_start_batch_v1',publishableKey,report:({code})=>emit(code)});
+    }
+    for(const play of [...ingress.values()]){
+      await batchInstance.record(play.slug,play.id,play.time,play.mode);
+      // If storage is unavailable now, keep the ingress for rediscovery.
+      localStorage.setItem(batchUsed,'1');
+      remove(play,true);
+    }
+    if(closing)await batchInstance.flush(true);
+    ingressRetryAt=0;failures=0;
+  })().catch(()=>{
+    failures=Math.min(8,failures+1);
+    ingressRetryAt=Date.now()+backoff(failures,15_000);
+    emit('batch_ingress_deferred');
+  }).finally(()=>{batchBusy=undefined;});
+  return batchBusy;
+}
+function pump(closing=false) {
+  clearTimeout(timer);recover();
+  void drainLegacy().catch(()=>emit('legacy_send_deferred'));
+  void drainBatch(closing);
+  if(!closing&&(legacy.size||ingress.size))timer=setTimeout(pump,5000);
+}
+export function recordPlayStart(slug,options) {
+  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return;
+  const mode=options?.mode??'default';
+  if(typeof mode!=='string'||!validSegment.test(mode))return;
+  const id=options?.id??globalThis.crypto?.randomUUID?.();
+  if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return;}
+  recover();if(legacy.has(id)||ingress.has(id))return;
+  const batched=Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode);
+  save({id,slug,mode,time:Date.now()},batched);
+  if(batched)alreadyUsed=true;
+  else if(!legacyCooldown.due)delayLegacy(Date.now()+minute,0);
+  pump();
+}
+if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
+  window.addEventListener('online',()=>pump());
+  window.addEventListener('pagehide',()=>pump(true));
+  document.addEventListener('visibilitychange',()=>pump(document.visibilityState==='hidden'));
+  pump();
 }
