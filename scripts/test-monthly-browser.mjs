@@ -106,6 +106,36 @@ for (const engine of [chromium, webkit]) {
     pending.resolve(totals);
     await settle;
     assert.deepEqual(await ids(),initial);
+    const late = Promise.withResolvers();
+    response = late.promise;
+    await popular.tap();
+    const search = page.getByRole('searchbox');
+    assert.ok(await search.isVisible(), 'game search must remain usable while waiting for popular games');
+    await search.fill('liquid_reversi');
+    assert.deepEqual(await ids(), ['liquid_reversi']);
+    const lateResponse = page.waitForResponse(r => r.url().endsWith('/rpc/lab_monthly_game_plays_v1'));
+    late.resolve(totals);
+    await lateResponse;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(await ids(), ['liquid_reversi'], 'late popular results must not discard a game search');
+    assert.ok(await search.evaluate(input => input === document.activeElement));
+    await reset.tap();
+
+    const reordered = Promise.withResolvers();
+    response = reordered.promise;
+    await popular.tap();
+    const sort = page.locator('#gameSortSelect');
+    await sort.selectOption('added');
+    const appended = await ids();
+    assert.equal(appended.length, initial.length);
+    assert.equal(appended[0], initial.at(-1));
+    const reorderedResponse = page.waitForResponse(r => r.url().endsWith('/rpc/lab_monthly_game_plays_v1'));
+    reordered.resolve(totals);
+    await reorderedResponse;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(await ids(), appended, 'late popular results must not discard the selected sort');
+    assert.equal(await sort.inputValue(), 'added');
+
     response = [];
     await popular.tap();
     await page.locator('#popularStatus').getByText('この期間のプレイ記録はありません。').waitFor();
@@ -113,7 +143,7 @@ for (const engine of [chromium, webkit]) {
     await page.reload();
     await cards.first().waitFor();
     assert.deepEqual(await ids(),initial);
-    assert.equal(requests,4);
+    assert.equal(requests,6);
     assert.deepEqual(errors,[]);
     console.log(engine.name(), 'verified monthly top five, mode totals, ties, retry, modal and newest reset');
   } finally { await browser.close(); }

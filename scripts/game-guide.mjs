@@ -64,7 +64,11 @@ export async function publishedRows(index) {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(12000) });
-      if (!response.ok) throw new Error(`Active catalog returned HTTP ${response.status}`);
+      if (!response.ok) {
+        const error = new Error(`Active catalog returned HTTP ${response.status}`);
+        if (response.status >= 500) error.name = 'CatalogServiceError';
+        throw error;
+      }
       return await response.json();
     } catch (error) {
       if (attempt === 1) throw error;

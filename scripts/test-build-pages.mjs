@@ -77,7 +77,24 @@ globalThis.fetch = async () => {
   const run = build(root, sha, preload, '1');
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /catalog attempt 2/);
-  assert.match(run.stderr, /Catalog refresh timed out after retry/);
+  assert.match(run.stderr, /Catalog refresh failed after retry.*Timed out/);
+  assert.equal(await readFile(join(root, 'dist/games.html'), 'utf8'), 'fixture:games.html');
+  assert.deepEqual(JSON.parse(await readFile(join(root, 'dist/release.json'), 'utf8')), { commit: sha });
+});
+
+test('a repeated catalog service error publishes the checked-in guide', async t => {
+  const root = await fixture(t);
+  await writeFile(join(root, 'index.html'), 'const SUPABASE_URL = "https://catalog.example";\nconst SUPABASE_PUBLISHABLE_KEY = "test";');
+  const preload = join(root, 'catalog-service-error.mjs');
+  await writeFile(preload, `let attempts = 0;
+globalThis.fetch = async () => {
+  console.log('catalog attempt', ++attempts);
+  return new Response(null, { status: 503 });
+};`);
+  const run = build(root, sha, preload, '1');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /catalog attempt 2/);
+  assert.match(run.stderr, /HTTP 503/);
   assert.equal(await readFile(join(root, 'dist/games.html'), 'utf8'), 'fixture:games.html');
   assert.deepEqual(JSON.parse(await readFile(join(root, 'dist/release.json'), 'utf8')), { commit: sha });
 });

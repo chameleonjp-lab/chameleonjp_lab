@@ -1518,7 +1518,7 @@
         sortAfterClose = true;
         return;
       }
-      const ordered = popularView ? Array.from(popularGames.keys()) : getSortedGames().map(game => game.slug);
+      const ordered = popularRows !== null ? Array.from(popularGames.keys()) : getSortedGames().map(game => game.slug);
       ordered.forEach((slug) => {
         const card = document.getElementById(`game-${slug}`);
         if (card) gameListEl.appendChild(card);
@@ -1769,7 +1769,12 @@
 
       sortSelectEl.value = currentSortMode;
       sortSelectEl.addEventListener("change", () => {
-        applySortMode(sortSelectEl.value);
+        const mode = sortSelectEl.value;
+        if (popularView) {
+          leavePopularView();
+          sortSelectEl.value = mode;
+        }
+        void applySortMode(mode);
       });
     }
 
@@ -2223,7 +2228,7 @@
 
     function applyDirectoryFilters() {
       const query = searchKey(searchInput.value);
-      const showingLeaders = popularView && popularRows !== null;
+      const showingLeaders = popularRows !== null;
       let visible = 0;
       for (const card of gameListEl.children) {
         const monthly = showingLeaders && popularGames.get(card.dataset.slug);
@@ -2247,8 +2252,8 @@
       count.hidden = showingLeaders && !visible;
       document.getElementById("popularInfo").hidden = !popularView;
       document.getElementById("popularPeriod").hidden = !showingLeaders;
-      document.querySelector(".search-field").hidden = popularView;
-      document.querySelector(".sort-row").hidden = popularView;
+      document.querySelector(".search-field").hidden = showingLeaders;
+      document.querySelector(".sort-row").hidden = showingLeaders;
       popularButton.setAttribute("aria-pressed", String(popularView));
       directoryTitle.textContent = showingLeaders ? "人気のゲーム" : selectedArea ? areas[selectedArea].label : "公開中ゲーム";
       clearFilters.hidden = !popularView && !selectedArea && !searchInput.value;
@@ -2288,7 +2293,10 @@
         else showPopularGames();
       });
       popularRetry.addEventListener("click", showPopularGames);
-      searchInput.addEventListener("input", applyDirectoryFilters);
+      searchInput.addEventListener("input", () => {
+        if (popularView) leavePopularView();
+        else applyDirectoryFilters();
+      });
       clearFilters.addEventListener("click", () => {
         leavePopularView();
         selectedArea = "";
