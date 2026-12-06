@@ -45,9 +45,16 @@ for (const file of files) await copyFile(join(root, file), join(stage, file), co
 // Publication refreshes the guide from the same active records as the home page.
 if (process.env.LAB_REFRESH_GAME_GUIDE === '1') {
   const index = await readFile(join(stage, 'index.html'), 'utf8');
-  const guidePath = join(stage, 'games.html');
-  const guide = await readFile(guidePath, 'utf8');
-  await writeFile(guidePath, renderGuide(guide, index, await publishedRows(index)));
+  const rows = await publishedRows(index).catch(error => {
+    if (error.name !== 'TimeoutError') throw error;
+    console.warn('Catalog refresh timed out after retry. Publishing the checked-in games.html.');
+    return undefined;
+  });
+  if (rows !== undefined) {
+    const guidePath = join(stage, 'games.html');
+    const guide = await readFile(guidePath, 'utf8');
+    await writeFile(guidePath, renderGuide(guide, index, rows));
+  }
 }
 await writeFile(join(stage, '.nojekyll'), '', { flag: 'wx' });
 await writeFile(join(stage, 'release.json'), `${JSON.stringify({ commit })}\n`, { flag: 'wx' });
