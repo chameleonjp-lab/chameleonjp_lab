@@ -106,3 +106,6 @@ test('Unified dedicated game days and guarded Santa replacement keep one authori
   assert.deepEqual(await slice(jst(day),jst(next)),{[squid]:1,[medjed]:1,[dog]:3});
  }finally{await db.close()}
 });
+
+// Exercise the exact reviewed Sabasaba follow-up after the unified readers.
+await import('./test-sabasaba-start-batch.mjs');
