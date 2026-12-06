@@ -49,3 +49,28 @@
 ## 数値の根拠
 
 [隔離PostgreSQLの実測](./24_batch_play_starts_postgres_benchmark.md)は100開始/試行で、旧100→新20呼び出し、本文9,000→3,900バイト、3試行のSQL時間18.298→8.382ms。全試行で過不足なし。合成モデルの36,384→5,480とは別で、実環境の月間使用量・iPhone・無料枠内の継続運用は未確認。
+
+## 02:51 JST 追記（02:23 時点の表は当時の記録として保持）
+
+| ゲーム・対象 | PR・確認SHA | PRの検査（公開完了ではない） |
+|---|---|---|
+| サイノメ | [#91](https://github.com/chameleonjp-lab/sainome/pull/91) `7dba5ee4` | [47679522488](https://github.com/chameleonjp-lab/sainome/actions/runs/47679522488) 合格、[47679514404](https://github.com/chameleonjp-lab/sainome/actions/runs/47679514404) 合格 |
+| ヒトを許すな！ | [#11](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/11) `7a539018` | [47680026658](https://github.com/chameleonjp-lab/hito_wo_yurusuna/actions/runs/47680026658) 合格 |
+| 尊厳を賭けようか（無印） | [#16](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/16) `48d47597` | [47680570319](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/actions/runs/47680570319) 合格 |
+| ベク取る | [#8](https://github.com/chameleonjp-lab/bekutoru/pull/8) `c1803a69` | [47680061311](https://github.com/chameleonjp-lab/bekutoru/actions/runs/47680061311) 合格 |
+| あなたの1秒って | [#10](https://github.com/chameleonjp-lab/anatano_1byou/pull/10) `4bd0e780` | [47680080592](https://github.com/chameleonjp-lab/anatano_1byou/actions/runs/47680080592) 合格 |
+| 負けたらお前のせいだから | [#9](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/9) `5f33e961` | [47680057283](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/47680057283) 合格 |
+| 充電ｶﾞｯ | [#10](https://github.com/chameleonjp-lab/juuden_ga/pull/10) `062cad0c` | [47680087563](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/47680087563) 合格 |
+| 上手に描けるかな？ | [#7](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/7) `0c4609d9` | [47680148285](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/47680148285) 合格 |
+| 夢を見たんだけどさ | [#7](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/7) `e87fdd43` | [47680222940](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/47680222940) 合格 |
+| 水滴キャッチ | [#13](https://github.com/chameleonjp-lab/suitekicatch/pull/13) `2aa4404a` | [47680301821](https://github.com/chameleonjp-lab/suitekicatch/actions/runs/47680301821) 合格 |
+| 暇つぶし | [#7](https://github.com/chameleonjp-lab/himatubushi/pull/7) `99964b25` | [47680404055](https://github.com/chameleonjp-lab/himatubushi/actions/runs/47680404055) 合格 |
+| 虎に優しく | [#12](https://github.com/chameleonjp-lab/toraniyasashiku/pull/12) `173aedcf` | [47680403264](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/47680403264) 合格 |
+| 実験場（専用DB） | [#128](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/128) `1e0da148` | [47680466001](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47680466001) 合格 |
+| サバサバ（通常・無限の匿名候補） | [#69](https://github.com/chameleonjp-lab/sabasaba/pull/69) `c796cf33` | [47681519759](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47681519759) 進行中、[47681519744](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47681519744) 進行中 |
+| 実験場（専用DB） | [#129](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/129) `cc66b86c` | [47680979877](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47680979877) 合格 |
+
+- 文字数魔法 #128は旧・新受付のUUID・時刻と名前あり結果の隔離SQL検査合格。#129はイヌボー・イカゲット（釣りのみ）・メジェド・サンタの統合日別検査合格。適用・有効化は別。
+- カメレオるは通常・タイムアタック専用の試験で既存証明と同一UUIDを確認。実操作の開始点、Edge経路、旧版同士の競合確認が残る。トマトオクは旧履歴と専用受付を隔離照合、実測の旧経路が不明で本番切替なし。イロアテとイロナラベは匿名の二経路を隔離再現したが、本番の二重計上は未確認。
+- タッケウ・ハナビン・サイスピ・マス目ん・カコマレ・ファイトフライトは[静的一覧の固定版](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/e585f1011b134a176620a47fc17d5baab1a1cfb4/games.html)に掲載。現在のDB有効登録を静的一覧で代替しない。
+- 本番を書き換えず、隔離ブラウザ／隔離DB／PR CIとiPhone実機を区別する。新方式の本番有効化はまだ行っていない。
