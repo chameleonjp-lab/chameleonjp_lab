@@ -112,3 +112,6 @@ try {
   assert.ok(diagnosis.reqs.every(r=>r.keepalive&&r.redirect==='error'&&r.body.p_total===22));
   console.log(`${browserName}: duplicate tabs, cumulative snapshots, JST boundaries, network backoff, reload, lease race, valid long-offline backlog and mock RPC all pass; no external traffic.`);
 } finally {await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
+
+// Run the server-confirmation regression with the same isolated browser environment.
+await import('./test-play-start-confirmation-browser.mjs');
