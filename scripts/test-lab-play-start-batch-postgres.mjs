@@ -1,5 +1,6 @@
 /** Private isolated fixture harness; it never accepts a connection string or existing cluster. */
 import test from 'node:test';
+import {runBatchTiming, runBatchContention} from './batch-timing.mjs';
 import assert from 'node:assert/strict';
 import {accessSync, constants, mkdtempSync, mkdirSync, readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -183,6 +184,8 @@ test('concurrent transactions do not queue behind hot mode; replay credits once'
    assert.equal(x.psql("select sum(play_count) from private.lab_play_batch_days_v1 where game_slug='fixture_normal';"),'22');
    assert.equal(JSON.parse(await b.query(call(C,'fixture_normal',9))).accepted_total,9);
    assert.equal(x.psql("select sum(play_count) from private.lab_play_batch_days_v1 where game_slug='fixture_normal';"),'31');
+   console.log(JSON.stringify(runBatchTiming(x.psql)));
+   console.log(JSON.stringify(await runBatchContention(a,b)));
  } finally {
    try {await Promise.all(clients.map(c=>c.close()));} finally {x.cleanup();}
  }

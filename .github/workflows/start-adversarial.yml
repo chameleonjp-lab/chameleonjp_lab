@@ -6,6 +6,7 @@ on:
       - 'scripts/fixtures/common-start-wrappers.sql'
       - 'scripts/test-common-start-postgres.mjs'
       - 'scripts/test-lab-play-start-batch-postgres.mjs'
+      - 'scripts/batch-timing.mjs'
       - 'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql'
       - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
       - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
