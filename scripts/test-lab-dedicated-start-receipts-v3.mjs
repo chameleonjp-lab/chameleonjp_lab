@@ -112,3 +112,6 @@ await import('./test-sabasaba-start-batch.mjs');
 
 // Check the disabled Tomato reader against both supported predecessor digests.
 await import('./test-tomatoku-lab-reader-v1.mjs');
+
+// Preserve original JST play days without changing Lab's TA display scope.
+await import('./test-kamereoru-lab-period-v1.mjs');
