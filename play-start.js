@@ -199,14 +199,18 @@ export function recordPlayStart(slug,options) {
     emit('start_time_invalid');return false;
   }
   recover();
-  const previous=legacy.get(id)??ingress.get(id);
-  if(previous&&(previous.slug!==slug||(previous.mode??'default')!==mode||
-      (options?.startedAt!=null&&previous.time!==startedAt))){
+  const legacyOwned=options?.legacyOwned===true;
+  const legacyPrevious=legacy.get(id), batchPrevious=ingress.get(id);
+  const previous=legacyPrevious??batchPrevious;
+  if((legacyOwned&&batchPrevious)||(previous&&(previous.slug!==slug||(previous.mode??'default')!==mode||
+      (options?.startedAt!=null&&previous.time!==startedAt&&!(legacyOwned&&legacyPrevious))))){
     emit('start_identity_conflict');return false;
   }
-  // Existing ownership wins even if rollout changes. The synchronous return
-  // acknowledges a local durable copy only, not server acceptance.
-  const batched=previous?ingress.has(id):Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode);
+  // If an older module was already attempted, its copy might be accepted
+  // and gone. Only replay that UUID via legacy, never as another scalar
+  // credit. A still-present legacy copy keeps its existing timestamp.
+  // Receipt acknowledgements still mean local ownership, not server acceptance.
+  const batched=!legacyOwned&&(previous?!!batchPrevious:Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
   const copied=previous&&retained(id,batched)||save(previous??{id,slug,mode,time:startedAt},batched);
   if(batched)alreadyUsed=true;
   else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);

@@ -140,3 +140,19 @@ console.log('PASS: initial close only, cooldown, Retry-After and offline durabil
   assert.equal([...disk.keys()].filter(k=>k.startsWith(shadow)).length,1);
 }
 console.log('PASS: durable handoff receipt, original JST date, no acknowledgement on failed storage.');
+
+{
+  const disk=new Map(),network=[],batch=[],clock={now:startTime+120000};
+  const old=uuid(428), acceptedGone=uuid(429);
+  disk.set(legacy+old,JSON.stringify({id:old,slug:'game',mode:'cpu',time:clock.now-1000}));
+  const a=make({disk,clock,network,batch,online:false,activation:true});
+  assert.equal(a.start('game',{id:old,mode:'cpu',startedAt:startTime,legacyOwned:true}),true);
+  assert.equal(JSON.parse(disk.get(shadow+old)).time,clock.now-1000,'retain the previous legacy timestamp');
+  assert.equal(a.start('game',{id:acceptedGone,mode:'cpu',startedAt:startTime,legacyOwned:true}),true);
+  assert.ok(disk.has(shadow+acceptedGone),'an already-acknowledged legacy ID may have no local copy; replay v1 only');
+  assert.equal(disk.has(ingress+acceptedGone),false,'legacy ownership never turns into scalar credit');
+  a.online(true);a.fire('pagehide');await yieldToBrowser();
+  assert.deepEqual(network,[{p_play_id:acceptedGone,p_game_slug:'game'}]);
+  assert.equal(batch.length,0);
+}
+console.log('PASS: old receipt ownership remains V1 across bounded replay even after a mode is enabled.');
