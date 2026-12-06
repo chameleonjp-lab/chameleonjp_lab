@@ -93,7 +93,7 @@
           <h2 id="directoryTitle" tabindex="-1">公開中ゲーム</h2>
           <output class="game-count" id="gameCount" for="gameSearch" aria-live="polite" hidden></output>
         </div>
-        <div class="sort-row">
+        <div class="sort-row" hidden>
           <label class="sort-label" for="gameSortSelect">並び替え</label>
           <select class="sort-select" id="gameSortSelect" autocomplete="off">
             <option value="newest" selected>最近追加された順</option>
@@ -106,7 +106,7 @@
         </div>
       </div>
       <div class="finder">
-        <label class="search-field"><i aria-hidden="true"></i><input id="gameSearch" type="search" aria-label="ゲームを検索" placeholder="ゲーム名・遊び方で検索" autocomplete="off" /></label>
+        <label class="search-field" hidden><i aria-hidden="true"></i><input id="gameSearch" type="search" aria-label="ゲームを検索" placeholder="ゲーム名・遊び方で検索" autocomplete="off" /></label>
         <button type="button" id="clearFilters" data-lab-cue="setting" hidden>すべて表示</button>
       </div>
       <div id="popularInfo" hidden>
@@ -116,7 +116,7 @@
       </div>
       <p class="empty-results" id="emptyResults" hidden>条件に合うゲームがありません。</p>
       <div class="sort-status" id="sortStatus" aria-live="polite">最近追加された順で表示しています。</div>
-      <noscript><a class="footer-link" href="games.html">ゲームの作品一覧</a></noscript>
+      <a class="footer-link" id="directoryFallback" href="games.html">ゲームの作品一覧</a>
       <div id="gameList" class="game-list" aria-label="ゲーム一覧"></div>
     </section>
 
@@ -1326,7 +1326,8 @@
       }
 ];
 
-    const { buildGamesFromRows, detailUrlFor, cleanText, isVisibleGame, withVerifiedPlayUrl } = LabCatalog;
+    const catalog = typeof LabCatalog === "undefined" ? null : LabCatalog;
+    const { buildGamesFromRows, detailUrlFor, cleanText, isVisibleGame, withVerifiedPlayUrl, areas, areaByGame } = catalog || {};
     const SABASABA_CARD = GAMES.find((game) => game.slug === "sabasaba");
 
     function getSupabasePublishableKey() {
@@ -1353,8 +1354,8 @@
     const toastEl = document.getElementById("toast");
     const sortSelectEl = document.getElementById("gameSortSelect");
     const sortStatusEl = document.getElementById("sortStatus");
-    const loadedGameSlugs = new Set();
-    const loadingGameSlugs = new Set();
+    const loadedGames = new WeakSet();
+    const loadingGames = new WeakSet();
     const gameStatsCache = new Map();
     const singleStatsCache = new Map();
     // Verified share images, keyed by the game path on GitHub Pages so modes share an image.
@@ -1701,8 +1702,9 @@
     async function fetchGameStats(game) {
       if (!game) return null;
       if (game.slug === "chameleol") return fetchSingleGameStats(game.slug);
-      if (gameStatsCache.has(game.slug)) return gameStatsCache.get(game.slug);
       const slugs = getStatsSlugs(game);
+      const statsKey = JSON.stringify(slugs);
+      if (gameStatsCache.has(statsKey)) return gameStatsCache.get(statsKey);
       const statsList = await Promise.all(slugs.map((slug) => fetchSingleGameStats(slug)));
       if (!statsList.length || statsList.some((item) => item === null)) return null;
       const stats = statsList.reduce(
@@ -1714,7 +1716,7 @@
         { totalPlayCount: 0, playerCount: 0 }
       );
 
-      gameStatsCache.set(game.slug, stats);
+      gameStatsCache.set(statsKey, stats);
       return stats;
     }
 
@@ -1731,18 +1733,20 @@
     async function ensureStatsForSort() {
       if (statsSortPromise) return statsSortPromise;
 
-      statsSortPromise = Promise.all(GAMES.map(async (game) => {
+      const games = GAMES;
+      const request = Promise.all(games.map(async (game) => {
         try {
           const stats = await withCatalogDeadline(() => fetchGameStats(game), SUPABASE_REST_TIMEOUT_MS);
-          if (stats) applyStatsToCard(game, stats);
+          if (stats && games === GAMES) applyStatsToCard(game, stats);
           return [game.slug, stats];
         } catch {
           return [game.slug, null];
         }
       })).finally(() => {
-        statsSortPromise = null;
+        if (statsSortPromise === request) statsSortPromise = null;
       });
-      return statsSortPromise;
+      statsSortPromise = request;
+      return request;
     }
 
     async function applySortMode(mode) {
@@ -1880,23 +1884,17 @@
     }
 
     async function loadGamesFromSupabase() {
-      if (isKeyUnset) return false;
+      if (isKeyUnset) return null;
 
       try {
         await waitForSupabaseSetup();
         const { data, error } = await fetchActiveGamesCatalog();
 
         if (error) throw error;
-        if (!Array.isArray(data)) return false;
-
-        GAMES = buildGamesFromRows(data, SABASABA_CARD).map(withVerifiedPlayUrl);
-        assignAddedOrder();
-        hasLiveGamesCatalog = true;
-        return true;
+        return buildGamesFromRows(data, SABASABA_CARD).map(withVerifiedPlayUrl);
       } catch (error) {
-        hasLiveGamesCatalog = false;
         console.warn("games catalog load failed; using fallback GAMES:", error);
-        return false;
+        return null;
       }
     }
 
@@ -2113,13 +2111,13 @@
       "uchikaeru/assets/social-preview.png",
       "yume_wo_mitandakedosa/social-card.jpg",
     ];
-    const { areas, areaByGame } = LabCatalog;
     const searchInput = document.getElementById("gameSearch");
     const clearFilters = document.getElementById("clearFilters");
     const directoryTitle = document.getElementById("directoryTitle");
     let selectedArea = "";
     let popularView = false;
     let popularRequest = 0;
+    let popularRows = null;
     let popularGames = new Map();
     let sortAfterClose = false;
     const popularButton = document.getElementById("popularGames");
@@ -2150,11 +2148,18 @@
       }));
     }
 
+    function applyPopularResults(rows) {
+      popularGames = monthlyLeaders(rows);
+      popularRows = rows;
+      popularStatus.textContent = popularGames.size ? "" : "この期間のプレイ記録はありません。";
+    }
+
     async function showPopularGames() {
       const request = ++popularRequest;
       popularView = true;
       selectedArea = "";
       searchInput.value = "";
+      popularRows = null;
       popularGames.clear();
       popularRetry.hidden = true;
       popularStatus.textContent = "読み込み中…";
@@ -2163,8 +2168,7 @@
       try {
         const rows = await requestGameStats("lab_monthly_game_plays_v1", {});
         if (request !== popularRequest) return;
-        popularGames = monthlyLeaders(rows);
-        popularStatus.textContent = popularGames.size ? "" : "この期間のプレイ記録はありません。";
+        applyPopularResults(rows);
         sortGameCards();
       } catch {
         if (request !== popularRequest) return;
@@ -2177,6 +2181,7 @@
       if (!popularView) return;
       ++popularRequest;
       popularView = false;
+      popularRows = null;
       popularGames.clear();
       currentSortMode = DEFAULT_SORT_MODE;
       sortSelectEl.value = DEFAULT_SORT_MODE;
@@ -2266,7 +2271,6 @@
         if (event.target.matches?.(".live-cover")) event.target.hidden = true;
       }, true);
       document.querySelectorAll(".map-pin[data-area]").forEach(pin => {
-        pin.disabled = !gameListEl.querySelector(`[data-area="${pin.dataset.area}"]`);
         pin.addEventListener("click", () => {
           leavePopularView();
           selectedArea = selectedArea === pin.dataset.area ? "" : pin.dataset.area;
@@ -2341,6 +2345,10 @@
         `;
       }).join("");
 
+      document.querySelectorAll(".map-pin[data-area]").forEach(pin => {
+        pin.disabled = !gameListEl.querySelector(`[data-area="${pin.dataset.area}"]`);
+      });
+
       for (const card of gameListEl.children) {
         const opener = card.querySelector("[data-accordion]");
         const dialog = card.querySelector("dialog");
@@ -2381,6 +2389,7 @@
       if (!playsEl || !playersEl) return false;
 
       const stats = await fetchGameStats(game);
+      if (!playsEl.isConnected) return null;
       if (game.slug === "chameleol" && !stats) {
         const { showRetry } = await import("./chameleol-ranking.js?v=20261121-ta-v1");
         showRetry(playsEl, () => loadStats(game));
@@ -2397,25 +2406,26 @@
 
     async function ensureGameDataLoaded(game) {
       if (!game) return;
-      if (loadedGameSlugs.has(game.slug) || loadingGameSlugs.has(game.slug)) return;
+      if (loadedGames.has(game) || loadingGames.has(game)) return;
 
-      loadingGameSlugs.add(game.slug);
+      loadingGames.add(game);
 
       try {
         const stats = await loadStats(game);
-        if (stats && game.slug !== "chameleol") loadedGameSlugs.add(game.slug);
+        if (stats && game.slug !== "chameleol") loadedGames.add(game);
       } finally {
-        loadingGameSlugs.delete(game.slug);
+        loadingGames.delete(game);
       }
     }
 
     function setupSupabase() {
       if (supabaseClient || isKeyUnset) return supabaseClient;
 
-      supabaseClient =
-        window.supabase && typeof window.supabase.createClient === "function"
-          ? window.supabase.createClient(SUPABASE_URL, getSupabasePublishableKey())
-          : null;
+      try {
+        supabaseClient = window.supabase?.createClient(SUPABASE_URL, getSupabasePublishableKey()) || null;
+      } catch (error) {
+        console.warn("Supabase client setup failed:", error);
+      }
 
       if (!supabaseClient && !isKeyUnset) {
         libraryNoticeEl.style.display = "block";
@@ -2424,27 +2434,49 @@
       return supabaseClient;
     }
 
-    async function init() {
+    function refreshGameCatalog(games) {
+      const dialog = gameListEl.querySelector("dialog[open]");
+      if (dialog) {
+        // Keep the active dialog and its opener in the DOM until close.
+        dialog.addEventListener("close", () => refreshGameCatalog(games), { once: true });
+        return;
+      }
+
+      const focusedSlug = gameListEl.contains(document.activeElement) ? document.activeElement.dataset.accordion : null;
+      GAMES = games;
+      hasLiveGamesCatalog = true;
+      assignAddedOrder();
+      statsSortPromise = null;
+      statsSortSnapshot.clear();
+      renderCards();
+      if (popularRows) applyPopularResults(popularRows);
+      indexSearchText();
+      if (popularView) sortGameCards();
+      if (isStatsSortMode(currentSortMode)) void applySortMode(currentSortMode);
+      else applySortStatus();
+
+      if (focusedSlug) {
+        const card = document.getElementById(`game-${focusedSlug}`);
+        const target = card && !card.hidden ? card.querySelector("[data-accordion]") : directoryTitle;
+        target.focus({ preventScroll: true });
+      }
+    }
+
+    async function initDirectory() {
       GAMES = GAMES.map(withVerifiedPlayUrl);
-      if (isKeyUnset) keyNoticeEl.style.display = "block";
-      void loadPlaySummary();
       renderCards();
       setupParkMap();
       setupSortControls();
       applySortStatus();
-      if (await loadGamesFromSupabase()) {
-        renderCards();
-        indexSearchText();
-      }
+      document.getElementById("directoryFallback").hidden = true;
+
+      const liveGames = await loadGamesFromSupabase();
+      if (liveGames) refreshGameCatalog(liveGames);
     }
 
-    init();
-
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", setupSupabase);
-    } else {
-      setupSupabase();
-    }
+    if (isKeyUnset) keyNoticeEl.style.display = "block";
+    void loadPlaySummary();
+    if (catalog) void initDirectory();
   </script>
 </body>
 </html>
