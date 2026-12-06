@@ -293,18 +293,24 @@ test('Liquid Reversi lists one game with its share image and play count', async 
   const games = JSON.parse(data).games.filter(row => row.game_slug === slug);
   assert.equal(games.length, 1);
   const [row] = games;
+  const legacyRows = [{ ...row, title: '液体オセロ', share_text: '液体オセロ' }];
   const fallback = JSON.parse(index.match(/let GAMES = (\[[\s\S]*?\n\]);/)[1]);
-  for (const game of [fallback.find(card => card.slug === slug), catalog.buildGamesFromRows(games, fallback.find(card => card.slug === 'sabasaba'))[0]]) {
-    assert.equal(game.title, '液体オセロ');
+  const combined = fallback.find(card => card.slug === 'sabasaba');
+  for (const game of [fallback.find(card => card.slug === slug),
+      catalog.buildGamesFromRows(games, combined)[0],
+      catalog.buildGamesFromRows(legacyRows, combined)[0]]) {
+    assert.equal(game.title, 'リキッドリバーシ');
+    assert.equal(game.shareText, game.title);
     assert.equal(game.url, row.game_url);
     assert.deepEqual(game.statsSlugs ?? [game.slug], [slug]);
   }
-  const image = 'assets/liquid-reversi-share.jpg';
+  const image = 'assets/liquid-reversi-share.jpg?v=2';
   assert.ok(index.includes('["' + slug + '/", "' + image + '"]'));
-  for (const html of [guide, renderGuide(guide, index, games)]) {
+  for (const html of [guide, renderGuide(guide, index, games), renderGuide(guide, index, legacyRows)]) {
     const card = html.match(/<h3 id="title-liquid_reversi">[^]*?<\/li>/)[0];
     assert.ok(card.includes('href="' + row.game_url + '"'));
     assert.ok(card.includes('src="' + row.game_url + image + '"'));
+    assert.ok(card.includes('>リキッドリバーシ</span>'));
     assert.ok(!card.includes('ranking.html'));
   }
 });

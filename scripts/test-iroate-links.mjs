@@ -15,12 +15,12 @@ export const OLD_IROATE_URL = 'https://chameleonjp.codeberg.page/iroate/';
 // The Galaxy Shark and grouped Sabasaba entries were checked against every prior catalog row.
 // The Spellweaver entry was checked against every prior catalog row.
 // The two Elevator Jump modes were added after checking every prior catalog row.
-// The Liquid Reversi addition was checked against every prior catalog row.
+// The Liquid Reversi addition and Japanese title rename were checked against every prior catalog row.
 // Literal fingerprints keep this check usable in a shallow checkout.
 const baseline = {
-  'catalog/games.json': { hash: '8c05b07c5b4eb4eea672cde7dbf2216678ec957824cc58e5bbfd3e6f3a100648', occurrences: 2 },
-  'index.html': { hash: '6805701992e902736a1b6f6ec987a1333dc9d46625bc78174354cefd20d2598e', occurrences: 2 },
-  'ranking.html': { hash: '41924b569a47e41974b70a7c95798e123d5d5c0e21a2053a894ab09c9aafe70b', occurrences: 4 }
+  'catalog/games.json': { hash: '8059b5ad9f4f11b50ee43057bfdf059c060e1b7267b5e37a869cef7a4260afe2', occurrences: 2 },
+  'index.html': { hash: '1ab853ad8f8a292d121c87febfbe5a03cde3656dac65cb30f5a4940d4d857f5a', occurrences: 2 },
+  'ranking.html': { hash: 'a9dbaebc3b651c8d3212f164a3a67d10a62ed80de0599b340f7c8ed30e56f23e', occurrences: 4 }
 };
 
 function inlineArray(source, marker) {

@@ -1119,10 +1119,10 @@
     {
       "display_order": 75,
       "game_slug": "liquid_reversi",
-      "title": "液体オセロ",
+      "title": "リキッドリバーシ",
       "game_url": "https://chameleonjp-lab.github.io/liquid_reversi/",
       "description": "黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。",
-      "share_text": "液体オセロ",
+      "share_text": "リキッドリバーシ",
       "release_date": "2026-12-05",
       "top_ranking_type": "best",
       "score_order": "desc",

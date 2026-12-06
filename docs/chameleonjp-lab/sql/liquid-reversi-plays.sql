@@ -5,8 +5,8 @@ insert into public.games
   (game_slug, title, game_url, description, share_text, display_order, release_date,
    submission_mode, score_unit, score_min, score_max, is_active)
 values
-  ('liquid_reversi', '液体オセロ', 'https://chameleonjp-lab.github.io/liquid_reversi/',
-   '黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。', '液体オセロ',
+  ('liquid_reversi', 'リキッドリバーシ', 'https://chameleonjp-lab.github.io/liquid_reversi/',
+   '黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。', 'リキッドリバーシ',
    75, date '2026-12-05', 'verified', '回', 0, 0, true)
 on conflict (game_slug) do nothing;
 

@@ -19,7 +19,7 @@
   <script src="./i18n/ranking.js?v=20261205-chinchiro-record"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=5b9c6358621e"></script>
+  <script src="./i18n/games-3.js?v=8a8e8cd5fe98"></script>
   <script src="./i18n/extras.js?v=20261120-15lang"></script>
   <script src="./i18n/hall.js?v=20261120-15lang"></script>
   <script src="./i18n/runtime.js?v=20261127-ranking-pages"></script>
@@ -2525,19 +2525,19 @@
       },
       {
         "pageSlug": "liquid_reversi",
-        "title": "液体オセロ",
+        "title": "リキッドリバーシ",
         "url": "https://chameleonjp-lab.github.io/liquid_reversi/",
         "description": "黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。",
-        "shareText": "液体オセロ",
+        "shareText": "リキッドリバーシ",
         "defaultDifficultyKey": "main",
         "difficulties": [
           {
             "displayOrder": 75,
             "slug": "liquid_reversi",
-            "title": "液体オセロ",
+            "title": "リキッドリバーシ",
             "url": "https://chameleonjp-lab.github.io/liquid_reversi/",
             "description": "黒と白のインクを置き、盤面全体のインク量を競う対戦ゲーム。",
-            "shareText": "液体オセロ",
+            "shareText": "リキッドリバーシ",
             "releaseDate": "2026-12-05",
             "topRanking": "best",
             "scoreOrder": "desc",
@@ -2687,12 +2687,14 @@
     }
 
     function rowToDifficulty(row) {
-      const title = cleanText(row.title) || cleanText(row.game_slug) || "タイトル確認中";
+      const slug = cleanText(row.game_slug);
+      const title = slug === "liquid_reversi" ? "リキッドリバーシ" : cleanText(row.title) || slug || "タイトル確認中";
       const description = cleanText(row.description) || "説明は準備中です。";
       const url = cleanText(row.game_url) || "";
+      const shareText = shareTextFor(row, title, description, url);
       return {
         displayOrder: Number(row.display_order || 0),
-        slug: cleanText(row.game_slug),
+        slug,
         title,
         url,
         description,
@@ -2702,7 +2704,7 @@
         releaseDate: cleanText(row.release_date),
         key: cleanText(row.game_slug),
         difficultyLabel: "",
-        shareText: shareTextFor(row, title, description, url)
+        shareText: slug === "liquid_reversi" ? shareText.replaceAll("液体オセロ", title) : shareText
       };
     }
 
