@@ -50,12 +50,15 @@ function recoverFallback(){
     await fallbackWrites;
     const module=await openFallback();
     if(!module)return;
-    const rows=await module.listFallback();
-    if(!rows.length)return;
+    // An old cached journal module can still recover legacy UUIDs.
+    const {rows,batchUsed:fromJournal}=typeof module.readFallbackState==='function'
+      ?await module.readFallbackState():{rows:await module.listFallback(),batchUsed:false};
+    let wake=fromJournal&&!alreadyUsed;
+    alreadyUsed ||= fromJournal;
+    if(!rows.length){if(wake)pump();return;}
     recover();
     const retry=await module.readLegacyRetry();
     if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
-    let wake=false;
     for(const row of rows){
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
         typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
@@ -67,10 +70,14 @@ function recoverFallback(){
       }
       const {batch,...play}=row;
       const copied=primaryMatches(row)||(save(same??play,batch,false)&&primaryMatches(row));
+      if(batch){
+        // Even if localStorage is denied, save() has queued this receipt in
+        // memory. Keep the journal copy until the real outbox owns it.
+        wake=true;
+        continue;
+      }
       if(!copied){
-        // The legacy transport can replay the same UUID from the durable
-        // journal without localStorage. Batch ingress still needs its marker.
-        if(!batch){journalLegacy.add(row.id);wake=true;}
+        journalLegacy.add(row.id);wake=true;
         continue;
       }
       wake=true;
@@ -243,8 +250,16 @@ async function drainBatch(closing) {
     }
     for(const play of [...ingress.values()]){
       await batchInstance.record(play.slug,play.id,play.time,play.mode);
-      // If storage is unavailable now, keep the ingress for rediscovery.
-      localStorage.setItem(batchUsed,'1');
+      // Persist a wake marker only after the canonical outbox commit. A later
+      // tab can then rediscover any unacknowledged count without localStorage.
+      let marked=false;
+      try {localStorage.setItem(batchUsed,'1');marked=localStorage.getItem(batchUsed)==='1';} catch {}
+      try {
+        const module=await openFallback();
+        if(module){await module.markBatchUsed();marked=true;}
+      } catch {}
+      if(!marked)throw new Error('No durable batch wake marker');
+      alreadyUsed=true;
       remove(play,true);
     }
     if(closing)await batchInstance.flush(true);

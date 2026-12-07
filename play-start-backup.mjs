@@ -25,8 +25,21 @@ export async function saveFallback(r){
  });
 }
 const throttleId='legacy-retry';
-export async function listFallback(){
- return mutate('readonly',async s=>(await ask(s.getAll())).filter(r=>r.id!==throttleId));
+const batchUsedId='batch-used';
+export async function readFallbackState(){
+ return mutate('readonly',async s=>{
+  const all=await ask(s.getAll());
+  return {
+   batchUsed:all.some(r=>r.id===batchUsedId&&r.used===true),
+   rows:all.filter(r=>r.id!==throttleId&&r.id!==batchUsedId),
+  };
+ });
+}
+export async function listFallback(){return (await readFallbackState()).rows;}
+export async function markBatchUsed(){
+ return mutate('readwrite',async s=>{
+  if(!(await ask(s.get(batchUsedId)))?.used) await ask(s.put({id:batchUsedId,used:true}));
+ });
 }
 export async function readLegacyRetry(){return mutate('readonly',s=>ask(s.get(throttleId)));}
 // Claim only a receipt still in the journal, in the same write transaction.

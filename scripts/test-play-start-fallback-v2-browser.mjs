@@ -36,7 +36,16 @@ try{
    Date.now=()=>t;
    const parameters=new URLSearchParams(location.search);
    if(parameters.has('denied'))Object.defineProperty(window,'localStorage',{get(){throw new DOMException('unavailable','SecurityError');}});
-   if(parameters.has('offline'))Object.defineProperty(navigator,'onLine',{get:()=>false});
+   if(parameters.has('offline')){
+     Object.defineProperty(navigator,'onLine',{get:()=>false});
+     // Keep the old fixture focused on recovery when the canonical DB cannot
+     // open. The separate persistent test keeps that DB available throughout.
+     const originalOpen=indexedDB.open.bind(indexedDB);
+     indexedDB.open=(name,...args)=>{
+       if(name==='chameleonjp-lab-play-start-batch-v2')throw new DOMException('fixture unavailable','UnknownError');
+       return originalOpen(name,...args);
+     };
+   }
  },now);
  async function open(params){const p=await ctx.newPage();await p.goto(origin+'/fixture'+params);await p.waitForFunction(()=>window.record);return p;}
  async function until(check,msg){for(let i=0;i<100;i++){if(await check())return;await new Promise(x=>setTimeout(x,50));}assert.fail(msg);}
@@ -62,3 +71,5 @@ try{
  assert.deepEqual(violations,[]);await ctx.close();
  console.log('PASS: existing V2 mode receipts survive denied storage, disabled policy, two-tab handoff, both original JST dates; no V1 traffic.');
 }finally{await browser.close();}
+
+await import('./test-play-start-persistent-denial-browser.mjs');
