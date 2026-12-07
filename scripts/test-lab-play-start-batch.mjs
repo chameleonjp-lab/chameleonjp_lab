@@ -258,3 +258,8 @@ test('catalog cutover keeps legacy totals and ranking rows distinct from new bro
    assert.deepEqual(await rank(),named);
  } finally {await db.close();}
 });
+
+test('fresh receiver is closed and cannot overwrite existing play readers or V2', async()=>{
+ const {verifyFreshClosedReceiver}=await import('../docs/chameleonjp-lab/staged/fresh-batch-receiver/verify.mjs');
+ await verifyFreshClosedReceiver();
+});
