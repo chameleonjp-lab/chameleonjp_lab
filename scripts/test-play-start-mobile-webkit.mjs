@@ -16,6 +16,7 @@ const shadow='chameleonjp-lab:play-start-retained:v2:';
 const cooldown='chameleonjp-lab:play-start-legacy-retry:v2';
 const batch='chameleonjp-lab:play-start-batch-ingress:v2:';
 const source=await readFile(process.env.PLAY_START_SOURCE||new URL('../play-start.js',import.meta.url),'utf8');
+const fallback=await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
 assert.match(source,/const BATCH_MODES = Object\.freeze\(\{\}\)/,'Do not enable batching in this test');
 const beforeMidnight=Date.parse('2026-12-06T14:59:59Z');
 const afterMidnight=beforeMidnight+2000;
@@ -34,6 +35,7 @@ const use=async()=>{
   if(q.url()===origin) return route.fulfill({contentType:'text/html',body:
    '<meta name="viewport" content="width=device-width,initial-scale=1"><script type="module">window.play = await import("./play-start.js")</script>'});
   if(q.url()===origin+'play-start.js')return route.fulfill({contentType:'text/javascript',body:source});
+  if(q.url()===origin+'play-start-backup.mjs'&&q.method()==='GET')return route.fulfill({contentType:'text/javascript',body:fallback});
   if(q.url()===legacyApi&&q.method()==='OPTIONS')return route.fulfill({status:204,headers:{
    'access-control-allow-origin':root,'access-control-allow-methods':'POST','access-control-allow-headers':'apikey, content-type'}});
   if(q.url()===legacyApi&&q.method()==='POST'){
