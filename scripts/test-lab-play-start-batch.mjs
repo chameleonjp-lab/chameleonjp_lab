@@ -183,3 +183,78 @@ test('guarded receiver-only upgrade preserves existing ACL and refuses drift',as
   assert.match(JSON.stringify((await rights()).proconfig),/2s/);
  }finally{await db.close()}
 });
+
+test('catalog cutover keeps legacy totals and ranking rows distinct from new browser starts', async () => {
+ const db = await PGlite.create();
+ const rows = async (sql, params) => (await db.query(sql, params)).rows;
+ const one = async (sql, params) => (await rows(sql, params))[0];
+ const stats = slug => one('select * from public.get_game_play_stats($1)', [slug]);
+ const counts = async () => Object.fromEntries(Object.entries(await one(
+   'select * from public.lab_play_summary_v1()')).map(([k,v]) => [k,Number(v)]));
+ const historyId = '41111111-1111-4111-8111-111111111111';
+ const oldTabId = '42222222-2222-4222-8222-222222222222';
+ const producer = '43333333-3333-4333-8333-333333333333';
+ try {
+   await db.exec(fixture);
+   await db.exec(`
+     drop function private.get_game_player_counts_v1(text);
+     alter table private.game_play_sessions add display_name text, add updated_at timestamptz;
+     create table public.game_scores(game_slug text, normalized_name text, display_name text,
+       play_count int, first_score int, best_score int, updated_at timestamptz, ranking_status text);
+   `);
+   const legacy = await source('20261013202016_restore_legacy_play_count_ranking.sql');
+   const first = legacy.indexOf('create or replace function private.get_game_player_counts_v1');
+   const next = legacy.indexOf('create or replace function public.get_play_count_ranking', first);
+   assert.ok(first >= 0 && next > first, 'load the exact legacy per-player aggregation');
+   await db.exec(legacy.slice(first,next));
+   for (const name of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql',
+     '20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql']) await db.exec(await source(name));
+   // Fixtures model different historical readers. They do not prove production enrollment.
+   await db.exec(`
+     insert into public.games values ('saisupi', true), ('kakomare', true);
+     insert into public.game_scores values
+       ('saisupi','same','Same',7,900,800,now(),null),
+       ('saisupi','only','Only',4,700,660,now(),null),
+       ('saisupi','exclude','Exclude',999,500,400,now(),'disqualified');
+     insert into private.game_play_sessions
+        values ('saisupi','same','${historyId}',now()-interval '36 hours','Same',now()),
+               ('kakomare','one','${oldTabId}',now()-interval '36 hours','One',now());
+     insert into public.score_runs values ('kakomare','one','${oldTabId}',now()-interval '34 hours');
+   `);
+   assert.deepEqual(await stats('saisupi'), {total_play_count:11,player_count:2});
+   assert.deepEqual(await stats('kakomare'), {total_play_count:1,player_count:1});
+   assert.equal((await counts()).last_7_plays, 2, 'linked named start/result contributes once');
+   const today=(await one('select '+todayExpr+'::text as d')).d;
+   const accept = (slug,total) => one(`select ${f}($1,$2,$3::date,$4) as r`,[producer,slug,today,total]);
+   assert.equal((await accept('saisupi',2)).r.status,'disabled');
+   for (const slug of ['saisupi','kakomare']) {
+     assert.equal((await one('select private.enable_lab_counted_starts_v1($1) as ok',[slug])).ok,true);
+     assert.equal((await one('select private.set_lab_play_batch_v1($1,true) as ok',[slug])).ok,true);
+   }
+   await db.exec("update public.game_scores set play_count=10 where game_slug='saisupi' and normalized_name='same'");
+   assert.deepEqual(await stats('saisupi'), {total_play_count:11,player_count:2}, 'freeze old lifetime, not the ranking rows');
+   const rank=()=>rows("select normalized_name,play_count,first_score,best_score from private.get_game_player_counts_v1('saisupi') order by normalized_name");
+   const named=[
+     {normalized_name:'only',play_count:4,first_score:700,best_score:660},
+     {normalized_name:'same',play_count:10,first_score:900,best_score:800},
+   ];
+   assert.deepEqual(await rank(),named);
+   for (const total of [2,2,1]) assert.equal((await accept('saisupi',total)).r.accepted_total,2);
+   const freshOldTabId = '44444444-4444-4444-8444-444444444442';
+   for (let i=0;i<2;i++) assert.equal((await one("select public.lab_record_play_start_v1($1,'kakomare') as ok",[freshOldTabId])).ok,true);
+   for (let i=0;i<2;i++) assert.equal((await accept('kakomare',1)).r.accepted_total,1);
+   assert.deepEqual(await stats('saisupi'), {total_play_count:13,player_count:2});
+   assert.deepEqual(await stats('kakomare'), {total_play_count:3,player_count:1});
+   assert.deepEqual(await counts(), {ranked_players:3,total_plays:16,today_plays:4,last_7_plays:6,last_30_plays:6});
+   assert.deepEqual(await rows("select * from public.lab_monthly_game_plays_v1() order by game_slug"),[
+     {game_slug:'kakomare',play_count:3},{game_slug:'saisupi',play_count:3},
+   ]);
+   await one("select private.set_lab_play_batch_v1('saisupi',false)");
+   assert.equal((await accept('saisupi',3)).r.status,'disabled');
+   assert.deepEqual(await stats('saisupi'), {total_play_count:13,player_count:2});
+   await one("select private.set_lab_play_batch_v1('saisupi',true)");
+   assert.equal((await accept('saisupi',2)).r.accepted_total,2);
+   assert.deepEqual(await stats('saisupi'), {total_play_count:13,player_count:2});
+   assert.deepEqual(await rank(),named);
+ } finally {await db.close();}
+});
