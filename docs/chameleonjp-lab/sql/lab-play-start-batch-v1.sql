@@ -73,8 +73,18 @@ begin
   if not found then
     return jsonb_build_object('status', 'disabled', 'accepted_total', null, 'retry_after_seconds', 60);
   end if;
-  if p_play_day < v_first_day or p_play_day > v_today then
-    return jsonb_build_object('status', 'invalid', 'reason', 'day_outside_rollout', 'accepted_total', null, 'retry_after_seconds', null);
+  if p_play_day < v_first_day then
+    -- Keep a diagnostic, but do not credit dates before the agreed cutover.
+    return jsonb_build_object('status', 'invalid', 'reason', 'day_before_rollout', 'accepted_total', null, 'retry_after_seconds', null);
+  end if;
+  if p_play_day > v_today then
+    -- A browser a few seconds ahead near JST midnight must not lose its
+    -- whole producer/day backlog. No counters are changed before retry.
+    if p_play_day > v_today + 1 then
+      return jsonb_build_object('status','retry','reason','clock_skew','accepted_total',null,'retry_after_seconds',480);
+    end if;
+    return jsonb_build_object('status','retry','reason','day_pending','accepted_total',null,
+      'retry_after_seconds',least(480,greatest(1,ceil(extract(epoch from (((v_today+1)::timestamp at time zone 'Asia/Tokyo')-statement_timestamp())))))::integer);
   end if;
   select h.accepted_total into v_old from private.lab_play_batch_highwater_v1 h
   where h.game_slug = p_game_slug and h.play_day = p_play_day and h.producer_id = p_producer_id;

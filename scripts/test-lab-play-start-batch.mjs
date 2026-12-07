@@ -68,8 +68,12 @@ test('batch SQL preserves stream/date high-water, legacy counts and ACL',async()
    assert.equal(prior.length,0);
    for(const bad of [0,-1,2147483648]) assert.equal((await batch(A,M,jst,bad)).reason,'invalid_input');
    assert.equal((await batch('00000000-0000-0000-0000-000000000001',M,jst,1)).reason,'invalid_input');
-   assert.equal((await batch(A,M,await day(1),1)).reason,'day_outside_rollout');
-   assert.equal((await batch(A,M,await day(-366),1)).reason,'day_outside_rollout');
+   const coming=await batch(A,M,await day(1),1);
+   assert.equal(coming.status,'retry');
+   assert.equal(coming.reason,'day_pending');
+   assert.ok(coming.retry_after_seconds>=1 && coming.retry_after_seconds<=480);
+   assert.equal((await batch(A,M,await day(2),1)).reason,'clock_skew');
+   assert.equal((await batch(A,M,await day(-366),1)).reason,'day_before_rollout');
    assert.equal((await batch(A,'fixture_dedicated',jst,1)).status,'disabled');
    assert.equal(await credited(M),25);
    // Pin admission minute forward for deterministic replay across minute boundaries.
@@ -100,3 +104,82 @@ test('batch SQL preserves stream/date high-water, legacy counts and ACL',async()
  } finally { await db.close(); }
 });
 
+
+test('Tokyo midnight and mixed old/new releases retain valid day streams',async()=>{
+ const db=await PGlite.create();
+ const {sendCumulativePlay}=await import('../play-start-batch.mjs');
+ const rows=async(q,p=[]) => (await db.query(q,p)).rows;
+ const scalar=async(q,p=[]) => (await rows(q,p))[0].n;
+ try{
+  await db.exec(fixture);
+  for(const name of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql'])
+    await db.exec(await source(name));
+  const candidate=await source('lab-play-start-batch-v1.sql');
+  const fn=candidate.match(/create function public\.lab_record_play_start_batch_v1\([\s\S]*?\$function\$;/)[0];
+  await db.exec(candidate);
+  await db.exec("insert into public.games values ('fixture_normal',true); insert into private.named_fixture values ('fixture_normal','synthetic',7);");
+  await rows("select private.enable_lab_counted_starts_v1($1)",[M]);
+  await rows("select private.set_lab_play_batch_v1($1,true)",[M]);
+  await db.exec("update private.lab_play_batch_modes_v1 set first_play_day='2026-12-06'");
+  const onlyReceiverClock=fn.replace('create function','create or replace function')
+    .replaceAll('statement_timestamp()',"(current_setting('test.receiver_instant')::timestamptz)");
+  await db.exec(onlyReceiverClock);
+  const time=t=>rows("select set_config('test.receiver_instant',$1,false)",[t]);
+  await time('2026-12-06T14:59:58Z');
+  const wire=[], namedStream={producer:A,slug:M,day:'2026-12-07',total:2};
+  const send=async (entry,oldServer=false)=>sendCumulativePlay({endpoint:'fixture',publishableKey:'fixture',fetch:async (_url,opt)=>{
+    const b=JSON.parse(opt.body);wire.push(b);
+    const result=oldServer?{status:'invalid',reason:'day_outside_rollout'}:(await rows(
+      "select public.lab_record_play_start_batch_v1($1,$2,$3,$4) as r",
+      [b.p_producer_id,b.p_game_slug,b.p_play_day,b.p_total]))[0].r;
+    return {ok:true,json:async()=>result};
+  }},entry);
+  const old=await send(namedStream,true);
+  assert.equal(old.status,'retry');assert.ok(old.retryAfterSeconds>=300);
+  assert.deepEqual(await send(namedStream),{status:'retry',retryAfterSeconds:2});
+  assert.equal(await scalar("select count(*)::int as n from private.lab_play_batch_days_v1"),0);
+  assert.equal((await send({...namedStream,producer:B,day:'2026-12-06',total:1})).acceptedTotal,1);
+  assert.deepEqual(await send({...namedStream,day:'2026-12-08'}),{status:'retry',retryAfterSeconds:480});
+  assert.deepEqual(await send({...namedStream,day:'2026-12-05'}),{status:'invalid',reason:'day_before_rollout'});
+  await time('2026-12-06T15:00:01Z');
+  assert.equal((await send(namedStream)).acceptedTotal,2);
+  assert.deepEqual(wire[1],wire.at(-1));
+  assert.equal((await send(namedStream)).acceptedTotal,2);
+  assert.equal(await scalar("select sum(play_count)::int as n from private.lab_play_batch_days_v1"),3);
+  assert.deepEqual((await rows("select play_day::text,play_count::int from private.lab_play_batch_days_v1 order by play_day"))
+    .map(r=>[r.play_day,r.play_count]),[['2026-12-06',1],['2026-12-07',2]]);
+  await db.exec("update private.named_fixture set play_count=8");
+  const card=(await rows("select * from public.get_game_play_stats('fixture_normal')"))[0];
+  assert.equal(Number(card.total_play_count),10); // 7 frozen named history + three starts
+  assert.equal(Number(card.player_count),1);
+ }finally{await db.close()}
+});
+
+test('guarded receiver-only upgrade preserves existing ACL and refuses drift',async()=>{
+ const db=await PGlite.create();
+ const row=async(q)=>(await db.query(q)).rows[0];
+ try{
+  const patch=await read('../docs/chameleonjp-lab/staged/common-start-midnight/upgrade-existing.sql');
+  const p="public.lab_record_play_start_batch_v1(uuid,text,date,bigint)";
+  const rights=()=>row("select proacl,proowner,proconfig from pg_proc where oid='"+p+"'::regprocedure");
+  await assert.rejects(db.exec(patch),/differs from the reviewed version/);
+  await db.exec('rollback');
+  await db.exec(fixture);
+  for(const name of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql'])
+    await db.exec(await source(name));
+  const staged=await source('lab-play-start-batch-v1.sql');
+  // Simulate the old identical signature/settings by replacing only the revised day check.
+  const old=staged.replace(/  if p_play_day < v_first_day then[\s\S]*?(?=  select h.accepted_total)/,
+    "  if p_play_day < v_first_day or p_play_day > v_today then\n    return jsonb_build_object('status', 'invalid', 'reason', 'day_outside_rollout', 'accepted_total', null, 'retry_after_seconds', null);\n  end if;\n");
+  assert.notEqual(old,staged);
+  await db.exec(old);
+  const before=await rights();
+  await db.exec(patch);
+  await db.exec(patch);
+  assert.deepEqual(await rights(),before);
+  await db.exec("alter function "+p+" set lock_timeout='2s'");
+  await assert.rejects(db.exec(patch),/differs from the reviewed version/);
+  await db.exec('rollback');
+  assert.match(JSON.stringify((await rights()).proconfig),/2s/);
+ }finally{await db.close()}
+});
