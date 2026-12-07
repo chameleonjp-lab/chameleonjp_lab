@@ -21,3 +21,10 @@
 `node docs/chameleonjp-lab/staged/takkeu-guest-period/verify.mjs <タッケウのdocs/staged/guest-start-batchのローカルパス>` を実行します。
 ローカルPGliteに合成データを入れるだけで、接続URLや本番情報は不要です。
 公開集計を匿名権限で読み、個別行と候補の受付に匿名権限がないことも確認します。
+
+## ファイトフライトの匿名集計を後から組み合わせる場合
+[ファイトフライト #34](https://github.com/chameleonjp-lab/faitofuraito/pull/34)も同じ実験場の期間集計関数を使います。確認済みの匿名ID・モード・受理IDがすべて一致する行だけを開始日のJSTへ移し、名前あり・旧匿名、累計、他ゲームは変更しません。現在の実験場登録は未確認のため、ファイトフライトを有効化する指示ではありません。
+
+- タッケウがまだ未反映で、ファイトフライトのみ先に適用する場合の候補は `faito-reader-standalone.local.sql`、先にタッケウを適用していた場合は `faito-reader-with-takkeu.local.sql`。別の変更が入っていればどちらも適用せず、最新の定義で組み直します。ファイトフライトだけ先に適用した後、旧タッケウ用のSQLを上書き実行しません。
+- 任意の第2引数に、[固定版のファイトフライト専用SQL](https://github.com/chameleonjp-lab/faitofuraito/blob/1a7c9074ca3ed99696302270d2fadeca7481bd9b/docs/sql/20260929_faitofuraito_ranking.sql) のローカルパスを渡すと、合成テストも実行できます。
+- 隔離DBで、ノーマル・イージーとタッケウの日付、名前ありと累計の維持、既に共通集計がある場合の停止、片方の古い定義による上書き拒否を確認します。どのSQLも自動適用しません。

@@ -4,7 +4,7 @@ const {PGlite}=await import(process.env.PGLITE_MODULE??'@electric-sql/pglite');
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-if (process.argv.length!==3) throw new Error('Specify the pinned Takkeu staged directory as a local filesystem path');
+if (![3,4].includes(process.argv.length)) throw new Error('Specify the pinned Takkeu staged directory and optionally the Fight Flight source SQL as local filesystem paths');
 const takkeu=pathToFileURL(resolve(process.argv[2])+'/');
 const lab=new URL('../../../../',import.meta.url);
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -96,5 +96,54 @@ try {
  await assert.rejects(row("select * from private.takkeu_guest_batch_origin_day limit 1"),{code:'42501'});
  await assert.rejects(row("select public.takkeu_guest_start_batch_candidate_v1(null,null,null,null,null)"),{code:'42501'});
  await db.exec("reset role; reset time zone;");
+ if(process.argv[3]) {
+ await db.exec("alter table private.faitofuraito_guest_plays_v1 add start_id uuid,add play_id uuid; create table private.faitofuraito_batch_start_days_v1(start_id uuid primary key,play_id uuid not null,game_slug text not null,play_day date not null,named boolean not null);");
+ await db.exec("drop function public.get_faitofuraito_play_stats_v1(text);");
+ const flight=await readFile(resolve(process.argv[3]),'utf8');
+ assert.equal(sha(flight),'1c360af3bdf0269c768fd3a0521e8f727445db5b34f162d84241f0e8220b5532');
+ await db.exec(exact(flight,/create function public\.get_faitofuraito_play_stats_v1[\s\S]*?\$function\$;/));
+ const norm='faitofuraito_normal', easy='faitofuraito_easy';
+ await db.query("insert into public.games(game_slug,is_active) values($1,true),($2,true)",[norm,easy]);
+ for(const [n,g,d] of [[50,norm,today],[51,norm,today],[52,easy,today]])
+  await db.query("insert into private.faitofuraito_guest_plays_v1(game_slug,started_at,start_id,play_id) values($1,$2,$3,$4)",[g,jst(d),id(n),id(n+100)]);
+ for(const [n,g,d] of [[51,norm,yesterday],[52,easy,yesterday]])
+  await db.query("insert into private.faitofuraito_batch_start_days_v1 values($1,$2,$3,$4,false)",[id(n),id(n+100),g,d]);
+ await db.query("insert into private.game_play_sessions(game_slug,normalized_name,play_id,started_at,start_id) values($1,'pilot',$2,$3,$4)",[easy,id(200),jst(today),id(54)]);
+ await db.query("insert into private.faitofuraito_batch_start_days_v1 values($1,$2,$3,$4,true)",[id(54),id(200),easy,yesterday]);
+ const aday=await slice(today,next), bday=await slice(yesterday,today), lifeb=await metrics();
+ assert.deepEqual(aday,{takkeu:1,iroate:1,[norm]:2,[easy]:2});
+ assert.deepEqual(bday,{takkeu:2});
+ const onlyFlight=await sql(new URL('./',import.meta.url),'faito-reader-standalone.local.sql');
+ const both=await sql(new URL('./',import.meta.url),'faito-reader-with-takkeu.local.sql');
+ await assert.rejects(db.exec(onlyFlight),/source differs/);await db.exec('rollback;');
+ // Confirm the documented standalone variant from the exact old baseline.
+ await db.exec(between);
+ await db.exec(onlyFlight);
+ assert.equal(await hash(),'19aea2b3e3b933cac817de6af15878c3');
+ assert.deepEqual(await slice(yesterday,today),{takkeu:1,[norm]:1,[easy]:1});
+ await rejected(/reader differs/);
+ await db.exec(between); // fixture reset only, never a production rollback instruction
+ await db.exec(staged);
+
+ await db.query("insert into private.lab_counted_start_modes_v1 values ($1,now(),0)",[norm]);
+ await assert.rejects(db.exec(both),/one dated aggregation owner/);await db.exec('rollback;');
+ await db.query("delete from private.lab_counted_start_modes_v1 where game_slug=$1",[norm]); // fixture only
+ await db.exec(both);
+ await db.exec(both);
+ const combinedHash=await hash();
+ assert.equal(combinedHash,'114a468f3e4ea55f7bd6c37f0a878f88');
+ assert.deepEqual(await slice(today,next),{takkeu:1,iroate:1,[norm]:1,[easy]:1});
+ assert.deepEqual(await slice(yesterday,today),{takkeu:2,[norm]:1,[easy]:1});
+ assert.deepEqual(await metrics(),{...lifeb,today_plays:Number(lifeb.today_plays)-2});
+ for(const g of [norm,easy]){
+   const f=(await db.query("select * from public.get_faitofuraito_play_stats_v1($1)",[g])).rows[0];
+   assert.equal(Number(f.total_play_count),2);
+   assert.equal(Number(f.player_count),g===easy?1:0);
+ }
+ // A later script from the old baseline must not overwrite the composed reader.
+ await rejected(/reader differs/);
+ assert.equal(await hash(),combinedHash);
+ console.log('PASS isolated Fight Flight + Takkeu reader composition: only anonymous confirmed dates move, normal/easy remain distinct, historical and named receipts untouched, reader collision rejected');
+ }
  console.log('PASS isolated existing Lab period reader + exact Takkeu writer: day/7d/30d/month shift only on records carrying original day; same lifetime and ranked player counts; other game unchanged; guards reject pre-existing enrollment, source drift and missing table; repeat is idempotent and ACL unchanged; anon aggregate only and independent of session timezone');
 }finally{await db.close()}
