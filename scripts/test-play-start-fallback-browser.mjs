@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'@playwright/test');
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'playwright');
 const origin='https://chameleonjp-lab.github.io';
 const id='12345678-1234-4123-8123-123456789abc';
 const original=Date.now()-86400000;
@@ -11,12 +11,12 @@ try{
   const main=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
   const journal=await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
   const ctx=await browser.newContext({serviceWorkers:'block'});
-  const calls=[];let holding=true;
+  const calls=[];let holding=true, exposeRetryAfter=false;
   await ctx.route('**/*',async r=>{
    const u=new URL(r.request().url());
    if(u.pathname.endsWith('/lab_record_play_start_v1')&&r.request().method()==='POST'){
     calls.push(r.request().postDataJSON());
-    return holding?r.fulfill({status:503,headers:{'retry-after':'300'},body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
+    return holding?r.fulfill({status:503,headers:{'retry-after':'300',...(exposeRetryAfter?{'access-control-expose-headers':'Retry-After'}:{})},body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
    }
    if(u.origin!==origin)return r.abort();
    if(u.pathname==='/play-start.js')return r.fulfill({contentType:'text/javascript',body:main});
@@ -56,6 +56,10 @@ try{
    await b.waitForFunction(async()=> (await journal()).length===0);
    assert.deepEqual(calls,[{p_play_id:id,p_game_slug:'fixture_game'}]);
    assert.equal(await b.evaluate(id=>localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id)!==null,id),true);
+   await waitUntil(()=>b.evaluate(()=>JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2'))?.attempts===1),'wait for mocked failure handling');
+   const localBackoff=await b.evaluate(()=>JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2')));
+   assert.equal(localBackoff.attempts,1);
+   assert.ok(localBackoff.due-Date.now()<=70000,'no readable Retry-After uses default backoff');
    // Keep the same item across a failed real response. This proof uses a
    // synthetic browser clock advance to pass the exponential backoff.
    await b.close();holding=false;
@@ -69,14 +73,16 @@ try{
    assert.equal(await offline.evaluate(({id,t})=>record('fixture_game',{mode:'normal',id,startedAt:t,legacyOwned:true}),{id:second,t:original}),false);
    await offline.waitForFunction(async id=>(await journal()).some(x=>x.id===id),second);
    await offline.close();
-   holding=true;
+   holding=true;exposeRetryAfter=true;
    const denied=await open('?blocked&online');
    await denied.waitForFunction(async id=>(await journal()).some(x=>x.id===id),second);
    for(let i=0;i<50&&calls.length<3;i++)await new Promise(r=>setTimeout(r,100));
    assert.deepEqual(calls[2],{p_play_id:second,p_game_slug:'fixture_game'},'online reopen sends without localStorage');
    assert.deepEqual(await denied.evaluate(()=>journal()),[{id:second,slug:'fixture_game',mode:'normal',time:original,batch:false}]);
    await denied.waitForFunction(async()=> (await retry())?.attempts===1);
-   const due=(await denied.evaluate(()=>retry())).due;
+   const reservation=await denied.evaluate(()=>retry());
+   const due=reservation.due;
+   assert.ok(due-reservation.startedAt>=300000,'honors server Retry-After beyond default jitter');
    await denied.close();
    holding=false;
    const stillWaiting=await open('?blocked&online');
