@@ -90,3 +90,16 @@
 1. 作品ごとに、既定ブランチ名ではなく公開時のコミット、実験場の表示、現在の集計元とモードを照合する。登録／公開が確認できないものは保留。
 2. 匿名開始の計上元を一つに固定し、別に必要な名前付き開始証明は残す。受理済みの累計、日別表示と遅れて届いた元のJST日付を、同じ隔離入力で照合する。
 3. 旧版の未送信を保持したまま少数パイロットを検証し、失敗・再送・順不同・同時タブ・画面終了を確認する。ランキング照合を落とす切り替えや本番の試験送信はしない。
+
+## 2026-12-08 02:30 JST 追記（過去欄は照合時点の記録）
+
+|対象|現在確認できた状態|マージ・配備検査、またはPRの根拠|
+|---|---|---|
+|暇つぶし／負けたらお前のせいだから|開始控え保全の検査と通常のPages配備が成功。まとめ送信の有効化は別。|[暇つぶし](https://github.com/chameleonjp-lab/himatubushi/actions/runs/47867275298) `a668492`、[負けたらお前のせいだから](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/47867266522) `c3cc843`|
+|マス目ん／カコマレ／イヌボー|検査と通常のPages配備が成功。既定OFFの候補に対する回復修正を、集計が本番で切り替わった根拠にしない。|[マス目ん](https://github.com/chameleonjp-lab/masumen/actions/runs/47867226745) `a00eb27`、[カコマレ](https://github.com/chameleonjp-lab/kakomare/actions/runs/47867253525) `08646c7`、[イヌボー](https://github.com/chameleonjp-lab/inubo/actions/runs/47867242719) `5905071`|
+|サイスピ／サバサバ／実験場共通部品|控えの受渡し・モード単位の回復・旧記録の再送。マージ後の検査とPages配備が成功。共通クライアントの `BATCH_MODES` は空。|[サイスピ](https://github.com/chameleonjp-lab/saisupi/actions/runs/47873800186) `544d6d9`、[サバサバ](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47873814166) `67bf5e1`、[実験場](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/47873825306) `03d1c21`|
+|ジャングルジム鬼ごっこ（normal／hard／oni_hard）|壊れた控えは残し、開始証明が受理された正常な結果だけ再送する隔離試験が合格。未有効化の候補・PR未マージ。|[PR #16](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/16) `1ed3e88`・[検査](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/47875070455)|
+|メジェド|現行コードの隔離モックで、内蔵DBの一時障害時は旧控えを維持し、復旧後に元IDで再送。2タブで開始2件は各1回、60秒間隔。本番DB・実機では未確認。|[参照コード](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/blob/424632de088957f45f4a05cc498162a78d782178/ranking-client.js)|
+|ハナビン／カメレオる|候補PRの検査は合格。PR未マージ。通常の配備経路と実際の公開版を確認するまで配備済みとしない。|[ハナビン #76](https://github.com/chameleonjp-lab/hanabin/pull/76) `9f35305`、[カメレオる #62](https://github.com/chameleonjp-lab/chameleol/pull/62) `41149ba`|
+
+無料枠の復旧連絡前は本番DBを照会せず、登録・受理・日別集計を推測しない。次の切替判定は既存の専用開始IDと匿名計上元の対応を、隔離データと読取可能になった本番設定で別々に確かめること。
