@@ -50,6 +50,7 @@ DECLARE
  v_control inubo_ranking_private.guest_batch_control_v1%ROWTYPE;
  v_n integer;
  v_now timestamptz;
+ v_today date:=(statement_timestamp() AT TIME ZONE 'Asia/Tokyo')::date;
  v_minute timestamptz;
  v_v1_used bigint;
  v_old bigint;
@@ -95,8 +96,15 @@ BEGIN
  IF NOT coalesce(v_control.accepting,false) THEN
   RETURN jsonb_build_object('status','disabled','accepted_total',v_old,'retry_after_seconds',60);
  END IF;
- IF p_play_day<v_control.first_play_day OR p_play_day>(statement_timestamp() AT TIME ZONE 'Asia/Tokyo')::date THEN
-  RETURN jsonb_build_object('status','invalid','reason','day_outside_rollout','accepted_total',v_old);
+ IF p_play_day<v_control.first_play_day THEN
+  RETURN jsonb_build_object('status','invalid','reason','day_before_rollout','accepted_total',v_old);
+ END IF;
+ IF p_play_day>v_today THEN
+  IF p_play_day>v_today+1 THEN
+   RETURN jsonb_build_object('status','retry','reason','clock_skew','accepted_total',v_old,'retry_after_seconds',480);
+  END IF;
+  RETURN jsonb_build_object('status','retry','reason','day_pending','accepted_total',v_old,
+   'retry_after_seconds',least(480,greatest(1,ceil(extract(epoch from (((v_today+1)::timestamp at time zone 'Asia/Tokyo')-statement_timestamp())))))::integer);
  END IF;
  IF p_from>v_old+1 THEN
   RETURN jsonb_build_object('status','retry','reason','missing_prefix','accepted_total',v_old,'retry_after_seconds',2);

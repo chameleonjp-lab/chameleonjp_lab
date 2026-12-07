@@ -175,8 +175,12 @@ export async function sendCumulativePlay({fetch, endpoint, publishableKey}, row)
   if (data?.status === 'accepted' && Number.isSafeInteger(data.accepted_total)
       && data.accepted_total >= 0 && data.accepted_total <= MAX_TOTAL)
     return {status:'accepted', acceptedTotal:data.accepted_total, retryAfterSeconds};
-  if (data?.status === 'invalid' && ['invalid_input','day_outside_rollout'].includes(data.reason))
+  if (data?.status === 'invalid' && ['invalid_input','day_before_rollout'].includes(data.reason))
     return {status:'invalid', reason:data.reason};
+  // Older servers used the same code for dates just ahead and before cutover.
+  // Retain the entry without guessing which reason the old server intended.
+  if (data?.status === 'invalid' && data.reason === 'day_outside_rollout')
+    return {status:'retry', retryAfterSeconds:Math.max(300,retryAfterSeconds)};
   return {status:'retry', retryAfterSeconds:data?.status === 'disabled' ? Math.max(300,retryAfterSeconds) : retryAfterSeconds};
 }
 
