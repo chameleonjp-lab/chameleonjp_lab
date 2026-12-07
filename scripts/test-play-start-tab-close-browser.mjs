@@ -12,10 +12,14 @@ const db = await PGlite.create();
 const mode = 'fixture_lost_reply';
 const firstId = 'ab120000-4321-4abc-8abc-012345678901';
 const secondId = 'ab120000-4321-4abc-8abc-012345678902';
-let status, clock, server, browser;
+let status, replayStatus, finishReplay, clock, server, browser;
 const wire=[];
 const path='/test-rpc';
 const accepted=new Promise(resolve=>{status=resolve;});
+const replayAccepted=new Promise(resolve=>{replayStatus=resolve;});
+const until=(signal,label)=>Promise.race([signal,new Promise((_,reject)=>{
+  const t=setTimeout(()=>reject(Error(label)),5000);t.unref();
+})]);
 try {
   await db.exec(await read('./fixtures/lab-batch-foundation.sql'));
   for(const file of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql'])await db.exec(await read('../docs/chameleonjp-lab/sql/'+file));
@@ -38,7 +42,9 @@ try {
         const result=(await db.query("select public.lab_record_play_start_batch_v1($1,$2,$3,$4) as r",[p.p_producer_id,p.p_game_slug,p.p_play_day,p.p_total])).rows[0].r;
         wire.push({p,result});
         if(wire.length===1){status();return;} // DB committed, no reply delivered.
-        res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+        const reply=()=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+        if(wire.length===2){finishReplay=reply;replayStatus();return;}
+        reply();
       }catch{res.writeHead(500).end();}
     });
   });
@@ -54,7 +60,7 @@ try {
   assert.equal(await append(a,firstId),true);
   const first=await claim(a,clock,'closing-tab');
   await a.evaluate(([first,path])=>{void m.sendCumulativePlay({fetch:window.fetch.bind(window),endpoint:path,publishableKey:'isolated-fixture'},first).catch(()=>{});},[first,path]);
-  await Promise.race([accepted,new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('no local RPC')),5000);t.unref();})]);
+  await until(accepted,'no committed local RPC from closing tab');
   const credited=async ()=>Number((await db.query('select coalesce(sum(play_count),0) as n from private.lab_play_batch_days_v1 where game_slug=$1',[mode])).rows[0].n);
   assert.equal(await credited(),1);
   assert.equal(wire[0].result.accepted_total,1);
@@ -66,13 +72,17 @@ try {
   const retry=await claim(b,clock+120000,'reopened-tab');
   assert.equal(retry.producer,first.producer);
   assert.equal(retry.total,1);
-  assert.equal(await append(b,secondId),true); // New play while retry attests only the earlier snapshot.
   const send = (p,row,t) => p.evaluate(async ([r,t,p])=>{
     const outcome=await m.sendCumulativePlay({fetch:window.fetch.bind(window),endpoint:p,publishableKey:'isolated-fixture'},r);
     await queue.settle(r,t,outcome,()=>0.5);
     return outcome;
   },[row,t,path]);
-  assert.equal((await send(b,retry,clock+120050)).acceptedTotal,1);
+  const inFlight=send(b,retry,clock+120050);
+  void inFlight.catch(()=>{}); // Propagate below, not as an unhandled error during cleanup.
+  await until(replayAccepted,'no committed retry from reopened tab');
+  assert.equal(await append(b,secondId),true); // While the retry response is still held.
+  finishReplay();
+  assert.equal((await inFlight).acceptedTotal,1);
   assert.equal(await credited(),1);
   const tail=await claim(b,clock+240000,'tail');
   assert.equal((await send(b,tail,clock+240050)).acceptedTotal,2);
