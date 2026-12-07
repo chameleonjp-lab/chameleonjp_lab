@@ -62,10 +62,14 @@ async function buckets(page){
  return page.evaluate(async()=>{
   const dbName='chameleonjp-lab-play-start-batch-v2';
   // Read fixture evidence only. Never create the production-shaped outbox.
-  if(!(await indexedDB.databases()).some(d=>d.name===dbName))return [];
+  if(!(await indexedDB.databases()).some(d=>d.name===dbName))return {rows:[],ids:[]};
   const get=q=>new Promise((resolve,reject)=>{q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
   const db=await get(indexedDB.open(dbName));
-  try{return await get(db.transaction('buckets').objectStore('buckets').getAll());}
+  try{
+    const tx=db.transaction(['buckets','starts']);
+    const [rows,ids]=await Promise.all([get(tx.objectStore('buckets').getAll()),get(tx.objectStore('starts').getAllKeys())]);
+    return {rows,ids};
+  }
   finally{db.close();}
  });
 }
@@ -87,26 +91,32 @@ try{
  await until(async()=>{
    const journalRows=await first.evaluate(()=>journal());
    if(fixtures.every(f=>journalRows.some(r=>r.id===f.id&&r.time===f.startedAt&&r.mode===f.mode&&r.batch)))return true;
-   const rows=await buckets(first);
+   const {rows,ids}=await buckets(first);
    const days=Object.fromEntries(rows.map(r=>[r.mode,r.day]));
-   return rows.length===2&&rows.every(r=>r.total===1&&r.ack===0)&&days.normal==='2026-12-06'&&days.easy==='2026-12-07';
+   return ids.length===2&&fixtures.every(f=>ids.includes(f.id))&&rows.length===2&&rows.every(r=>r.total===1&&r.ack===0)&&days.normal==='2026-12-06'&&days.easy==='2026-12-07';
  },'original records must be durable with localStorage denied');
  assert.equal(wire.length,0);
  await close();
  const reopened=await open('off&denied',midnight+120000);
  await until(async()=>wire.length===2&&!(await reopened.evaluate(()=>journal())).length&&
-     (await buckets(reopened)).filter(r=>r.ack===1).length===1,
+     (await buckets(reopened)).rows.filter(r=>r.ack===1).length===1,
   'fresh browser with localStorage still denied must replay and commit outbox handoff');
  await close();
 
  const retry=await open('off&denied',midnight+600000);
- await until(async()=>wire.length===3&&(await buckets(retry)).filter(r=>r.ack===1).length===2,
+ await until(async()=>wire.length===3&&(await buckets(retry)).rows.filter(r=>r.ack===1).length===2,
    'pending bucket discovered after second restart without new play');
  await retry.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
  assert.equal((await retry.evaluate(()=>journal())).length,0);
  assert.deepEqual([...accepted.values()].sort(),[1,1]);
  assert.deepEqual([...new Set(wire.map(x=>x.p_play_day))].sort(),['2026-12-06','2026-12-07']);
  assert.equal(new Set(wire.map(x=>x.p_producer_id)).size,2);
+ assert(wire.every(x=>x.p_game_slug==='fixture_game'&&x.p_total===1));
+ const final=await buckets(retry);
+ assert.deepEqual(final.ids.slice().sort(),fixtures.map(x=>x.id).sort());
+ const lostAndRetried=wire.filter(x=>x.p_play_day===wire[0].p_play_day);
+ assert.equal(lostAndRetried.length,2);
+ assert.deepEqual(lostAndRetried[0],lostAndRetried[1]);
  assert.equal(wire.length,3);
  assert.deepEqual(unexpected,[]);
  console.log('PASS persistent browser restarts: denied localStorage, JST dates, same producer after lost response, 2 starts total, empty home sends none.');
