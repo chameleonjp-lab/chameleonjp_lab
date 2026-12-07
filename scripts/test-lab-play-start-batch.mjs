@@ -28,13 +28,17 @@ test('mixed release: legacy and batch admissions have separate limits; unaccepte
    const old = async n => (await db.query('select public.lab_record_play_start_v1($1,$2) as ok',
      ['bbbbbbbb-bbbb-4bbb-8bbb-'+String(n).padStart(12,'0'),mode])).rows[0].ok;
    const fresh = async target => (await db.query('select '+f+'($1::uuid,$2,$3::date,$4::bigint) as r',[A,mode,jst,target])).rows[0].r;
+   // One fixture clock for the old rolling window; batch uses clock_timestamp().
+   await db.exec('begin');
    for(let n=1;n<=120;n++) assert.equal(await old(n),true);
    assert.equal(await old(121),false);
-   assert.equal(await old(1),true); // a lost reply still replays successfully at the limit
+   assert.equal(await old(1),true); // replay when the prior response was not observed
+   await db.exec('commit');
    assert.equal((await fresh(122)).accepted_total,30);
    await db.query("update private.lab_play_batch_admission_v1 set minute_start=date_trunc('minute',clock_timestamp())+interval '10 minutes' where game_slug=$1",[mode]);
    for (const agreed of [60,90,120]) assert.equal((await fresh(122)).accepted_total,agreed);
    assert.deepEqual(await fresh(122),{status:'retry',accepted_total:120,retry_after_seconds:60});
+   assert.equal((await fresh(120)).accepted_total,120);
    assert.equal((await fresh(119)).accepted_total,120);
    const total = async () => Number((await db.query('select total_play_count from public.get_game_play_stats($1)',[mode])).rows[0].total_play_count);
    assert.equal(await total(),240); // independent ceilings, not a shared 120-credit cap
