@@ -24,6 +24,54 @@ let timer;
 let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
+let fallbackModule, shadowBusy, fallbackWrites=Promise.resolve();
+const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
+function openFallback(){
+  try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
+  return fallbackModule??=import('./play-start-backup.mjs').catch(e=>{fallbackModule=undefined;throw e;});
+}
+function fallbackTask(action){
+  fallbackWrites=fallbackWrites.then(()=>openFallback()).then(m=>m&&action(m)).catch(()=>emit('fallback_store_deferred'));
+  return fallbackWrites;
+}
+function primaryMatches(row){
+  const keys=row.batch?[batchPrefix+row.id]:[legacyShadow+row.id,legacyPrefix+row.id];
+  try{
+    return keys.some(k=>{
+      const r=JSON.parse(localStorage.getItem(k));
+      return r?.id===row.id&&r?.slug===row.slug&&(r.mode??'default')===row.mode&&r?.time===row.time;
+    });
+  }catch{return false;}
+}
+function recoverFallback(){
+  if(shadowBusy)return shadowBusy;
+  shadowBusy=(async()=>{
+    await fallbackWrites;
+    const module=await openFallback();
+    if(!module)return;
+    const rows=await module.listFallback();
+    if(!rows.length)return;
+    recover();
+    let moved=false;
+    for(const row of rows){
+      if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
+        typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
+        typeof row.batch!=='boolean')continue;
+      const same=(row.batch?ingress:legacy).get(row.id);
+      const other=(row.batch?legacy:ingress).get(row.id);
+      if(other||(same&&(same.slug!==row.slug||(same.mode??'default')!==row.mode||same.time!==row.time))){
+        emit('fallback_identity_conflict');continue;
+      }
+      const {batch,...play}=row;
+      const copied=primaryMatches(row)||(save(same??play,batch,false)&&primaryMatches(row));
+      if(!copied)continue;  // Do not silently drop a receipt until primary readback.
+      moved=true;
+      await module.removeFallback(row);
+    }
+    if(moved)pump();
+  })().catch(()=>emit('fallback_recovery_deferred')).finally(()=>{shadowBusy=undefined;});
+  return shadowBusy;
+}
 function emit(code) {
   try { globalThis.window?.dispatchEvent?.(new CustomEvent('lab-play-count-warning',{detail:{code}})); } catch {}
 }
@@ -73,7 +121,7 @@ function recover() {
       legacyCooldown=seen;
   } catch { emit('legacy_storage_read_failed'); }
 }
-function save(play, batch) {
+function save(play, batch, allowFallback=true) {
   const prefix=batch?batchPrefix:legacyShadow, map=batch?ingress:legacy;
   map.set(play.id,play);
   const k=prefix+play.id;
@@ -83,7 +131,10 @@ function save(play, batch) {
     if(localStorage.getItem(k)!==text) throw new Error('start persistence readback mismatch');
     saved.add(k);
     if (batch) localStorage.setItem(batchUsed,'1');
-  } catch { emit('legacy_storage_write_failed'); }
+  } catch {
+    emit('legacy_storage_write_failed');
+    if(allowFallback)void fallbackTask(async m=>{if(!await m.saveFallback(backupRow(play,batch)))emit('fallback_identity_conflict');});
+  }
   return saved.has(k);
 }
 function retained(id,batch) {
@@ -93,6 +144,8 @@ function remove(play, batch) {
   const keys=(batch?[batchPrefix]:[legacyShadow,legacyPrefix]).map(prefix=>prefix+play.id);
   (batch?ingress:legacy).delete(play.id);
   for (const key of keys) try {localStorage.removeItem(key);saved.delete(key);} catch {}
+  // Any in-tab fallback write must precede this exact receipt acknowledgement.
+  void fallbackTask(m=>m.removeFallback(backupRow(play,batch)));
 }
 function delayLegacy(due,attempts,initial=false) {
   legacyCooldown=initial?{due,attempts,initial:true}:{due,attempts};
@@ -230,8 +283,9 @@ export function recordPlayStart(slug,options) {
 // Older modules may ignore the option and choose the legacy transport.
 Object.defineProperty(recordPlayStart,'batchOnlyProtocol',{value:1});
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
-  window.addEventListener('online',()=>pump());
+  window.addEventListener('online',()=>{pump();void recoverFallback();});
+  window.addEventListener('pageshow',()=>void recoverFallback());
   window.addEventListener('pagehide',()=>pump(true));
-  document.addEventListener('visibilitychange',()=>pump(document.visibilityState==='hidden'));
-  pump();
+  document.addEventListener('visibilitychange',()=>{pump(document.visibilityState==='hidden');if(document.visibilityState==='visible')void recoverFallback();});
+  pump();void recoverFallback();
 }
