@@ -226,3 +226,18 @@ console.log('PASS: strict V2 handoff rejects stale/off, missing ID/date and lega
   assert.deepEqual(network[3],{p_play_id:later,p_game_slug:'other'});assert.equal(disk.has(shadow+later),false);
 }
 console.log('PASS: legacy 522 logged twice; 60s then 120s retry, no reopen/close burst, both known identities remain until matching accept responses; mocked HTTP.');
+
+{
+  const id=uuid(880), raw=JSON.stringify({id,slug:'game',time:startTime});
+  const disk=new Map([[shadow+id,'{"truncated":'],[legacy+id,raw]]);
+  const network=[],clock={now:startTime};
+  const a=make({disk,network,clock,online:false});
+  assert.equal(disk.get(legacy+id),raw);
+  assert.equal(disk.get(shadow+id),'{"truncated":');
+  a.online(true);a.fire('online');await yieldToBrowser();
+  assert.deepEqual(network,[{p_play_id:id,p_game_slug:'game'}], 'valid V1 original remains deliverable');
+  assert.equal(disk.has(legacy+id),false,'ack removes only a verified original');
+  assert.equal(disk.get(shadow+id),'{"truncated":','preserve unreadable shadow unchanged');
+  clock.now+=180000;a.fire('online');await yieldToBrowser();
+  assert.equal(network.length,1,'unreadable shadow cannot re-submit');
+}
