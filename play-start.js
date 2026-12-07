@@ -50,12 +50,15 @@ function recoverFallback(){
     await fallbackWrites;
     const module=await openFallback();
     if(!module)return;
-    const rows=await module.listFallback();
-    if(!rows.length)return;
+    // An old cached journal module can still recover legacy UUIDs.
+    const {rows,batchUsed:fromJournal}=typeof module.readFallbackState==='function'
+      ?await module.readFallbackState():{rows:await module.listFallback(),batchUsed:false};
+    let wake=fromJournal&&!alreadyUsed;
+    alreadyUsed ||= fromJournal;
+    if(!rows.length){if(wake)pump();return;}
     recover();
     const retry=await module.readLegacyRetry();
     if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
-    let wake=false;
     for(const row of rows){
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
         typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
@@ -67,10 +70,14 @@ function recoverFallback(){
       }
       const {batch,...play}=row;
       const copied=primaryMatches(row)||(save(same??play,batch,false)&&primaryMatches(row));
+      if(batch){
+        // Even if localStorage is denied, save() has queued this receipt in
+        // memory. Keep the journal copy until the real outbox owns it.
+        wake=true;
+        continue;
+      }
       if(!copied){
-        // The legacy transport can replay the same UUID from the durable
-        // journal without localStorage. Batch ingress still needs its marker.
-        if(!batch){journalLegacy.add(row.id);wake=true;}
+        journalLegacy.add(row.id);wake=true;
         continue;
       }
       wake=true;
@@ -243,8 +250,16 @@ async function drainBatch(closing) {
     }
     for(const play of [...ingress.values()]){
       await batchInstance.record(play.slug,play.id,play.time,play.mode);
-      // If storage is unavailable now, keep the ingress for rediscovery.
-      localStorage.setItem(batchUsed,'1');
+      // Persist a wake marker only after the canonical outbox commit. A later
+      // tab can then rediscover any unacknowledged count without localStorage.
+      let marked=false;
+      try {localStorage.setItem(batchUsed,'1');marked=localStorage.getItem(batchUsed)==='1';} catch {}
+      try {
+        const module=await openFallback();
+        if(module){await module.markBatchUsed();marked=true;}
+      } catch {}
+      if(!marked)throw new Error('No durable batch wake marker');
+      alreadyUsed=true;
       remove(play,true);
     }
     if(closing)await batchInstance.flush(true);
@@ -264,7 +279,7 @@ function pump(closing=false) {
 }
 export const PLAY_START_DURABLE_HANDOFF = 1;
 
-export function recordPlayStart(slug,options) {
+function identifyStart(slug,options) {
   if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
   if(typeof mode!=='string'||!validSegment.test(mode))return false;
@@ -298,15 +313,50 @@ export function recordPlayStart(slug,options) {
   if(requireBatch&&!batched){
     emit('batch_handoff_deferred');return false;
   }
-  const copied=previous&&retained(id,batched)||save(previous??{id,slug,mode,time:startedAt},batched);
+  return {play:previous??{id,slug,mode,time:startedAt},previous,batched,now};
+}
+function wakeCapturedStart(batched,now){
   if(batched)alreadyUsed=true;
   else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
   pump();
+}
+
+export function recordPlayStart(slug,options) {
+  const item=identifyStart(slug,options);
+  if(!item)return false;
+  const {play,previous,batched,now}=item;
+  const copied=previous&&retained(play.id,batched)||save(play,batched);
+  wakeCapturedStart(batched,now);
   return copied;
+}
+
+// Game-side journals may clear their copy only after this promise returns
+// true. This acknowledges a local transaction, never a server count.
+async function recordPlayStartDurable(slug,options) {
+  if(typeof options?.id!=='string'||!Number.isSafeInteger(options?.startedAt))return false;
+  const item=identifyStart(slug,options);
+  if(!item)return false;
+  const {play,batched,now}=item;
+  const receipt=backupRow(play,batched);
+  const committed=await fallbackTask(async module=>{
+    const ok=await module.saveFallback(receipt);
+    if(!ok)emit('fallback_identity_conflict');
+    return ok;
+  });
+  if(committed!==true)return false;
+  // Wait for any earlier recovery snapshot, then rescan to include this row.
+  // Do not queue an uncommitted receipt in a per-tab in-memory sender.
+  if(batched)alreadyUsed=true;
+  else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
+  void recoverFallback().then(()=>recoverFallback());
+  return true;
 }
 // Callers must check this capability before relying on requireBatch.
 // Older modules may ignore the option and choose the legacy transport.
-Object.defineProperty(recordPlayStart,'batchOnlyProtocol',{value:1});
+Object.defineProperties(recordPlayStart,{
+  batchOnlyProtocol:{value:1},
+  durable:{value:recordPlayStartDurable},
+});
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('online',()=>{pump();void recoverFallback();});
   window.addEventListener('pageshow',()=>void recoverFallback());
