@@ -71,3 +71,22 @@
 |1|toraniyasashiku|23ee101|
 
 集計側の正本の比較は `docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql`。サバサバ／トマトオクのようにブラウザが共通モジュールを読んでいても、集計側は専用行を選ぶ場合がある。ブラウザ呼び出しの差し替えだけでは二重加算・取りこぼしを防げない。
+
+
+## 2026-12-08 01:30 JST 照合追記
+
+「端末で開始記録を残し、旧経路へ再送できる」「PRの検査／マージ後の配備が通る」「新方式で本番の集計が受理される」は別の状態。共通クライアントの `BATCH_MODES` は空のまま。下記の「配備」「PR検査」は新方式の本番受理やiPhone実機検証の証拠にしない。無料枠の復旧連絡までは本番にテスト記録を送らない。
+
+|対象|変更・確認状態|手がかり|
+|---|---|---|
+|サンドイッチ / 間違いみっけ / 絵文字拾い / 取ればいいのよ / 目押しを制す / マロン飛行 / ヒトを許すな！|開始記録の再開に関する先行修正。マージコミットの検査と通常のPages配備を確認|[サンドイッチ](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/47855816086) · [間違いみっけ](https://github.com/chameleonjp-lab/matigaimikke/actions/runs/47855824783) · [絵文字拾い](https://github.com/chameleonjp-lab/emojihiroi/actions/runs/47855858691) · [取ればいいのよ](https://github.com/chameleonjp-lab/torebaiinoyo/actions/runs/47855871691) · [目押しを制す](https://github.com/chameleonjp-lab/meoshi_wo_seisu/actions/runs/47855884908) · [マロン飛行](https://github.com/chameleonjp-lab/maron_hikou/actions/runs/47855896909) · [ヒトを許すな！](https://github.com/chameleonjp-lab/hito_wo_yurusuna/actions/runs/47855907658)|
+|暇つぶし / 負けたらお前のせいだから|共通部品を最初に読み込めない場合に旧経路の日時・IDを保全。PR検査合格、照合時未マージ|[暇つぶし #9](https://github.com/chameleonjp-lab/himatubushi/pull/9) `042bb1e` · [負けたらお前のせいだから #11](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/11) `5492c13`|
+|ハナビン / サイスピ / マス目ん / カコマレ|既定OFFの候補。容量不足時も共通側の保存確認を待つ。ハナビン・マス目ん・カコマレはPR検査合格。サイスピは検査実行中|[#76](https://github.com/chameleonjp-lab/hanabin/pull/76) `9f35305` · [#21](https://github.com/chameleonjp-lab/saisupi/pull/21) `1fa47ff` · [#78](https://github.com/chameleonjp-lab/masumen/pull/78) `4dc5f5a` · [#48](https://github.com/chameleonjp-lab/kakomare/pull/48) `4e65f41`|
+|カメレオる|通常とタイムアタックで未接続候補の保存先を分離。片方のみ無効でも他方まで停止しない。PR検査合格、実行は既定OFF|[#62](https://github.com/chameleonjp-lab/chameleol/pull/62) `41149ba`|
+|イヌボー|匿名開始控え1件が読み取れない場合に正常な後続行が止まらないよう修正。専用の開始／ランキングを保持。PR検査中|[#51](https://github.com/chameleonjp-lab/inubo/pull/51) `69f5bc3`|
+
+### 次の適用条件
+
+1. 作品ごとに、既定ブランチ名ではなく公開時のコミット、実験場の表示、現在の集計元とモードを照合する。登録／公開が確認できないものは保留。
+2. 匿名開始の計上元を一つに固定し、別に必要な名前付き開始証明は残す。受理済みの累計、日別表示と遅れて届いた元のJST日付を、同じ隔離入力で照合する。
+3. 旧版の未送信を保持したまま少数パイロットを検証し、失敗・再送・順不同・同時タブ・画面終了を確認する。ランキング照合を落とす切り替えや本番の試験送信はしない。
