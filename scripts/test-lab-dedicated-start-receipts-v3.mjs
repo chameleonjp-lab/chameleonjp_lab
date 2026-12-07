@@ -10,7 +10,9 @@ function exactStatement(source,re) {
 }
 const dateReader = await sql('../docs/chameleonjp-lab/sql/sainome-lab-date-reader-v2.sql');
 const summary = await sql('../docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql');
-test('Unified dedicated game days and guarded Santa replacement keep one authority per start', async()=>{
+for (const exactClosedReceiver of [false,true]) test(
+  'Unified dedicated game days and guarded Santa replacement keep one authority per start: '+
+  (exactClosedReceiver?'reviewed closed receiver':'reader fixture'), async()=>{
  const db=new PGlite();
  const rows=async(q,p=[]) => (await db.query(q,p)).rows;
  const row=async(q,p=[]) => (await rows(q,p))[0];
@@ -22,7 +24,21 @@ test('Unified dedicated game days and guarded Santa replacement keep one authori
  const asRole=async(db,fn)=>{await db.exec('set role anon');try{return await fn()}finally{await db.exec('reset role')}};
  try{
   await db.exec(await sql('fixtures/lab-batch-foundation.sql'));
-  await db.exec(await sql('fixtures/lab-dedicated-start-v3/reader-fixture.sql'));
+  let readerFixture=await sql('fixtures/lab-dedicated-start-v3/reader-fixture.sql');
+  if(exactClosedReceiver){
+    const placeholders=/^create table private\.lab_play_batch_(?:modes|days|highwater)_v1[^\n]+;\n/gm;
+    assert.equal(Array.from(readerFixture.matchAll(placeholders)).length,3);
+    readerFixture=readerFixture.replace(placeholders,'');
+  }
+  await db.exec(readerFixture);
+  const closedIntake=()=>row(`select
+    (select count(*)::int from private.lab_play_batch_modes_v1) as modes,
+    (select count(*)::int from private.lab_play_batch_days_v1) as credited_rows,
+    has_function_privilege('anon','public.lab_record_play_start_batch_v1(uuid,text,date,bigint)','EXECUTE') as can_send`);
+  if(exactClosedReceiver){
+    await db.exec(await sql('../docs/chameleonjp-lab/staged/fresh-batch-receiver/receiver-only.sql'));
+    assert.deepEqual(await closedIntake(),{modes:0,credited_rows:0,can_send:false});
+  }
   for(const re of [
     /create or replace view private\.lab_dedicated_receipt_jst_v1[\s\S]*?;/,
     /create or replace function lab_ranking_private\.game_plays_between[\s\S]*?\$body\$;/,
@@ -60,6 +76,7 @@ test('Unified dedicated game days and guarded Santa replacement keep one authori
   await db.exec(await sql('../docs/chameleonjp-lab/sql/lab-dedicated-start-receipts-v3-guarded.sql'));
   assert.deepEqual(await stats(),baseline);
   assert.deepEqual(await monthly(),beforeMonth);
+  if(exactClosedReceiver)assert.deepEqual(await closedIntake(),{modes:0,credited_rows:0,can_send:false});
   assert.deepEqual(await asRole(db,()=>row('select * from public.santa_play_stats_v1()')),card);
   assert.equal(await set(true,true),false); // No count dropped if old generic evidence exists.
   assert.deepEqual(await stats(),baseline);

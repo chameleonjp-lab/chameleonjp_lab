@@ -86,6 +86,29 @@ test('deferred native days only; Lab monthly remains normal-only and project sum
    assert.equal((await period(jst(forty),jst(yesterday)))[N],1);
    assert.deepEqual(await period(jst(eight),jst(eight)),{});
    assert.equal((await rows('select count(*)::int as n from lab_ranking_private.kamereoru_original_guest_days_v1'))[0].n,3);
+   // Stop new intake without moving previously accepted dates back to the receive day.
+   // Roll back this isolated scenario so the default-off reversal below remains independent.
+   await suite('begin');
+   try {
+     const keptTotals=await totals(), keptMonth=await month();
+     const keptYesterday=await period(jst(yesterday),jst(today));
+     const gate=async (accepting)=>(await row("select private.kamereoru_set_launch_batch_v1($1,$2) as ok",[N,accepting])).ok;
+     assert.equal(await gate(false),true);
+     const paused=await send(N,4,[[14,yesterday]]);
+     assert.equal(paused.status,'disabled');
+     assert.equal(paused.acceptedThrough,3);
+     assert.deepEqual(await totals(),keptTotals);
+     assert.deepEqual(await month(),keptMonth);
+     assert.deepEqual(await period(jst(yesterday),jst(today)),keptYesterday);
+     assert.equal((await send(T,1,[[11,yesterday],[12,eight]])).acceptedThrough,2,
+       'pausing normal intake does not change the time-attack watermark');
+     assert.equal(await gate(true),true);
+     assert.equal((await send(N,4,[[14,yesterday]])).acceptedThrough,4);
+     assert.equal((await send(N,4,[[14,yesterday]])).acceptedThrough,4);
+     assert.equal((await totals())[1],keptTotals[1]+1);
+     assert.equal((await month())[N],keptMonth[N]+1);
+     assert.equal((await period(jst(yesterday),jst(today)))[N],keptYesterday[N]+1);
+   } finally {await suite('rollback');}
    await assert.rejects(suite(ownSql),/Exact post-#129/);await suite('rollback');
    await suite('update lab_ranking_private.kamereoru_batch_period_control_v1 set read_original_day=false');
    assert.deepEqual(await totals(),before);
