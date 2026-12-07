@@ -134,5 +134,8 @@
 |イカゲット #20|`45ce166d6fb4`|マージ後の検査成功。配備ジョブは未実行。 [Actions](https://github.com/chameleonjp-lab/ikagetto/actions/runs/47917132357)|
 |ジャングルジム鬼ごっこ #16|`0130dc40d093`|マージ後の検査成功。配備ジョブは未実行。 [Actions](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/47916967839)|
 |カメレオる #62|`8e682cc13cf6`|マージ後の検査成功。配備は未確認。 [Actions](https://github.com/chameleonjp-lab/chameleol/actions/runs/47916941695)|
+|イロアテ #15|[`022c6e9192b5`](https://github.com/chameleonjp-lab/iroate/commit/022c6e9192b526989784ea7a3cc16d319b200207)|匿名開始の再送修正。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/iroate/actions/runs/47923140733)|
+|イロナラベ #38|[`9a63d2d352e6`](https://github.com/chameleonjp-lab/ironarabe/commit/9a63d2d352e67134c95c96c8ac58a8e0c3b98043)|恒久拒否を次の開始から分離。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/ironarabe/actions/runs/47929989246)|
+|パリパリ #28|[`4631dcf67d6a`](https://github.com/chameleonjp-lab/paripari/commit/4631dcf67d6a54c314cca9e1e33cca07ea58859d)|保存制限中のホーム再訪で控えを再開。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/paripari/actions/runs/47837390884)|
 
 Pages配備の成功は新方式の本番受理を意味しない。共通の許可リストは空のまま。Supabaseの本番読み取り・新方式有効化・試験送信・iPhone実機検証は行っていない。
