@@ -37,12 +37,10 @@ function fallbackTask(action){
 }
 function primaryMatches(row){
   const keys=row.batch?[batchPrefix+row.id]:[legacyShadow+row.id,legacyPrefix+row.id];
-  try{
-    return keys.some(k=>{
-      const r=JSON.parse(localStorage.getItem(k));
-      return r?.id===row.id&&r?.slug===row.slug&&(r.mode??'default')===row.mode&&r?.time===row.time;
-    });
-  }catch{return false;}
+  return keys.some(k=>{
+    const r=readStoredStart(k,row.id,k.startsWith(batchPrefix));
+    return r?.slug===row.slug&&(r.mode??'default')===row.mode&&r.time===row.time;
+  });
 }
 function recoverFallback(){
   if(shadowBusy)return shadowBusy;
@@ -97,6 +95,14 @@ function routes(key) {
   if (key.startsWith(batchPrefix)) return [ingress,batchPrefix];
   return null;
 }
+function readStoredStart(key,id,batched=false) {
+  let value;
+  try{value=JSON.parse(localStorage.getItem(key)??'null');}catch{return null;}
+  if(!uuidV4.test(id)||value?.id!==id||typeof value.slug!=='string'||!validSegment.test(value.slug)||
+    !Number.isSafeInteger(value.time)||value.time<0||
+    (batched&&(typeof value.mode!=='string'||!validSegment.test(value.mode))))return null;
+  return value;
+}
 function recover() {
   const keys = new Set();
   try {
@@ -107,19 +113,19 @@ function recover() {
       if (!pair) continue;
       const [map,prefix]=pair;
       const id=key.slice(prefix.length);
-      let value;
-      try { value=JSON.parse(prefix===legacyPrefix ? (localStorage.getItem(legacyShadow+id) ?? localStorage.getItem(key)) : localStorage.getItem(key)); } catch { continue; }
-      if (uuidV4.test(id) && value?.id===id && typeof value.slug==='string' && validSegment.test(value.slug)
-          && Number.isSafeInteger(value.time) && value.time>=0
-          && (map!==ingress || (typeof value.mode==='string'&&validSegment.test(value.mode)))) {
-        map.set(id,value);keys.add(key);
+      const exact=readStoredStart(key,id,map===ingress);
+      // Prefer a valid retained copy; an unreadable shadow must not mask the
+      // valid original from an older tab or be marked as a durable receipt.
+      const value=prefix===legacyPrefix ? readStoredStart(legacyShadow+id,id)??exact : exact;
+      if (value) {
+        map.set(id,value);if(exact)keys.add(key);
         if (prefix===legacyPrefix) {
           // An older open tab can trim its own keys. Mirror every valid old
           // receipt we have seen, without changing the destination or UUID.
           const shadow=legacyShadow+id;
           try {
             if (localStorage.getItem(shadow)===null) localStorage.setItem(shadow,JSON.stringify(value));
-            keys.add(shadow);
+            if (readStoredStart(shadow,id)) keys.add(shadow);
           } catch { emit('legacy_shadow_write_failed'); }
         }
       }
@@ -159,7 +165,13 @@ function retained(id,batch) {
 function remove(play, batch) {
   const keys=(batch?[batchPrefix]:[legacyShadow,legacyPrefix]).map(prefix=>prefix+play.id);
   (batch?ingress:legacy).delete(play.id);
-  for (const key of keys) try {localStorage.removeItem(key);saved.delete(key);} catch {}
+  for (const key of keys) try {
+    const stored=readStoredStart(key,play.id,batch);
+    if(!batch&&(!stored||stored.slug!==play.slug||(stored.mode??'default')!==(play.mode??'default'))){
+      saved.delete(key);continue;
+    }
+    localStorage.removeItem(key);saved.delete(key);
+  } catch {}
   // Any in-tab fallback write must precede this exact receipt acknowledgement.
   void fallbackTask(m=>m.removeFallback(backupRow(play,batch)));
 }
