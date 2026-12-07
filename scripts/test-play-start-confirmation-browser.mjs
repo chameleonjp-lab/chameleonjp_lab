@@ -117,3 +117,6 @@ try{
  assert.ok(wire.every(r=>Object.keys(r).sort().join(',')==='p_game_slug,p_play_day,p_producer_id,p_total'));
  console.log('PASS '+(mobile?'WebKit mobile emulation':'Chromium')+' IndexedDB: 2 tabs, reload, old marker unknown, partial ACK, concurrent append, wrong producer/stale lease, lost response, day/slug isolation, terminal, 5 existing RPC calls only / no status GET or metadata leakage');
 } finally{await browser?.close();await new Promise(r=>server.close(r));}
+
+// Extend both the default Chromium run and the standalone WebKit run with a real fixture RPC.
+await import('./test-play-start-tab-close-browser.mjs');

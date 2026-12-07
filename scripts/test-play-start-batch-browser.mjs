@@ -115,6 +115,3 @@ try {
 
 // Run the server-confirmation regression with the same isolated browser environment.
 await import('./test-play-start-confirmation-browser.mjs');
-
-// Use the real isolated SQL receiver to check a tab closing before acknowledgement.
-await import('./test-play-start-tab-close-browser.mjs');
