@@ -16,7 +16,7 @@ try{
    const u=new URL(r.request().url());
    if(u.pathname.endsWith('/lab_record_play_start_v1')&&r.request().method()==='POST'){
     calls.push(r.request().postDataJSON());
-    return holding?r.fulfill({status:503,body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
+    return holding?r.fulfill({status:503,headers:{'retry-after':'300'},body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
    }
    if(u.origin!==origin)return r.abort();
    if(u.pathname==='/play-start.js')return r.fulfill({contentType:'text/javascript',body:main});
@@ -25,16 +25,22 @@ try{
     <script type="module">
      import {recordPlayStart} from '/play-start.js';window.record=recordPlayStart;
      window.journal=()=>import('/play-start-backup.mjs').then(m=>m.listFallback());
+     window.retry=()=>import('/play-start-backup.mjs').then(m=>m.readLegacyRetry());
     </script>`});
    return r.abort();
   });
   await ctx.addInitScript(()=>{
    if(location.search.includes('blocked')){
     Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}});
-    Object.defineProperty(navigator,'onLine',{get:()=>false});
+    Object.defineProperty(navigator,'locks',{get:()=>undefined});
+    if(!location.search.includes('online')) Object.defineProperty(navigator,'onLine',{get:()=>false});
    }
   });
   try{
+   async function waitUntil(check,label){
+    for(let i=0;i<80;i++){if(await check())return;await new Promise(r=>setTimeout(r,50));}
+    assert.fail(label);
+   }
    async function open(q=''){const p=await ctx.newPage();await p.goto(origin+'/fixture'+q);await p.waitForFunction(()=>window.record);return p;}
    const a=await open('?blocked');
    assert.equal(await a.evaluate(({id,t})=>record('fixture_game',{mode:'normal',id,startedAt:t,legacyOwned:true}),{id,t:original}),false);
@@ -57,6 +63,39 @@ try{
    await c.goto(origin+'/fixture');await c.waitForFunction(()=>window.record);
    await c.waitForFunction(id=>!localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id),id);
    assert.deepEqual(calls,[{p_play_id:id,p_game_slug:'fixture_game'},{p_play_id:id,p_game_slug:'fixture_game'}]);
+   await c.close();
+   const second='12345678-1234-4123-8123-123456789abd';
+   const offline=await open('?blocked');
+   assert.equal(await offline.evaluate(({id,t})=>record('fixture_game',{mode:'normal',id,startedAt:t,legacyOwned:true}),{id:second,t:original}),false);
+   await offline.waitForFunction(async id=>(await journal()).some(x=>x.id===id),second);
+   await offline.close();
+   holding=true;
+   const denied=await open('?blocked&online');
+   await denied.waitForFunction(async id=>(await journal()).some(x=>x.id===id),second);
+   for(let i=0;i<50&&calls.length<3;i++)await new Promise(r=>setTimeout(r,100));
+   assert.deepEqual(calls[2],{p_play_id:second,p_game_slug:'fixture_game'},'online reopen sends without localStorage');
+   assert.deepEqual(await denied.evaluate(()=>journal()),[{id:second,slug:'fixture_game',mode:'normal',time:original,batch:false}]);
+   await denied.waitForFunction(async()=> (await retry())?.attempts===1);
+   const due=(await denied.evaluate(()=>retry())).due;
+   await denied.close();
+   holding=false;
+   const stillWaiting=await open('?blocked&online');
+   await stillWaiting.waitForFunction(async()=> (await retry())?.attempts===1);
+   await stillWaiting.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await new Promise(r=>setTimeout(r,200));
+   assert.equal(calls.length,3,'reopening does not reset Retry-After');
+   const atDeadline=async()=>{
+    const page=await ctx.newPage();
+    await page.addInitScript(due=>{Date.now=()=>due;},due);
+    await page.goto(origin+'/fixture?blocked&online');
+    return page;
+   };
+   const [acknowledged]=await Promise.all([atDeadline(),atDeadline()]);
+   await acknowledged.waitForFunction(()=>window.record);
+   await waitUntil(async()=>calls.length===4,'expected retry when persisted deadline passes');
+   await waitUntil(async()=>await acknowledged.evaluate(async()=>(await journal()).length===0),'exact acknowledgement should clear the durable row');
+   await new Promise(r=>setTimeout(r,200));
+   assert.deepEqual(calls.slice(2),Array(2).fill({p_play_id:second,p_game_slug:'fixture_game'}));
    console.log('PASS fixed: IndexedDB fallback retains ID/time during storage failure and offline close, reopens, replay uses the same legacy ID only');
   }finally{await ctx.close();}
  }

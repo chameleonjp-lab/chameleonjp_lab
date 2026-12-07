@@ -25,6 +25,7 @@ let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
 let fallbackModule, shadowBusy, fallbackWrites=Promise.resolve();
+const journalLegacy=new Set();
 const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
 function openFallback(){
   try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
@@ -52,7 +53,9 @@ function recoverFallback(){
     const rows=await module.listFallback();
     if(!rows.length)return;
     recover();
-    let moved=false;
+    const retry=await module.readLegacyRetry();
+    if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
+    let wake=false;
     for(const row of rows){
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
         typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
@@ -64,11 +67,17 @@ function recoverFallback(){
       }
       const {batch,...play}=row;
       const copied=primaryMatches(row)||(save(same??play,batch,false)&&primaryMatches(row));
-      if(!copied)continue;  // Do not silently drop a receipt until primary readback.
-      moved=true;
+      if(!copied){
+        // The legacy transport can replay the same UUID from the durable
+        // journal without localStorage. Batch ingress still needs its marker.
+        if(!batch){journalLegacy.add(row.id);wake=true;}
+        continue;
+      }
+      wake=true;
+      journalLegacy.delete(row.id);
       await module.removeFallback(row);
     }
-    if(moved)pump();
+    if(wake)pump();
   })().catch(()=>emit('fallback_recovery_deferred')).finally(()=>{shadowBusy=undefined;});
   return shadowBusy;
 }
@@ -162,11 +171,25 @@ async function sendOneV1(closing) {
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
   const next=[...legacy.values()].filter(play=>!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=Date.now()).sort((a,b)=>a.time-b.time)[0];
   if (!next) return;
-  const now=Date.now(), tries=legacyCooldown.attempts;
+  const now=Date.now();
+  let tries=legacyCooldown.attempts, claim, module;
+  if(journalLegacy.has(next.id)){
+    module=await openFallback();
+    if(!module)return;
+    const result=await module.reserveLegacyRetry(backupRow(next,false),now,now+minute);
+    if(result.gone){journalLegacy.delete(next.id);if(!retained(next.id,false))legacy.delete(next.id);return;}
+    if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
+    claim=result.claim;
+    tries=claim.attempts;
+  }
+  const settle=async(due,attempts)=>{
+    delayLegacy(due,attempts);
+    if(claim)await module.finishLegacyRetry(claim,due,attempts);
+  };
   // Clear the never-attempted marker before any request. Subsequent close
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
-  let retryAfter=0, ambiguousFalse=false;
+  let retryAfter=0, ambiguousFalse=false, accepted=false;
   try {
     const response=await fetch(path+'lab_record_play_start_v1',{
       method:'POST',credentials:'omit',redirect:'error',keepalive:true,
@@ -178,14 +201,16 @@ async function sendOneV1(closing) {
     retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
     const decision=response.ok ? await response.json() : null;
     ambiguousFalse=decision===false;
-    if(decision===true){
-      remove(next,false);
-      delayLegacy(Date.now()+minute,0);
-      return;
-    }
+    accepted=decision===true;
     // A legacy false conflates admission pressure and invalid inputs; never
     // discard a valid recorded start just because the server returned false.
   } catch {}
+  if(accepted){
+    await settle(Date.now()+minute,0);
+    journalLegacy.delete(next.id);
+    remove(next,false);
+    return;
+  }
   if(ambiguousFalse){
     // An obsolete slug must not permanently block unrelated valid starts.
     // Park only this entry but keep its original UUID and contents.
@@ -194,11 +219,11 @@ async function sendOneV1(closing) {
     legacy.set(next.id,later);
     try{const key=legacyShadow+next.id;localStorage.setItem(key,JSON.stringify(later));saved.add(key);}
     catch{emit('legacy_storage_write_failed');}
-    delayLegacy(Date.now()+minute,0);
+    await settle(Math.max(Date.now()+minute,claim?later.retryNotBefore:0),0);
     return;
   }
   const attempt=Math.min(8,tries+1);
-  delayLegacy(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
+  await settle(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
 }
 async function drainLegacy(closing) {
   if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing))return;

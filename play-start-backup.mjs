@@ -24,7 +24,28 @@ export async function saveFallback(r){
   await ask(s.add(r));return true;
  });
 }
-export async function listFallback(){return mutate('readonly',s=>ask(s.getAll()));}
+const throttleId='legacy-retry';
+export async function listFallback(){
+ return mutate('readonly',async s=>(await ask(s.getAll())).filter(r=>r.id!==throttleId));
+}
+export async function readLegacyRetry(){return mutate('readonly',s=>ask(s.get(throttleId)));}
+// Claim only a receipt still in the journal, in the same write transaction.
+export async function reserveLegacyRetry(row, now, due){
+ return mutate('readwrite',async s=>{
+  if(!matches(await ask(s.get(row.id)),row))return {gone:true};
+  const previous=await ask(s.get(throttleId));
+  if(previous?.due>now)return {retry:previous};
+  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};
+  await ask(s.put(value));return {claim:value};
+ });
+}
+export async function finishLegacyRetry(claim,due,attempts){
+ return mutate('readwrite',async s=>{
+  const value=await ask(s.get(throttleId));
+  if(value?.startedAt===claim.startedAt&&value?.due===claim.due)
+   await ask(s.put({...value,due,attempts}));
+ });
+}
 export async function removeFallback(r){
  return mutate('readwrite',async s=>{
   if(matches(await ask(s.get(r.id)),r))await ask(s.delete(r.id));
