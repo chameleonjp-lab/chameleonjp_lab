@@ -17,6 +17,37 @@ const M='fixture_normal', H='fixture_hard';
 const f='public.lab_record_play_start_batch_v1';
 const todayExpr="(statement_timestamp() at time zone 'Asia/Tokyo')::date";
 
+test('mixed release: legacy and batch admissions have separate limits; unaccepted starts can retry', async () => {
+ const db = await PGlite.create();
+ const mode = 'fixture_overlap';
+ try {
+   await db.exec(fixture);
+   for (const name of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql']) await db.exec(await source(name));
+   await db.exec("insert into public.games values ('fixture_overlap',true); select private.enable_lab_counted_starts_v1('fixture_overlap'); select private.set_lab_play_batch_v1('fixture_overlap',true)");
+   const jst = (await db.query('select '+todayExpr+'::text as day')).rows[0].day;
+   const old = async n => (await db.query('select public.lab_record_play_start_v1($1,$2) as ok',
+     ['bbbbbbbb-bbbb-4bbb-8bbb-'+String(n).padStart(12,'0'),mode])).rows[0].ok;
+   const fresh = async target => (await db.query('select '+f+'($1::uuid,$2,$3::date,$4::bigint) as r',[A,mode,jst,target])).rows[0].r;
+   for(let n=1;n<=120;n++) assert.equal(await old(n),true);
+   assert.equal(await old(121),false);
+   assert.equal(await old(1),true); // a lost reply still replays successfully at the limit
+   assert.equal((await fresh(122)).accepted_total,30);
+   await db.query("update private.lab_play_batch_admission_v1 set minute_start=date_trunc('minute',clock_timestamp())+interval '10 minutes' where game_slug=$1",[mode]);
+   for (const agreed of [60,90,120]) assert.equal((await fresh(122)).accepted_total,agreed);
+   assert.deepEqual(await fresh(122),{status:'retry',accepted_total:120,retry_after_seconds:60});
+   assert.equal((await fresh(119)).accepted_total,120);
+   const total = async () => Number((await db.query('select total_play_count from public.get_game_play_stats($1)',[mode])).rows[0].total_play_count);
+   assert.equal(await total(),240); // independent ceilings, not a shared 120-credit cap
+   await db.query("update private.lab_counted_starts_v1 set started_at=now()-interval '2 minutes' where game_slug=$1",[mode]);
+   await db.query("update private.lab_play_batch_admission_v1 set minute_start=date_trunc('minute',clock_timestamp())-interval '2 minutes' where game_slug=$1",[mode]);
+   assert.equal(await old(121),true);
+   assert.equal(await old(121),true);
+   assert.equal((await fresh(122)).accepted_total,122);
+   assert.equal((await fresh(121)).accepted_total,122);
+   assert.equal(await total(),243);
+ } finally { await db.close(); }
+});
+
 test('batch SQL preserves stream/date high-water, legacy counts and ACL',async()=>{
  const db = await PGlite.create();
  const rows=async (sql,params)=> (await db.query(sql,params)).rows;
