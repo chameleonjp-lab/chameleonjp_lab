@@ -103,3 +103,18 @@
 |ハナビン／カメレオる|候補PRの検査は合格。PR未マージ。通常の配備経路と実際の公開版を確認するまで配備済みとしない。|[ハナビン #76](https://github.com/chameleonjp-lab/hanabin/pull/76) `9f35305`、[カメレオる #62](https://github.com/chameleonjp-lab/chameleol/pull/62) `41149ba`|
 
 無料枠の復旧連絡前は本番DBを照会せず、登録・受理・日別集計を推測しない。次の切替判定は既存の専用開始IDと匿名計上元の対応を、隔離データと読取可能になった本番設定で別々に確かめること。
+
+
+## 2026-12-08 05:10 JST 追記
+
+この表の「合格」はその列に記した検査のみ。公開経路が確認できないPRは、CI合格でも配備済みとはしない。改訂後も本番SupabaseとiPhone実機は未確認。共通新方式の許可リストは空で、下記の専用候補も既定OFF。
+
+| 対象 | 状態・確認した境界 | 根拠 |
+|---|---|---|
+| ツナワタル | 受理後60秒を別タブの終了でも守る。マージ版の検査・Pages配備・公開版の動作に合格。 | [#27](https://github.com/chameleonjp-lab/tsunawataru/pull/27)・[配備検査](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/47897824658) `106caf7` |
+| イカゲット | 釣り・解体・調理の旧受付は明示受理まで控えを保持。PR検査合格、未マージ。実験場向け通算は既存の釣りのみ。 | [#20](https://github.com/chameleonjp-lab/ikagetto/pull/20)・[PR検査](https://github.com/chameleonjp-lab/ikagetto/actions/runs/47897342035) `5c8d65b` |
+| ジャングルジム鬼ごっこ | 送った範囲だけを確定し、後続の開始を残す。PR検査合格、未マージ・未配備。 | [#16](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/16)・[PR検査](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/47904024564) `b465fde` |
+| 文字数魔法／お年玉チンチロ | 未送信開始の保全は隔離Chromiumの実IndexedDB・2タブ・再読み込みで確認。GitHub検査は両件ともジョブ開始前停止。未マージ。 | [文字数魔法 #13](https://github.com/chameleonjp-lab/mojisu_mahou/pull/13) `d1520c0`・[チンチロ #12](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/12) `503ad88` |
+| カメレオる／サイノメ | カメレオるは通常・TAの分離、部分受理、再送を隔離DBで確認。サイノメは遅着を元JST日へ計上し、新規受付停止中も受理済み開始の結果を登録できることを隔離DBで確認。 | [カメレオる #62](https://github.com/chameleonjp-lab/chameleol/pull/62) `41149ba`・[サイノメ検査](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/366c4d89f003d767e9b7f748198eedea1d03d04f/scripts/test-sainome-start-finish-v2.mjs) |
+
+切替前に、匿名・名前付き・各モードごとの受理結果を旧・新で照合する。DBや公開設定の変更はこの記録に含まない。GitHub検査が開始しない場合は、隔離合格で代替せず、同じPRの検査を確認してから進める。
