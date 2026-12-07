@@ -120,3 +120,22 @@
 切替前に、匿名・名前付き・各モードごとの受理結果を旧・新で照合する。DBや公開設定の変更はこの記録に含まない。GitHub検査が開始しない場合は、隔離合格で代替せず、同じPRの検査を確認してから進める。
 
 受理位置の照合は契約別。文字数魔法の受付は送信した末尾を超える値を返さないため、超えた応答は再送扱い。チンチロ・ジャングルジムの受付は重複再送に現在の受理位置を返せるため、その応答でも今回送信した範囲だけを確定する。どちらも送信中に新しく保存した記録は保持する。旧方式の明示受理を必要とするイカゲットとは別の確認項目。
+
+
+## 2026-12-08 07:35 JST 追記
+
+|対象|マージコミット|確認結果|
+|---|---|---|
+|文字数魔法 #13|`9d4484b72f0e`|Chromium・WebKit検査とPages配備が成功。 [Actions](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/47917028946)|
+|ハナビン #76|`875a5d627de1`|基本・ブラウザ検査と再試行後の配備、公開後検査が成功。 [Actions](https://github.com/chameleonjp-lab/hanabin/actions/runs/47919702201)|
+|ファイトフライト #34|`b0af43c08bc1`|通常・イージーの匿名開始。マージ後ブラウザ検査とPages配備が成功。 [Actions](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/47916880515)|
+|お年玉チンチロ #12|`24247037b139`|マージ後の検査とPages配備が成功。 [Actions](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/47917145275)|
+|ゴリラ豪雨 #24|`c14e23a50dd7`|マージ後CI成功。配備は旧Pages公開方式のため停止。別の隔離試験では保存制限・応答消失をまたぐ2日分を各1回計上。 [Actions](https://github.com/chameleonjp-lab/goriragouu/actions/runs/47916903142)|
+|イカゲット #20|`45ce166d6fb4`|マージ後の検査成功。配備ジョブは未実行。 [Actions](https://github.com/chameleonjp-lab/ikagetto/actions/runs/47917132357)|
+|ジャングルジム鬼ごっこ #16|`0130dc40d093`|マージ後の検査成功。配備ジョブは未実行。 [Actions](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/47916967839)|
+|カメレオる #62|`8e682cc13cf6`|マージ後の検査成功。配備は未確認。 [Actions](https://github.com/chameleonjp-lab/chameleol/actions/runs/47916941695)|
+|イロアテ #15|[`022c6e9192b5`](https://github.com/chameleonjp-lab/iroate/commit/022c6e9192b526989784ea7a3cc16d319b200207)|匿名開始の再送修正。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/iroate/actions/runs/47923140733)|
+|イロナラベ #38|[`9a63d2d352e6`](https://github.com/chameleonjp-lab/ironarabe/commit/9a63d2d352e67134c95c96c8ac58a8e0c3b98043)|恒久拒否を次の開始から分離。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/ironarabe/actions/runs/47929989246)|
+|パリパリ #28|[`4631dcf67d6a`](https://github.com/chameleonjp-lab/paripari/commit/4631dcf67d6a54c314cca9e1e33cca07ea58859d)|保存制限中のホーム再訪で控えを再開。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/paripari/actions/runs/47837390884)|
+
+Pages配備の成功は新方式の本番受理を意味しない。共通の許可リストは空のまま。Supabaseの本番読み取り・新方式有効化・試験送信・iPhone実機検証は行っていない。
