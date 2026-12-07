@@ -24,6 +24,63 @@ let timer;
 let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
+let fallbackModule, shadowBusy, fallbackWrites=Promise.resolve();
+const journalLegacy=new Set();
+const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
+function openFallback(){
+  try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
+  return fallbackModule??=import('./play-start-backup.mjs').catch(e=>{fallbackModule=undefined;throw e;});
+}
+function fallbackTask(action){
+  fallbackWrites=fallbackWrites.then(()=>openFallback()).then(m=>m&&action(m)).catch(()=>emit('fallback_store_deferred'));
+  return fallbackWrites;
+}
+function primaryMatches(row){
+  const keys=row.batch?[batchPrefix+row.id]:[legacyShadow+row.id,legacyPrefix+row.id];
+  try{
+    return keys.some(k=>{
+      const r=JSON.parse(localStorage.getItem(k));
+      return r?.id===row.id&&r?.slug===row.slug&&(r.mode??'default')===row.mode&&r?.time===row.time;
+    });
+  }catch{return false;}
+}
+function recoverFallback(){
+  if(shadowBusy)return shadowBusy;
+  shadowBusy=(async()=>{
+    await fallbackWrites;
+    const module=await openFallback();
+    if(!module)return;
+    const rows=await module.listFallback();
+    if(!rows.length)return;
+    recover();
+    const retry=await module.readLegacyRetry();
+    if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
+    let wake=false;
+    for(const row of rows){
+      if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
+        typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
+        typeof row.batch!=='boolean')continue;
+      const same=(row.batch?ingress:legacy).get(row.id);
+      const other=(row.batch?legacy:ingress).get(row.id);
+      if(other||(same&&(same.slug!==row.slug||(same.mode??'default')!==row.mode||same.time!==row.time))){
+        emit('fallback_identity_conflict');continue;
+      }
+      const {batch,...play}=row;
+      const copied=primaryMatches(row)||(save(same??play,batch,false)&&primaryMatches(row));
+      if(!copied){
+        // The legacy transport can replay the same UUID from the durable
+        // journal without localStorage. Batch ingress still needs its marker.
+        if(!batch){journalLegacy.add(row.id);wake=true;}
+        continue;
+      }
+      wake=true;
+      journalLegacy.delete(row.id);
+      await module.removeFallback(row);
+    }
+    if(wake)pump();
+  })().catch(()=>emit('fallback_recovery_deferred')).finally(()=>{shadowBusy=undefined;});
+  return shadowBusy;
+}
 function emit(code) {
   try { globalThis.window?.dispatchEvent?.(new CustomEvent('lab-play-count-warning',{detail:{code}})); } catch {}
 }
@@ -73,7 +130,7 @@ function recover() {
       legacyCooldown=seen;
   } catch { emit('legacy_storage_read_failed'); }
 }
-function save(play, batch) {
+function save(play, batch, allowFallback=true) {
   const prefix=batch?batchPrefix:legacyShadow, map=batch?ingress:legacy;
   map.set(play.id,play);
   const k=prefix+play.id;
@@ -83,7 +140,10 @@ function save(play, batch) {
     if(localStorage.getItem(k)!==text) throw new Error('start persistence readback mismatch');
     saved.add(k);
     if (batch) localStorage.setItem(batchUsed,'1');
-  } catch { emit('legacy_storage_write_failed'); }
+  } catch {
+    emit('legacy_storage_write_failed');
+    if(allowFallback)void fallbackTask(async m=>{if(!await m.saveFallback(backupRow(play,batch)))emit('fallback_identity_conflict');});
+  }
   return saved.has(k);
 }
 function retained(id,batch) {
@@ -93,6 +153,8 @@ function remove(play, batch) {
   const keys=(batch?[batchPrefix]:[legacyShadow,legacyPrefix]).map(prefix=>prefix+play.id);
   (batch?ingress:legacy).delete(play.id);
   for (const key of keys) try {localStorage.removeItem(key);saved.delete(key);} catch {}
+  // Any in-tab fallback write must precede this exact receipt acknowledgement.
+  void fallbackTask(m=>m.removeFallback(backupRow(play,batch)));
 }
 function delayLegacy(due,attempts,initial=false) {
   legacyCooldown=initial?{due,attempts,initial:true}:{due,attempts};
@@ -109,11 +171,25 @@ async function sendOneV1(closing) {
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
   const next=[...legacy.values()].filter(play=>!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=Date.now()).sort((a,b)=>a.time-b.time)[0];
   if (!next) return;
-  const now=Date.now(), tries=legacyCooldown.attempts;
+  const now=Date.now();
+  let tries=legacyCooldown.attempts, claim, module;
+  if(journalLegacy.has(next.id)){
+    module=await openFallback();
+    if(!module)return;
+    const result=await module.reserveLegacyRetry(backupRow(next,false),now,now+minute);
+    if(result.gone){journalLegacy.delete(next.id);if(!retained(next.id,false))legacy.delete(next.id);return;}
+    if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
+    claim=result.claim;
+    tries=claim.attempts;
+  }
+  const settle=async(due,attempts)=>{
+    delayLegacy(due,attempts);
+    if(claim)await module.finishLegacyRetry(claim,due,attempts);
+  };
   // Clear the never-attempted marker before any request. Subsequent close
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
-  let retryAfter=0, ambiguousFalse=false;
+  let retryAfter=0, ambiguousFalse=false, accepted=false;
   try {
     const response=await fetch(path+'lab_record_play_start_v1',{
       method:'POST',credentials:'omit',redirect:'error',keepalive:true,
@@ -125,14 +201,16 @@ async function sendOneV1(closing) {
     retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
     const decision=response.ok ? await response.json() : null;
     ambiguousFalse=decision===false;
-    if(decision===true){
-      remove(next,false);
-      delayLegacy(Date.now()+minute,0);
-      return;
-    }
+    accepted=decision===true;
     // A legacy false conflates admission pressure and invalid inputs; never
     // discard a valid recorded start just because the server returned false.
   } catch {}
+  if(accepted){
+    await settle(Date.now()+minute,0);
+    journalLegacy.delete(next.id);
+    remove(next,false);
+    return;
+  }
   if(ambiguousFalse){
     // An obsolete slug must not permanently block unrelated valid starts.
     // Park only this entry but keep its original UUID and contents.
@@ -141,11 +219,11 @@ async function sendOneV1(closing) {
     legacy.set(next.id,later);
     try{const key=legacyShadow+next.id;localStorage.setItem(key,JSON.stringify(later));saved.add(key);}
     catch{emit('legacy_storage_write_failed');}
-    delayLegacy(Date.now()+minute,0);
+    await settle(Math.max(Date.now()+minute,claim?later.retryNotBefore:0),0);
     return;
   }
   const attempt=Math.min(8,tries+1);
-  delayLegacy(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
+  await settle(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
 }
 async function drainLegacy(closing) {
   if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing))return;
@@ -230,8 +308,9 @@ export function recordPlayStart(slug,options) {
 // Older modules may ignore the option and choose the legacy transport.
 Object.defineProperty(recordPlayStart,'batchOnlyProtocol',{value:1});
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
-  window.addEventListener('online',()=>pump());
+  window.addEventListener('online',()=>{pump();void recoverFallback();});
+  window.addEventListener('pageshow',()=>void recoverFallback());
   window.addEventListener('pagehide',()=>pump(true));
-  document.addEventListener('visibilitychange',()=>pump(document.visibilityState==='hidden'));
-  pump();
+  document.addEventListener('visibilitychange',()=>{pump(document.visibilityState==='hidden');if(document.visibilityState==='visible')void recoverFallback();});
+  pump();void recoverFallback();
 }

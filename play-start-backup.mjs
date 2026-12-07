@@ -1,0 +1,53 @@
+// Separate IDB journal for first localStorage access/write failures. It does
+// not send and never changes which collector owns an existing identity.
+const dbName='chameleonjp-lab-play-start-fallback-v1';
+const ask=q=>new Promise((resolve,reject)=>{q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+let opening;
+const open=()=>opening??=(async()=>{
+ const q=globalThis.indexedDB.open(dbName,1);
+ q.onupgradeneeded=()=>{q.result.createObjectStore('receipts',{keyPath:'id'});};
+ const db=await ask(q);
+ db.onversionchange=()=>{db.close();opening=undefined;};
+ return db;
+})().catch(error=>{opening=undefined;throw error;});
+async function mutate(m,work){
+ const tx=(await open()).transaction('receipts',m);
+ const done=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error??Error('fallback transaction aborted'));});
+ const value=Promise.resolve().then(()=>work(tx.objectStore('receipts'))).catch(error=>{try{tx.abort();}catch{}throw error;});
+ return (await Promise.all([value,done]))[0];
+}
+const matches=(a,b)=>a?.id===b.id&&a?.slug===b.slug&&a?.mode===b.mode&&a?.time===b.time&&a?.batch===b.batch;
+export async function saveFallback(r){
+ return mutate('readwrite',async s=>{
+  const prior=await ask(s.get(r.id));
+  if(prior)return matches(prior,r);
+  await ask(s.add(r));return true;
+ });
+}
+const throttleId='legacy-retry';
+export async function listFallback(){
+ return mutate('readonly',async s=>(await ask(s.getAll())).filter(r=>r.id!==throttleId));
+}
+export async function readLegacyRetry(){return mutate('readonly',s=>ask(s.get(throttleId)));}
+// Claim only a receipt still in the journal, in the same write transaction.
+export async function reserveLegacyRetry(row, now, due){
+ return mutate('readwrite',async s=>{
+  if(!matches(await ask(s.get(row.id)),row))return {gone:true};
+  const previous=await ask(s.get(throttleId));
+  if(previous?.due>now)return {retry:previous};
+  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};
+  await ask(s.put(value));return {claim:value};
+ });
+}
+export async function finishLegacyRetry(claim,due,attempts){
+ return mutate('readwrite',async s=>{
+  const value=await ask(s.get(throttleId));
+  if(value?.startedAt===claim.startedAt&&value?.due===claim.due)
+   await ask(s.put({...value,due,attempts}));
+ });
+}
+export async function removeFallback(r){
+ return mutate('readwrite',async s=>{
+  if(matches(await ask(s.get(r.id)),r))await ask(s.delete(r.id));
+ });
+}

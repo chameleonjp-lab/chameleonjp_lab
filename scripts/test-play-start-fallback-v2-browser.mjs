@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'playwright');
+const origin='https://chameleonjp-lab.github.io';
+const dayBefore=Date.parse('2026-12-06T14:59:59Z'), dayAfter=dayBefore+2000;
+const now=dayAfter+10;
+const records=[
+ {id:'12345678-1234-4123-8123-123456789abc',mode:'normal',startedAt:dayBefore,requireBatch:true},
+ {id:'12345678-1234-4123-8123-123456789abd',mode:'easy',startedAt:dayAfter,requireBatch:true},
+];
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+try{
+ const ctx=await browser.newContext({serviceWorkers:'block'});
+ const source=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
+ assert(source.includes('const BATCH_MODES = Object.freeze({})'));
+ const candidate=source.replace('const BATCH_MODES = Object.freeze({})',"const BATCH_MODES = Object.freeze({fixture_game:['normal','easy']})");
+ const files={'/play-start-backup.mjs':await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8'),'/play-start-batch.mjs':await readFile(new URL('../play-start-batch.mjs',import.meta.url),'utf8')};
+ const calls=[],violations=[];
+ await ctx.route('**/*',async route=>{
+   const request=route.request(),u=new URL(request.url());
+   if(u.origin!==origin){
+     if(u.pathname.endsWith('/lab_record_play_start_batch_v1')&&request.method()==='POST'){
+       const body=request.postDataJSON();calls.push(body);
+       return route.fulfill({json:{status:'accepted',accepted_total:body.p_total}});
+     }
+     violations.push([request.method(),u.pathname]);return route.abort();
+   }
+   if(u.pathname==='/favicon.ico')return route.fulfill({status:204});
+   if(u.pathname==='/on.js'||u.pathname==='/off.js')return route.fulfill({contentType:'text/javascript',body:u.pathname==='/on.js'?candidate:source});
+   if(files[u.pathname])return route.fulfill({contentType:'text/javascript',body:files[u.pathname]});
+   if(u.pathname==='/fixture')return route.fulfill({contentType:'text/html',body:'<script type="module">const q=new URLSearchParams(location.search);window.record=(await import(q.has("off")?"/off.js":"/on.js")).recordPlayStart;window.journal=()=>import("/play-start-backup.mjs").then(m=>m.listFallback());</script>'});
+   violations.push([request.method(),u.pathname]);return route.abort();
+ });
+ await ctx.addInitScript(t=>{
+   Date.now=()=>t;
+   const parameters=new URLSearchParams(location.search);
+   if(parameters.has('denied'))Object.defineProperty(window,'localStorage',{get(){throw new DOMException('unavailable','SecurityError');}});
+   if(parameters.has('offline'))Object.defineProperty(navigator,'onLine',{get:()=>false});
+ },now);
+ async function open(params){const p=await ctx.newPage();await p.goto(origin+'/fixture'+params);await p.waitForFunction(()=>window.record);return p;}
+ async function until(check,msg){for(let i=0;i<100;i++){if(await check())return;await new Promise(x=>setTimeout(x,50));}assert.fail(msg);}
+ const a=await open('?denied&offline');
+ assert.deepEqual(await a.evaluate(rows=>rows.map(row=>record('fixture_game',row)),records),[false,false]);
+ await until(async()=>await a.evaluate(async()=>(await journal()).length===2),'durable originals');
+ assert.deepEqual((await a.evaluate(()=>journal())).map(r=>[r.id,r.mode,r.time,r.batch]),records.map(r=>[r.id,r.mode,r.startedAt,true]));
+ await a.close();
+ const stale=await open('?off&denied&offline');
+ assert.deepEqual(await stale.evaluate(rows=>rows.map(row=>record('fixture_game',row)),records),[false,false]);
+ assert.equal((await stale.evaluate(()=>journal())).length,2);
+ assert.equal(calls.length,0);await stale.close();
+ const [x,y]=await Promise.all([open('?off'),open('?off')]);
+ await until(async()=>await x.evaluate(async()=>(await journal()).length===0&&localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')==='1'&&!Object.keys(localStorage).some(x=>x.startsWith('chameleonjp-lab:play-start-batch-ingress:v2:'))),'handed off');
+ await until(async()=>{
+   if(calls.length>=2)return true;
+   await Promise.all([x,y].map(page=>page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))));
+   return false;
+ },'two distinct batches');
+ assert.equal(calls.length,2);assert(calls.every(row=>row.p_total===1&&row.p_game_slug==='fixture_game'));
+ assert.deepEqual(calls.map(row=>row.p_play_day).sort(),['2026-12-06','2026-12-07']);
+ assert.equal(new Set(calls.map(row=>row.p_producer_id)).size,2);
+ assert.deepEqual(violations,[]);await ctx.close();
+ console.log('PASS: existing V2 mode receipts survive denied storage, disabled policy, two-tab handoff, both original JST dates; no V1 traffic.');
+}finally{await browser.close();}
