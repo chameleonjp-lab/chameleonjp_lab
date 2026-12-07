@@ -332,7 +332,7 @@ export function recordPlayStart(slug,options) {
 
 // Game-side journals may clear their copy only after this promise returns
 // true. This acknowledges a local transaction, never a server count.
-export async function recordPlayStartDurable(slug,options) {
+async function recordPlayStartDurable(slug,options) {
   if(typeof options?.id!=='string'||!Number.isSafeInteger(options?.startedAt))return false;
   const item=identifyStart(slug,options);
   if(!item)return false;
@@ -353,7 +353,10 @@ export async function recordPlayStartDurable(slug,options) {
 }
 // Callers must check this capability before relying on requireBatch.
 // Older modules may ignore the option and choose the legacy transport.
-Object.defineProperty(recordPlayStart,'batchOnlyProtocol',{value:1});
+Object.defineProperties(recordPlayStart,{
+  batchOnlyProtocol:{value:1},
+  durable:{value:recordPlayStartDurable},
+});
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('online',()=>{pump();void recoverFallback();});
   window.addEventListener('pageshow',()=>void recoverFallback());

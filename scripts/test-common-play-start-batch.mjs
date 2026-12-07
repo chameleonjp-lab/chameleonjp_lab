@@ -4,7 +4,6 @@ import {readFile} from 'node:fs/promises';
 const src=(await readFile(new URL('../play-start.js',import.meta.url),'utf8'))
   .replace('export const PLAY_START_DURABLE_HANDOFF','const PLAY_START_DURABLE_HANDOFF')
   .replace('export function recordPlayStart','function recordPlayStart')
-  .replace('export async function recordPlayStartDurable','async function recordPlayStartDurable')
   .replace("import('./play-start-batch.mjs')","loadMockModule()")
   +'\nglobalThis.start=recordPlayStart;globalThis.handoff=PLAY_START_DURABLE_HANDOFF;';
 const legacy='chameleonjp-lab:play-start:v1:';

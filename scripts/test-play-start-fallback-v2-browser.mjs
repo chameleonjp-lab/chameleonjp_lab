@@ -29,7 +29,7 @@ try{
    if(u.pathname==='/favicon.ico')return route.fulfill({status:204});
    if(u.pathname==='/on.js'||u.pathname==='/off.js')return route.fulfill({contentType:'text/javascript',body:u.pathname==='/on.js'?candidate:source});
    if(files[u.pathname])return route.fulfill({contentType:'text/javascript',body:files[u.pathname]});
-   if(u.pathname==='/fixture')return route.fulfill({contentType:'text/html',body:'<script type="module">const q=new URLSearchParams(location.search);const m=await import(q.has("off")?"/off.js":"/on.js");window.record=m.recordPlayStart;window.recordDurable=m.recordPlayStartDurable;window.journal=()=>import("/play-start-backup.mjs").then(m=>m.listFallback());</script>'});
+   if(u.pathname==='/fixture')return route.fulfill({contentType:'text/html',body:'<script type="module">const q=new URLSearchParams(location.search);const m=await import(q.has("off")?"/off.js":"/on.js");window.record=m.recordPlayStart;window.recordDurable=m.recordPlayStart.durable;window.journal=()=>import("/play-start-backup.mjs").then(m=>m.listFallback());</script>'});
    violations.push([request.method(),u.pathname]);return route.abort();
  });
  await ctx.addInitScript(t=>{
