@@ -279,7 +279,7 @@ function pump(closing=false) {
 }
 export const PLAY_START_DURABLE_HANDOFF = 1;
 
-export function recordPlayStart(slug,options) {
+function identifyStart(slug,options) {
   if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
   if(typeof mode!=='string'||!validSegment.test(mode))return false;
@@ -313,11 +313,43 @@ export function recordPlayStart(slug,options) {
   if(requireBatch&&!batched){
     emit('batch_handoff_deferred');return false;
   }
-  const copied=previous&&retained(id,batched)||save(previous??{id,slug,mode,time:startedAt},batched);
+  return {play:previous??{id,slug,mode,time:startedAt},previous,batched,now};
+}
+function wakeCapturedStart(batched,now){
   if(batched)alreadyUsed=true;
   else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
   pump();
+}
+
+export function recordPlayStart(slug,options) {
+  const item=identifyStart(slug,options);
+  if(!item)return false;
+  const {play,previous,batched,now}=item;
+  const copied=previous&&retained(play.id,batched)||save(play,batched);
+  wakeCapturedStart(batched,now);
   return copied;
+}
+
+// Game-side journals may clear their copy only after this promise returns
+// true. This acknowledges a local transaction, never a server count.
+export async function recordPlayStartDurable(slug,options) {
+  if(typeof options?.id!=='string'||!Number.isSafeInteger(options?.startedAt))return false;
+  const item=identifyStart(slug,options);
+  if(!item)return false;
+  const {play,batched,now}=item;
+  const receipt=backupRow(play,batched);
+  const committed=await fallbackTask(async module=>{
+    const ok=await module.saveFallback(receipt);
+    if(!ok)emit('fallback_identity_conflict');
+    return ok;
+  });
+  if(committed!==true)return false;
+  // Wait for any earlier recovery snapshot, then rescan to include this row.
+  // Do not queue an uncommitted receipt in a per-tab in-memory sender.
+  if(batched)alreadyUsed=true;
+  else if(!legacyCooldown.due)delayLegacy(now+minute,0,true);
+  void recoverFallback().then(()=>recoverFallback());
+  return true;
 }
 // Callers must check this capability before relying on requireBatch.
 // Older modules may ignore the option and choose the legacy transport.

@@ -29,7 +29,7 @@ try{
    if(u.pathname==='/favicon.ico')return route.fulfill({status:204});
    if(u.pathname==='/on.js'||u.pathname==='/off.js')return route.fulfill({contentType:'text/javascript',body:u.pathname==='/on.js'?candidate:source});
    if(files[u.pathname])return route.fulfill({contentType:'text/javascript',body:files[u.pathname]});
-   if(u.pathname==='/fixture')return route.fulfill({contentType:'text/html',body:'<script type="module">const q=new URLSearchParams(location.search);window.record=(await import(q.has("off")?"/off.js":"/on.js")).recordPlayStart;window.journal=()=>import("/play-start-backup.mjs").then(m=>m.listFallback());</script>'});
+   if(u.pathname==='/fixture')return route.fulfill({contentType:'text/html',body:'<script type="module">const q=new URLSearchParams(location.search);const m=await import(q.has("off")?"/off.js":"/on.js");window.record=m.recordPlayStart;window.recordDurable=m.recordPlayStartDurable;window.journal=()=>import("/play-start-backup.mjs").then(m=>m.listFallback());</script>'});
    violations.push([request.method(),u.pathname]);return route.abort();
  });
  await ctx.addInitScript(t=>{
@@ -42,7 +42,7 @@ try{
      // open. The separate persistent test keeps that DB available throughout.
      const originalOpen=indexedDB.open.bind(indexedDB);
      indexedDB.open=(name,...args)=>{
-       if(name==='chameleonjp-lab-play-start-batch-v2')throw new DOMException('fixture unavailable','UnknownError');
+       if(parameters.has('both-db-fail')||name==='chameleonjp-lab-play-start-batch-v2')throw new DOMException('fixture unavailable','UnknownError');
        return originalOpen(name,...args);
      };
    }
@@ -68,6 +68,20 @@ try{
  assert.equal(calls.length,2);assert(calls.every(row=>row.p_total===1&&row.p_game_slug==='fixture_game'));
  assert.deepEqual(calls.map(row=>row.p_play_day).sort(),['2026-12-06','2026-12-07']);
  assert.equal(new Set(calls.map(row=>row.p_producer_id)).size,2);
+ // Separate browser tabs use the actual fallback transaction as the arbiter.
+ const [journalA,journalB]=await Promise.all([open('?denied&offline'),open('?denied&offline')]);
+ const handoff={...records[0],id:'12345678-1234-4123-8123-123456789ac1'};
+ const outcomes=await Promise.all([journalA,journalB].map((page,i)=>page.evaluate(([r,i])=>
+   window.recordDurable('fixture_game',{...r,startedAt:r.startedAt+i}),[handoff,i])));
+ assert.equal(outcomes.filter(Boolean).length,1,'two incompatible receipts cannot both be acknowledged');
+ const winner=outcomes.indexOf(true);
+ assert.deepEqual((await journalA.evaluate(()=>journal())).filter(x=>x.id===handoff.id),
+   [{id:handoff.id,slug:'fixture_game',mode:handoff.mode,time:handoff.startedAt+winner,batch:true}]);
+ assert.equal(await journalA.evaluate(r=>window.recordDurable('fixture_game',r),{...handoff,startedAt:handoff.startedAt+winner}),true);
+ assert.equal((await journalA.evaluate(()=>journal())).filter(x=>x.id===handoff.id).length,1);
+ const unusable=await open('?denied&offline&both-db-fail');
+ assert.equal(await unusable.evaluate(r=>window.recordDurable('fixture_game',r),{...handoff,id:'12345678-1234-4123-8123-123456789ac2'}),false);
+ assert.equal(calls.length,2,'a local acceptance is not a network receipt');
  assert.deepEqual(violations,[]);await ctx.close();
  console.log('PASS: existing V2 mode receipts survive denied storage, disabled policy, two-tab handoff, both original JST dates; no V1 traffic.');
 }finally{await browser.close();}
