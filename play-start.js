@@ -20,6 +20,7 @@ let alreadyUsed = false;
 let legacyBusy = false;
 let batchBusy;
 let batchInstance;
+let batchImportAttempt=0;
 let timer;
 let ingressRetryAt = 0;
 let failures = 0;
@@ -266,7 +267,11 @@ async function drainBatch(closing) {
   if(batchBusy||(!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return batchBusy;
   batchBusy=(async()=>{
     if(!batchInstance){
-      const {startPlayBatchInBrowser}=await import('./play-start-batch.mjs');
+      let mod;
+      try {
+        mod=await (batchImportAttempt===0?import('./play-start-batch.mjs'):import('./play-start-batch.mjs?retry='+batchImportAttempt));
+      } catch(e) {batchImportAttempt++;throw e;}
+      const {startPlayBatchInBrowser}=mod;
       batchInstance=startPlayBatchInBrowser({window,endpoint:path+'lab_record_play_start_batch_v1',publishableKey,report:({code})=>emit(code)});
     }
     for(const play of [...ingress.values()]){
