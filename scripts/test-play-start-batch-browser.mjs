@@ -106,6 +106,23 @@ try {
   const afterMidnight=await claim(a,now+60_000,'midnight-next',true);
   assert.equal(afterMidnight.day,'2026-12-08');
   assert.equal(afterMidnight.producer,beforeMidnight.producer);
+  await settle(a,afterMidnight,now+60_001,{status:'accepted',acceptedTotal:1});
+  const stalled = (p,id,t) => p.evaluate(([id,t])=>queue.append('retry_fixture',id,t),[id,t]);
+  assert.equal(await stalled(a,'retry-before-midnight',now),true);
+  const backoff=await claim(a,now,'retry-initial',true);
+  assert.equal(backoff.day,'2026-12-07');
+  await settle(a,backoff,now,{status:'retry',retryAfterSeconds:123});
+  assert.equal(await stalled(b,'retry-after-midnight',now+20_000),true);
+  await b.close();b=await page();await setup(b);
+  assert.equal(await claim(b,now+122_999,'reopen-retry',true),null,'reopening on another day cannot bypass server backoff');
+  const next=await claim(b,now+123_000,'retry-at-boundary',true);
+  assert.equal(next.day,'2026-12-08');
+  assert.equal(next.producer,backoff.producer);
+  await settle(b,next,now+123_001,{status:'accepted',acceptedTotal:1});
+  const retained=await claim(b,now+183_001,'older-day-retained',true);
+  assert.equal(retained.key,backoff.key);
+  assert.equal(retained.total,1);
+  await settle(b,retained,now+183_002,{status:'accepted',acceptedTotal:1});
   const diagnosis = await a.evaluate(async () => {
     const reqs=[];
     const mock = (status, body, retryAfter) => async (_url,options) => {
