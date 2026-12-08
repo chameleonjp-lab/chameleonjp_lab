@@ -139,3 +139,31 @@
 |パリパリ #28|[`4631dcf67d6a`](https://github.com/chameleonjp-lab/paripari/commit/4631dcf67d6a54c314cca9e1e33cca07ea58859d)|保存制限中のホーム再訪で控えを再開。マージ後検査と配備成功。 [Actions](https://github.com/chameleonjp-lab/paripari/actions/runs/47837390884)|
 
 Pages配備の成功は新方式の本番受理を意味しない。共通の許可リストは空のまま。Supabaseの本番読み取り・新方式有効化・試験送信・iPhone実機検証は行っていない。
+
+## 2026-12-08 12:40 JST追記：専用開始経路の現行版と配備確認
+
+対象は既存の専用経路から6作品。配備成功は該当コードのGitHub Pages配備であり、新方式の本番受理・有効化ではない。公開フラグは当該ジョブのログで確認した時点の状態。配備ジョブがない作品は公開済みコードとの差を別途照合する。
+
+|作品|照合範囲|固定マージ版|公開検査|検査で守った境界|
+|---|---|---|---|---|
+|サバサバ|通常・無限|[PR #71](https://github.com/chameleonjp-lab/sabasaba/pull/71)・[`df975be6006c`](https://github.com/chameleonjp-lab/sabasaba/commit/df975be6006c7f8dbc5f5bbd1adb89f2239418bb)|[配備成功](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47940920252)|隔離で片方の60秒間隔・他方への非波及を確認。現行通算と期間別を維持。|
+|イヌボー|匿名開始・名前付きへの引継ぎ|[PR #51](https://github.com/chameleonjp-lab/inubo/pull/51)・[`5905071f6ae0`](https://github.com/chameleonjp-lab/inubo/commit/5905071f6ae0556b9874ca145ccb89b87d782d80)|[配備成功](https://github.com/chameleonjp-lab/inubo/actions/runs/47867242719)|壊れた端末控えと後続の正常2件を分離。名前付き登録と別経路。|
+|カメレオる|通常・タイムアタック|[PR #62](https://github.com/chameleonjp-lab/chameleol/pull/62)・[`8e682cc13cf6`](https://github.com/chameleonjp-lab/chameleol/commit/8e682cc13cf6fbc86adc0aa9f545ff4590c9f277)|[CI成功、当該版の配備ジョブなし](https://github.com/chameleonjp-lab/chameleol/actions/runs/47916941695)|片方の保存先無効でも他方を処理。月間人気と全体集計の範囲は別。|
+|イカゲット|釣り・捌き・料理|[PR #21](https://github.com/chameleonjp-lab/ikagetto/pull/21)・[`daae34201f0f`](https://github.com/chameleonjp-lab/ikagetto/commit/daae34201f0f7f73b37365e110f63baed05425a9)|[CI成功、公開フラグ未設定で配備未実行](https://github.com/chameleonjp-lab/ikagetto/actions/runs/47945575195)|端末終了でも60秒を守る。実験場の通算は釣りのみ。|
+|ジャングルジム鬼ごっこ|通常・難しい・鬼ハード|[PR #17](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/17)・[`335b795eef9c`](https://github.com/chameleonjp-lab/junglegym_onigokko/commit/335b795eef9caa8c96db66bd228c2be79748f16a)|[CI成功、公開フラグ未設定で配備未実行](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/47945559554)|端末終了と名前付き結果に必要な既存の開始受付確認を区別。|
+|メジェド神は守ってる|匿名開始・名前付き開始と結果|[PR #24](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/24)・[`4a23c0e18799`](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/commit/4a23c0e18799d4612ae55b7de1e7b93df1c4d019)|[配備成功](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/47949978573)|受理直後に別タブで終了しても次の送信を前倒ししない。名前付き結果の照合は維持。|
+
+共通側 [#154](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/154) は固定 `b42b0730d0671fdd284f5dd085df2539e555e117` の検査とPages配備が成功。送信箱の再開保全のみ。本番許可リストは空。実機・本番の既存受理構成・合計差は未確認。復旧後の照合まで本番設定とデータは変えない。
+
+### 端末の開始控えを受け渡す経路
+
+次の6作品は開始控えの復旧修正が配備済み。モードの受入範囲が一部に限られる場合は、その範囲以外を検証済みとしない。日別受理・名前付き結果・本番集計の有効化は配備とは別。
+
+|作品|固定マージ版|配備の根拠|確認内容|
+|---|---|---|---|
+|ハナビン|[#77](https://github.com/chameleonjp-lab/hanabin/pull/77)・[`076e11589e37`](https://github.com/chameleonjp-lab/hanabin/commit/076e11589e37283d22f4527194c98ebf4c712656)|[配備成功](https://github.com/chameleonjp-lab/hanabin/actions/runs/47966142197)|終了・復帰後、失敗済み取得を次の再開イベントで再試行。公開後の動作検査まで成功。|
+|サイスピ|[#22](https://github.com/chameleonjp-lab/saisupi/pull/22)・[`f4745e14ea75`](https://github.com/chameleonjp-lab/saisupi/commit/f4745e14ea75c4e9050b4409c62152bf2c1e433c)|[配備成功](https://github.com/chameleonjp-lab/saisupi/actions/runs/47963596913)|通常の再訪で開始控え復帰。|
+|マス目ん|[#79](https://github.com/chameleonjp-lab/masumen/pull/79)・[`af24fb43dae6`](https://github.com/chameleonjp-lab/masumen/commit/af24fb43dae6b85264c54466b547f170d85c43a8)|[配備成功](https://github.com/chameleonjp-lab/masumen/actions/runs/47963609826)|既存の開始ID・元日時を維持。|
+|カコマレ|[#49](https://github.com/chameleonjp-lab/kakomare/pull/49)・[`ef9360ddf8d2`](https://github.com/chameleonjp-lab/kakomare/commit/ef9360ddf8d2b6898c560095731732099324bdbc)|[配備成功](https://github.com/chameleonjp-lab/kakomare/actions/runs/47963623030)|既存受付への二重送信を増やさず続行。|
+|Galaxy Shark|[#19](https://github.com/chameleonjp-lab/galaxy_shark/pull/19)・[`b9a1623265a9`](https://github.com/chameleonjp-lab/galaxy_shark/commit/b9a1623265a992d8a0a5f8efbddf2825d579d2b1)|[配備成功](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/47959133474)|保存拒否時のIndexedDBと2タブを隔離検証。|
+|リキッドリバーシ|[#36](https://github.com/chameleonjp-lab/liquid_reversi/pull/36)・[`c4026cc64f5c`](https://github.com/chameleonjp-lab/liquid_reversi/commit/c4026cc64f5ca48aa08ee18a9e4a9c9c96432cc1)|[配備成功](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/47967940515)|CPU・端末内2人戦の候補のみ。オンラインの既存ホスト開始は変更なし。公開後動作検査成功。|
