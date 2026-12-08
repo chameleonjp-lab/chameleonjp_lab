@@ -212,10 +212,10 @@ Lab本人マージ済み [`37c0307`](https://github.com/chameleonjp-lab/chameleo
 | ツナワタル：旧記録保留と後続送信 [#28](https://github.com/chameleonjp-lab/tsunawataru/pull/28) | `5ee0fb328adbb554e4438d7c03cab895453d11fe`（mainへマージ） | [48065806584](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/48065806584)：検査・Pages・公開版動作合格。 |
 | メジェド：旧記録保留と送信間隔維持 [#26](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/26) | `0a3e2abd45819f7f3f55cb67db2b468860e27a3f`（mainへマージ） | [48076247978](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48076247978)：検査・Pages成功。 |
 | イカゲット：釣り・解体・調理、別タブ受理後に結果を再開 [#22](https://github.com/chameleonjp-lab/ikagetto/pull/22) | `7401b505b6499121697611ee7f5c9d4f4b7129a7`（gh-pagesへマージ） | [48070921950](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48070921950)：検査合格、公開フラグが空でPagesはスキップ。 |
-| ジャングルジム鬼ごっこ：通常・ハード・鬼ハード、本来の開始だけ結果を送信 [#18](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/18) | `430b5162ed15f5889693113d1a277c36ac8395e5`（gh-pagesへマージ） | [48082567585](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48082567585)：検査合格、公開フラグが空でPagesはスキップ。 |
+| ジャングルジム鬼ごっこ：通常・ハード・鬼ハード、期間外と明示された開始の結果は送信せず記録を保持 [#18](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/18) | `430b5162ed15f5889693113d1a277c36ac8395e5`（gh-pagesへマージ） | [48082567585](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48082567585)：検査合格、公開フラグが空でPagesはスキップ。 |
 | リキッドリバーシ：CPU・端末内2人戦の保留発見 [#37](https://github.com/chameleonjp-lab/liquid_reversi/pull/37) | `2205ad2234e4579951d12565706196d71510ae2d`（未マージ） | [48084030642](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48084030642)：最新PRの検査中。隔離Chromiumでは端末保存制限、部品503、元JST日での再送を確認済み。オンラインは旧経路のまま。 |
 | お年玉チンチロ：別タブの競合を含む旧開始記録 [#15](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/15) | `6f57eb08737eae84faece4fc6e87b06978886c66`（mainへマージ） | [48050756542](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48050756542)：検査・Pages成功。 |
 
 - 本番Supabase、開始回数の表示、名前付きスコアの実受理、iPhone実機は未検証。現在の新方式は有効化しない。
-- 配備スキップを成功または配備失敗と扱わない。イカゲット・ジャングルジムは既存の公開判定を維持。公開設定は今回の台帳更新では変更しない。
+- 配備スキップを成功または配備失敗と扱わない。イカゲット・ジャングルジムは既存の公開判定を維持。公開設定の有効化は別判断。既存運用とリポジトリ変数を本人が照合し、認められた公開フローで同じコミットの公開ジョブが成功して初めて配備済みとする。
 - メジェド・ツナワタル・ジャングルジムの開始回数の切替では、先に診断付き専用受付の適用済み定義と停止を照合し、端末側の有効化は別変更で行う。期間外の記録、識別子衝突、受理済み記録を別々に扱う。
