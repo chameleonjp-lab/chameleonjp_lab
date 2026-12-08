@@ -20,7 +20,7 @@ let alreadyUsed = false;
 let legacyBusy = false;
 let batchBusy;
 let batchInstance;
-let batchImportAttempt=0;
+let batchImportAttempt=0, batchImportTimer;
 let timer;
 let ingressRetryAt = 0;
 let failures = 0;
@@ -270,6 +270,7 @@ async function drainLegacy(closing) {
 }
 async function drainBatch(closing) {
   if(batchBusy||(!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return batchBusy;
+  clearTimeout(batchImportTimer);
   batchBusy=(async()=>{
     if(!batchInstance){
       let mod;
@@ -297,7 +298,12 @@ async function drainBatch(closing) {
     ingressRetryAt=0;failures=0;
   })().catch(()=>{
     failures=Math.min(8,failures+1);
-    ingressRetryAt=Date.now()+backoff(failures,15_000);
+    const wait=backoff(failures,15_000);
+    ingressRetryAt=Date.now()+wait;
+    // A returning tab can have an existing outbox but no ingress rows to
+    // keep the general pump alive. Retry loading its sender, not a new start.
+    if(!batchInstance&&batchImportAttempt>0&&batchImportAttempt<=3)
+      batchImportTimer=setTimeout(()=>void drainBatch(false),wait);
     emit('batch_ingress_deferred');
   }).finally(()=>{batchBusy=undefined;});
   return batchBusy;
