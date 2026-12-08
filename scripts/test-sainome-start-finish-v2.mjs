@@ -98,8 +98,31 @@ test('actual Sainome legacy procedures and exact v2 receipts coexist',async()=>{
   await db.exec('set role anon');
   try { await assert.rejects(q('select * from private.sainome_start_receipts_v2'),/permission denied/); }
   finally { await db.exec('reset role'); }
+  const diagnosticSql=await read('../docs/chameleonjp-lab/sql/sainome-rollout-diagnostic-v2.sql');
+  await assert.rejects(db.exec(diagnosticSql),/acceptance must be off/);
+  await db.exec('rollback');
   assert.equal((await q('select private.set_sainome_start_accepting_v2(false) as ok')).ok,true);
+  const acl=() => q("select proacl::text as acl from pg_proc where oid='public.sainome_start_batch_v2(uuid,bigint,uuid[],text[],date[])'::regprocedure");
+  const aclBefore=await acl();
+  await db.exec(diagnosticSql);
+  assert.deepEqual(await acl(),aclBefore);
+  await assert.rejects(db.exec(diagnosticSql),/Unexpected Sainome v2 receiver body/);
+  await db.exec('rollback');
+
   assert.equal((await send(producer,5,[id(12)],[null],[today])).status,'disabled');
   assert.equal((await end(producer,absent,id(24),0)).accepted,true); // recorded results can drain during rollback
+  assert.equal((await q('select private.set_sainome_start_accepting_v2(true) as ok')).ok,true);
+  await db.exec("update private.sainome_start_policy_v2 set first_play_day=(now() at time zone 'Asia/Tokyo')::date");
+  const mixed=await send(producer,5,[id(32),id(31)],['Later','Old'],[today,yesterday]);
+  assert.deepEqual(mixed,{status:'invalid',reason:'before_rollout',accepted_through:4,rejected_slot:6,first_play_day:today});
+  const overlap=await send(producer,4,[absent,id(31)],['Retire','Old'],[today,yesterday]);
+  assert.deepEqual(overlap,{...mixed,rejected_slot:5});
+  const conflict=await send(producer,5,[A],['Same'],[yesterday]);
+  assert.equal(conflict.reason,'receipt_conflict');
+  assert.equal('rejected_slot' in conflict,false);
+  assert.equal((await q("select count(*)::int as n from private.sainome_start_receipts_v2")).n,4);
+  assert.equal((await q("select acknowledged::int as n from private.sainome_start_cursor_v2 where producer_id=$1",[producer])).n,4);
+  assert.deepEqual(await end(producer,A,id(20),500),first);
+
  } finally {await db.close();}
 });
