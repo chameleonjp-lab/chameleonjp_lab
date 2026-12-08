@@ -200,20 +200,43 @@ export async function sendCumulativePlay({fetch, endpoint, publishableKey}, row)
 
 export function createPlayBatchSender({store, send, now = Date.now, uuid, random = Math.random,
                                         online = () => true, report = () => {}}) {
-  let run;
-  async function flush(flushEarly = false) {
-    if (run || !online()) return run;
+  let run, closePending = false, closeInFlight = false;
+  async function drain(flushEarly) {
+    const owner = uuid();
+    for (let i=0; i < (flushEarly ? 1 : 4); i++) {
+      const row = await store.claim(now(), owner, flushEarly);
+      if (!row) break;
+      let result;
+      try { result = await send(row); }
+      catch { result = {status:'retry'}; }
+      await store.settle(row, now(), result, random);
+      // If the document is closing, don't spend time on more regular buckets.
+      if (closePending) break;
+    }
+  }
+  function flush(flushEarly = false) {
+    if (!online()) return run;
+    if (run) {
+      if (flushEarly && !closeInFlight) closePending = true;
+      return run;
+    }
+    closeInFlight = flushEarly;
     run = (async () => {
-      const owner = uuid();
-      for (let i=0; i < (flushEarly ? 1 : 4); i++) {
-        const row = await store.claim(now(), owner, flushEarly);
-        if (!row) break;
-        let result;
-        try { result = await send(row); }
-        catch { result = {status:'retry'}; }
-        await store.settle(row, now(), result, random);
+      try {
+        try { await drain(flushEarly); }
+        catch (error) { report({code:'outbox_flush_failed', error}); }
+        if (closePending && online()) {
+          closePending = false;
+          closeInFlight = true;
+          await drain(true);
+        }
+      } catch (error) {
+        report({code:'outbox_flush_failed', error});
+      } finally {
+        closePending = closeInFlight = false;
+        run = undefined;
       }
-    })().catch(error => report({code:'outbox_flush_failed', error})).finally(() => { run = undefined; });
+    })();
     return run;
   }
   return {
