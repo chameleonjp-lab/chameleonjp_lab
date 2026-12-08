@@ -1,9 +1,14 @@
 -- Add diagnostics without changing the original RPC name, arguments or rejection reason.
 -- Apply only after the original Tsunawataru browser batch receiver and contract are verified.
 begin;
+set local lock_timeout='100ms';
 do $guard$
 declare current_hash text;
 begin
+  perform 1 from private.lab_counted_start_modes_v1 where game_slug='tsunawataru' for update nowait;
+  if not found or not exists(select from private.tsunawataru_batch_policy_v1 where singleton and not accepting) then
+    raise exception 'Tsunawataru batch receiver must be disabled before migration';
+  end if;
   select pg_catalog.md5(prosrc) into current_hash from pg_catalog.pg_proc
   where oid=pg_catalog.to_regprocedure('public.tsunawataru_start_batch_v1(uuid,bigint,uuid[],date[])');
   if current_hash is null or current_hash not in ('09db11ba48e9b38dea1a266d7f7f8b8d','a551dec933d3a0afa5d8807207a85b96') then

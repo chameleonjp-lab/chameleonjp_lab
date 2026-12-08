@@ -52,6 +52,9 @@ test('Tsunawataru guest RPC keeps v1, dedups canonical reception and reserves le
   assert.equal((await bulk(700,1,[1])).status,'disabled');
   assert.equal(await count('lab_counted_starts_v1'),0);
   await scalar('select private.set_tsunawataru_batch_v1(true)');
+  await assert.rejects(db.exec(diagnostics), /must be disabled/);
+  await db.exec('rollback');
+  assert.equal(await scalar('select accepting from private.tsunawataru_batch_policy_v1'),true);
   // Use the preceding day as a rollout boundary to verify delayed historical ownership.
   await db.query('update private.tsunawataru_batch_policy_v1 set first_play_day=$1',[yesterday]);
   assert.equal((await bulk(700,2,[2])).reason,'missing_prefix');
