@@ -115,6 +115,12 @@ for(let i=0;i<15;i++)assert.equal(await p.evaluate(([id,at])=>window.keep('lab_f
 assert.deepEqual(calls,['']);
 await p.evaluate(()=>{window.offsetMs=5000;});
 assert.equal(await p.evaluate(([id,at])=>window.keep('lab_fixture',{id,startedAt:at,legacyOwned:true}),[id,at]),true,'same tab must reload shared backup after network recovery');
+const stored=await p.waitForFunction(id=>{
+  const raw=localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id);
+  return raw&&JSON.parse(raw);
+},id).then(handle=>handle.jsonValue());
+assert.deepEqual([stored.id,stored.time,stored.slug],[id,at,'lab_fixture']);
+assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('chameleonjp-lab:play-start-batch-ingress:'))),false);
 assert.deepEqual(calls,['','?retry=1']);
 assert.deepEqual(blocks,[]);
 console.log('PASS cached failure recovered, requests:',calls.join(','));
