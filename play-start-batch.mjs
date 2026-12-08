@@ -107,26 +107,36 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
       return row.terminal ? {status:'terminal'} : {status:'pending'};
     },
     async claim(now, owner, flushEarly) {
-      return transaction(await db(), ['buckets'], async tx => {
-        const store = tx.objectStore('buckets');
+      return transaction(await db(), ['buckets','meta'], async tx => {
+        const store = tx.objectStore('buckets'), meta = tx.objectStore('meta');
         const rows = await req(store.index('due').getAll(IDBKeyRange.upperBound(flushEarly ? ACTIVE - 1 : now)));
-        const row = rows.find(x => x.total > x.ack && !x.terminal
-          && (!x.leaseUntil || x.leaseUntil <= now)
-          && (x.due <= now || (flushEarly && !x.attempts)));
-        if (!row) return null;
-        row.leaseOwner = owner;
-        row.leaseUntil = now + LEASE;
-        await req(store.put(row));
-        return row;
+        const pacing = new Map();
+        for (const row of rows) {
+          if (row.total <= row.ack || row.terminal || row.leaseUntil > now ||
+              (row.due > now && !(flushEarly && !row.attempts))) continue;
+          const key = JSON.stringify(['pacing', row.slug, row.mode]);
+          if (!pacing.has(key)) pacing.set(key, await req(meta.get(key)));
+          const meter = pacing.get(key);
+          if (meter?.due > now || meter?.leaseUntil > now) continue;
+          row.leaseOwner = owner;
+          row.leaseUntil = now + LEASE;
+          await req(store.put(row));
+          await req(meta.put({due:meter?.due??0,leaseOwner:owner,leaseUntil:row.leaseUntil,bucket:row.key},key));
+          return row;
+        }
+        return null;
       });
     },
     async settle(sent, current, outcome, random) {
-      return transaction(await db(), ['buckets'], async tx => {
-        const store = tx.objectStore('buckets');
+      return transaction(await db(), ['buckets','meta'], async tx => {
+        const store = tx.objectStore('buckets'), meta = tx.objectStore('meta');
         const row = await req(store.get(sent.key));
         if (!row || !sent.leaseOwner || row.leaseOwner !== sent.leaseOwner ||
             row.producer!==sent.producer || row.slug!==sent.slug || row.mode!==sent.mode || row.day!==sent.day ||
             !Number.isSafeInteger(sent.total) || sent.total<1 || sent.total>row.total) return;
+        const key = JSON.stringify(['pacing', row.slug, row.mode]);
+        const meter = await req(meta.get(key));
+        if (!meter || meter.leaseOwner!==sent.leaseOwner || meter.bucket!==sent.key) return;
         delete row.leaseOwner;
         row.leaseUntil = 0;
         if (outcome.status === 'accepted' && outcome.acceptedTotal >= row.ack
@@ -148,6 +158,10 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
           row.due = nextRetryAt(current, row.attempts, outcome.retryAfterSeconds, random);
         }
         await req(store.put(row));
+        // The next day uses a different bucket but the same game/mode sender.
+        // Keep first-close sending, not repeated close sends after a response.
+        const retryAt = row.terminal || row.due===ACTIVE ? 0 : row.due;
+        await req(meta.put({due:Math.max(meter.due,current+MINUTE,retryAt)},key));
       });
     },
   };
@@ -236,3 +250,4 @@ export function startPlayBatchInBrowser({window, endpoint, publishableKey, repor
     },
   };
 }
+
