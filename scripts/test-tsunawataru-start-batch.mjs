@@ -31,6 +31,9 @@ test('Tsunawataru guest RPC keeps v1, dedups canonical reception and reserves le
   const finishSig='lab_ranking_private.tsunawataru_finish_v1(uuid,uuid,integer,text)';
   const original=[await body(startSig),await body(finishSig)];
   await db.exec(await docs('tsunawataru-start-batch-v1.sql'));
+  const diagnostics=await docs('tsunawataru-start-batch-v1-diagnostics.sql');
+  await db.exec(diagnostics);
+  await db.exec(diagnostics); // Reapplying the same version leaves all data/roles intact.
   assert.deepEqual([await body(startSig),await body(finishSig)],original);
   const day=await scalar("select ((statement_timestamp() at time zone 'Asia/Tokyo')::date)::text");
   const yesterday=await scalar("select (((statement_timestamp() at time zone 'Asia/Tokyo')::date)-1)::text");
@@ -49,6 +52,9 @@ test('Tsunawataru guest RPC keeps v1, dedups canonical reception and reserves le
   assert.equal((await bulk(700,1,[1])).status,'disabled');
   assert.equal(await count('lab_counted_starts_v1'),0);
   await scalar('select private.set_tsunawataru_batch_v1(true)');
+  await assert.rejects(db.exec(diagnostics), /must be disabled/);
+  await db.exec('rollback');
+  assert.equal(await scalar('select accepting from private.tsunawataru_batch_policy_v1'),true);
   // Use the preceding day as a rollout boundary to verify delayed historical ownership.
   await db.query('update private.tsunawataru_batch_policy_v1 set first_play_day=$1',[yesterday]);
   assert.equal((await bulk(700,2,[2])).reason,'missing_prefix');
@@ -58,7 +64,11 @@ test('Tsunawataru guest RPC keeps v1, dedups canonical reception and reserves le
   assert.equal(await start(21,31,'named player'),true);
   const readNamed=()=>scalar('select started_at::text from private.tsunawataru_named_runs_v1 where play_id=$1',[uid(21)]);
   const startTime=await readNamed();
-  assert.equal((await bulk(700,1,[21])).reason,'receipt_conflict_or_day_before_rollout');
+  assert.deepEqual(await bulk(700,1,[21]), {status:'invalid',reason:'receipt_conflict_or_day_before_rollout',
+   rejection_kind:'receipt_conflict',rejected_slot:1,accepted_through:0});
+  assert.deepEqual(await bulk(700,1,[97,98],[day,'2000-01-01']), {status:'invalid',reason:'receipt_conflict_or_day_before_rollout',
+   rejection_kind:'day_before_rollout',rejected_slot:2,accepted_through:0});
+  assert.equal(await scalar('select count(*)::int from private.lab_counted_starts_v1 where play_id=$1',[uid(97)]),0);
   assert.equal(await finish(21,32,0),false);
   assert.equal(await finish(21,31,100000000),false);
   assert.equal(await finish(21,31,0),true);
@@ -66,7 +76,7 @@ test('Tsunawataru guest RPC keeps v1, dedups canonical reception and reserves le
   assert.equal((await bulk(700,1,[20,1],[yesterday,yesterday])).accepted_through,2);
   assert.equal((await bulk(700,1,[20],[yesterday])).accepted_through,1);
   assert.equal((await bulk(700,2,[1],[day])).reason,'slot_conflict');
-  assert.equal((await bulk(701,1,[1],[day])).reason,'receipt_conflict_or_day_before_rollout');
+  assert.equal((await bulk(701,1,[1],[day])).rejection_kind,'receipt_conflict');
   assert.equal((await bulk(701,1,[1],[yesterday])).accepted_through,1);
   assert.equal(await count('lab_counted_starts_v1'),3);
   assert.equal(await count('lab_start_receipt_jst_v1'),1);
