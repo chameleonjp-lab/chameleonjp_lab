@@ -173,3 +173,8 @@ Pages配備の成功は新方式の本番受理を意味しない。共通の許
 - サイスピ [#24](https://github.com/chameleonjp-lab/saisupi/pull/24) は `5fe6dac01ac96ecb70c2894e0bceea6d6da74273` の [CI・Pages](https://github.com/chameleonjp-lab/saisupi/actions/runs/47994251169) が成功。専用起動で新方式はOFF。
 - 保存先の片方を読めない場合、同一IDが別経路に残っていないか確認できるまで引き渡しを保留する修正：[サイスピ #25](https://github.com/chameleonjp-lab/saisupi/pull/25) [7bdd4daのCI](https://github.com/chameleonjp-lab/saisupi/actions/runs/47996692755)、[マス目ん #80](https://github.com/chameleonjp-lab/masumen/pull/80) [9486deaの検査](https://github.com/chameleonjp-lab/masumen/actions/runs/47995304115)、[カコマレ #50](https://github.com/chameleonjp-lab/kakomare/pull/50) [adcf370のCI](https://github.com/chameleonjp-lab/kakomare/actions/runs/47995301010)。いずれもこの照合時点では未マージ。隔離環境で元ID・開始日時の保全を確認。本番受理・iPhone実機は未確認。
 - 通常CIの配備スキップだけでは未公開と判定できない。固定SHAに一致する別のPages実行をブランチ単位で探し、build・deploy・reportの各ジョブを確認する。配備ジョブ成功だけで、本番Supabaseの登録・受理・集計一致は合格にしない。
+
+### 同じ判定で照合した別の2作品（15:05 JST）
+
+- ゴリラ豪雨 [#24](https://github.com/chameleonjp-lab/goriragouu/pull/24) の固定 `c14e23a50dd76a9960b49286c109ef32f9ce3f89` は、[Actions側の公開ジョブ](https://github.com/chameleonjp-lab/goriragouu/actions/runs/47916903142) が版確認で失敗し、同じSHAの[ブランチ側Pages](https://github.com/chameleonjp-lab/goriragouu/actions/runs/47916899552) はbuild・deploy・report成功。Actions側の失敗は解消扱いにしない。公開方法・検査は変更していない。
+- 尊厳を賭けようか3 [#45](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/45) の固定 `0044c4ee7af6c23ee24193aedd4ea23fcb5a5683` は通常CI成功。 [公開ワークフロー](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47916983936) はWebKit導入で取り消され、対戦サーバー確認・配備は未実行。別の成功した同一SHAの配備も確認できていない。再実行には本番への確認を含むため、復旧後に既存の検査手順で確認する。公開検査を外したり本番に試験データを送ったりしない。
