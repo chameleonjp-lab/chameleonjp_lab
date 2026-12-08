@@ -40,6 +40,34 @@ const settle = (p,row,t,outcome) => p.evaluate(([row,t,outcome])=>queue.settle(r
 try {
   [a,b]=await Promise.all([page(),page()]);
   await Promise.all([setup(a),setup(b)]);
+  // Read a regular IndexedDB snapshot before the bucket is due, then hold
+  // the response as pagehide and visibilitychange arrive in the same tab.
+  const closeRace = await a.evaluate(async now=>{
+    const start=m.createIndexedPlayOutbox({indexedDB,uuid,dbName:'close-while-read'});
+    await start.append('liquid_reversi','close-overlap',now);
+    const claims=[],posted=[];
+    let announce,unblock;
+    const started=new Promise(resolve=>{announce=resolve;});
+    const hold=new Promise(resolve=>{unblock=resolve;});
+    const store={...start,async claim(current, owner, early){
+      claims.push(early);
+      const row=await start.claim(current,owner,early);
+      if(claims.length===1){announce();await hold;}
+      return row;
+    }};
+    const sender=m.createPlayBatchSender({store,uuid,now:()=>now+1000,
+      send:async row=>{posted.push([row.total,row.day]);return {status:'accepted',acceptedTotal:row.total};}});
+    const normal=sender.flush();
+    await started;
+    const hide=sender.flush(true), visibility=sender.flush(true);
+    unblock();
+    await Promise.all([normal,hide,visibility]);
+    await sender.flush(true);
+    return {claims,posted};
+  },now);
+  assert.deepEqual(closeRace.claims,[false,true,true],'overlapping close signals coalesce; manual second close keeps existing pacing');
+  assert.deepEqual(closeRace.posted,[[1,'2026-12-07']],'exactly the original pending total and JST day are sent');
+
   const first = await Promise.all([append(a,'same-match'),append(b,'same-match'),append(a,'solo-2')]);
   assert.equal(first.filter(Boolean).length,2,'cross-tab same start increments once');
   assert.equal(await a.evaluate(now=>queue.append('another-mode','same-match',now),now),false,'same global start cannot count again through a mode alias');
