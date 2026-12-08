@@ -180,3 +180,24 @@ Lab本人マージ済み [`37c0307`](https://github.com/chameleonjp-lab/chameleo
 - 旧共通のPOSTは開始IDとゲームだけを送る。元時刻は端末に保つが、既存の集計日は書き換えない。新方式では元のJST開始日を送る。順位に開始IDが必要な方式は既存の証明・時刻と集計日を別に扱う。
 - 現行コード `37c0307` の隔離ChromiumとPostgreSQLでは、旧受付の受理後の応答喪失2回・画面の閉じ直し・再送後も2開始が2件のまま。回帰試験は [#133](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/133)。一つのブラウザ内で複数タブを確認した結果であり、復旧時に全端末の再送が集中しない保証ではない。
 - 受付・台帳・日別読取の現物を照合できてから試験済みの1ゲーム・1モードで開始する。既存ログで回復・混雑・滞留を観察し、手動の試験記録は本番に送らない。異常時は新規の新方式への割当だけ止め、旧受付と既に割当済みの記録の排出、既存の読取を維持する。
+
+## 2026-12-08 19:00 JST追記：旧保留の配備と直近の修正を分離
+
+上の表は記載当時の状態。以下4件はそれぞれのPRのマージ先・固定コミットで、コード検査に加えて公開ジョブも成功したことをGitHub Actionsで確認した。本番DBでの記録受理を確認したという意味ではない。
+
+| 対象 | マージ先・固定コミット | マージ後検査とPages |
+| --- | --- | --- |
+| トレメシ [#22](https://github.com/chameleonjp-lab/toremeshi/pull/22) | `main`, `6d09a77bb053ae833644235067eed8e026378ebd` | [47695992836](https://github.com/chameleonjp-lab/toremeshi/actions/runs/47695992836) 検査・配備とも成功 |
+| 3度一致 [#9](https://github.com/chameleonjp-lab/sandoicchi/pull/9) | `main`, `1003ea0ecde4a00ef8679ca099d1733b45ffd860` | [47678783826](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/47678783826) 検査・配備とも成功 |
+| ジョーバ [#10](https://github.com/chameleonjp-lab/johba/pull/10) | `claude/eager-wozniak-1oe5zz`, `c4b90eec8ad057942feb1d350d57ce51c8763725` | [47695982588](https://github.com/chameleonjp-lab/johba/actions/runs/47695982588) 検査・配備とも成功 |
+| 熊のFP探し [#13](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/13) | `claude/beautiful-allen-ub85cz`, `173222f45aa0dc05b83d8ce7580a6f674fa2726e` | [47696002683](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/actions/runs/47696002683) 検査・配備とも成功 |
+
+- お年玉チンチロ [#14](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/14) は、未送信開始を別のIndexedDBで保全して元ID・開始日時を維持する修正。最新 `609a3f2` の[通常テスト・公平性・ビルド](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48030733223) 成功。新方式はOFFのまま。PRは未マージの確認時点であり、旧日付データの集計・iPhone実機・本番は別途確認。
+- ファイトフライト [#37](https://github.com/chameleonjp-lab/faitofuraito/pull/37) は、#36マージ後の実弾描画検査の修正。最新 `abaa845` は [48032193719](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48032193719) でChromium 2組・WebKit 1組成功。PRは未マージの確認時点であり、PR時の配備スキップは予定どおり。ゲームの一時停止ガードと集計コードは不変。
+- 本番Supabaseは復旧確認待ち。上記の検査成功では本番受理済み・無料枠内の運用・公開時の描画実機を判定しない。
+
+### 19:20 JST確認：上記2件のマージ後の状態
+
+- お年玉チンチロ #14：`38916d5f0c4283bfa1da4d849f7032eb80949de6` の [48034853589](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48034853589) で検査・Pages配備とも成功。未送信記録の保全改善のみ。
+- ファイトフライト #37：`913fca2d23e4c78a114e3b2802ba3aea797c6de5` の [48034846132](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48034846132) はChromium 2組・WebKit 1組・Pagesの全ジョブ成功。#36の失敗した配備手順はこの固定版で解消。
+- いずれも新方式の既定OFF・本番DB設定は不変。配備成功と、実ユーザーの開始記録の本番受理やiPhone実機検証を区別する。
