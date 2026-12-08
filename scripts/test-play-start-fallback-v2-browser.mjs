@@ -87,3 +87,43 @@ try{
 }finally{await browser.close();}
 
 await import('./test-play-start-persistent-denial-browser.mjs');
+
+// Same-tab recovery from a cached failure of the backup module, with no real POSTs.
+{
+const core=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
+const backup=await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
+const root='https://chameleonjp-lab.github.io', prefix='/chameleonjp_lab';
+const calls=[], blocks=[];let healthy=false;
+const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+try{
+const ctx=await b.newContext({serviceWorkers:'block'});
+await ctx.route('**/*',route=>{
+ const u=new URL(route.request().url());
+ if(u.origin!==root){blocks.push(u.href);return route.abort();}
+ if(u.pathname===prefix+'/'){return route.fulfill({contentType:'text/html',body:'<script type="module">import {recordPlayStart} from "./play-start.js";window.keep=recordPlayStart.durable;</script>'});}
+ if(u.pathname===prefix+'/play-start.js')return route.fulfill({contentType:'application/javascript',body:core});
+ if(u.pathname===prefix+'/play-start-backup.mjs'){calls.push(u.search);return route.fulfill(healthy?{contentType:'application/javascript',body:backup}:{status:503,body:'unavailable'});}
+ return route.abort();
+});
+const p=await ctx.newPage();
+await p.addInitScript(()=>{Object.defineProperty(navigator,'onLine',{get:()=>false});const now=Date.now.bind(Date);window.offsetMs=0;Date.now=()=>now()+window.offsetMs;Math.random=()=>0;});
+await p.goto(root+prefix+'/');await p.waitForFunction(()=>window.keep);
+const at=Date.parse('2026-12-07T14:59:59Z'), id='12345678-1234-4123-8123-123456789abc';
+assert.equal(await p.evaluate(([id,at])=>window.keep('lab_fixture',{id,startedAt:at,legacyOwned:true}),[id,at]),false);
+healthy=true;
+for(let i=0;i<15;i++)assert.equal(await p.evaluate(([id,at])=>window.keep('lab_fixture',{id,startedAt:at,legacyOwned:true}),[id,at]),false);
+assert.deepEqual(calls,['']);
+await p.evaluate(()=>{window.offsetMs=5000;});
+assert.equal(await p.evaluate(([id,at])=>window.keep('lab_fixture',{id,startedAt:at,legacyOwned:true}),[id,at]),true,'same tab must reload shared backup after network recovery');
+const stored=await p.waitForFunction(id=>{
+  const raw=localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id);
+  return raw&&JSON.parse(raw);
+},id).then(handle=>handle.jsonValue());
+assert.deepEqual([stored.id,stored.time,stored.slug],[id,at,'lab_fixture']);
+assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('chameleonjp-lab:play-start-batch-ingress:'))),false);
+assert.deepEqual(calls,['','?retry=1']);
+assert.deepEqual(blocks,[]);
+console.log('PASS cached failure recovered, requests:',calls.join(','));
+}finally{await b.close()}
+
+}
