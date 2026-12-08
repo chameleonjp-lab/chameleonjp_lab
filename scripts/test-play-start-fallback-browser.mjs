@@ -15,6 +15,8 @@ try{
   await ctx.route('**/*',async r=>{
    const u=new URL(r.request().url());
    if(u.pathname.endsWith('/lab_record_play_start_v1')&&r.request().method()==='POST'){
+    // Model a slow interception without changing the browser timeout or retry rules.
+    if(calls.length===0)await new Promise(resolve=>setTimeout(resolve,350));
     calls.push(r.request().postDataJSON());
     return holding?r.fulfill({status:503,headers:{'retry-after':'300',...(exposeRetryAfter?{'access-control-expose-headers':'Retry-After'}:{})},body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
    }
@@ -54,6 +56,8 @@ try{
    const restored=await b.evaluate(id=>JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id)),id);
    assert.equal(restored.id,id);assert.equal(restored.time,original);assert.equal(restored.mode,'normal');
    await b.waitForFunction(async()=> (await journal()).length===0);
+   // The journal is cleared once localStorage owns the record, before the POST.
+   await waitUntil(()=>calls.length>=1,'reopening should send the retained start');
    assert.deepEqual(calls,[{p_play_id:id,p_game_slug:'fixture_game'}]);
    assert.equal(await b.evaluate(id=>localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id)!==null,id),true);
    await waitUntil(()=>b.evaluate(()=>JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2'))?.attempts===1),'wait for mocked failure handling');
