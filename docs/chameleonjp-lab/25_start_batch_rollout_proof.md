@@ -195,3 +195,9 @@ Lab本人マージ済み [`37c0307`](https://github.com/chameleonjp-lab/chameleo
 - お年玉チンチロ [#14](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/14) は、未送信開始を別のIndexedDBで保全して元ID・開始日時を維持する修正。最新 `609a3f2` の[通常テスト・公平性・ビルド](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48030733223) 成功。新方式はOFFのまま。PRは未マージの確認時点であり、旧日付データの集計・iPhone実機・本番は別途確認。
 - ファイトフライト [#37](https://github.com/chameleonjp-lab/faitofuraito/pull/37) は、#36マージ後の実弾描画検査の修正。最新 `abaa845` は [48032193719](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48032193719) でChromium 2組・WebKit 1組成功。PRは未マージの確認時点であり、PR時の配備スキップは予定どおり。ゲームの一時停止ガードと集計コードは不変。
 - 本番Supabaseは復旧確認待ち。上記の検査成功では本番受理済み・無料枠内の運用・公開時の描画実機を判定しない。
+
+### 19:20 JST確認：上記2件のマージ後の状態
+
+- お年玉チンチロ #14：`38916d5f0c4283bfa1da4d849f7032eb80949de6` の [48034853589](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48034853589) で検査・Pages配備とも成功。未送信記録の保全改善のみ。
+- ファイトフライト #37：`913fca2d23e4c78a114e3b2802ba3aea797c6de5` の [48034846132](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48034846132) はChromium 2組・WebKit 1組・Pagesの全ジョブ成功。#36の失敗した配備手順はこの固定版で解消。
+- いずれも新方式の既定OFF・本番DB設定は不変。配備成功と、実ユーザーの開始記録の本番受理やiPhone実機検証を区別する。
