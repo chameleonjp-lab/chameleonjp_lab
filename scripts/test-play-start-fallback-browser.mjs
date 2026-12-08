@@ -15,6 +15,8 @@ try{
   await ctx.route('**/*',async r=>{
    const u=new URL(r.request().url());
    if(u.pathname.endsWith('/lab_record_play_start_v1')&&r.request().method()==='POST'){
+    // Model a slow interception without changing the browser timeout or retry rules.
+    if(calls.length===0)await new Promise(resolve=>setTimeout(resolve,350));
     calls.push(r.request().postDataJSON());
     return holding?r.fulfill({status:503,headers:{'retry-after':'300',...(exposeRetryAfter?{'access-control-expose-headers':'Retry-After'}:{})},body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
    }
