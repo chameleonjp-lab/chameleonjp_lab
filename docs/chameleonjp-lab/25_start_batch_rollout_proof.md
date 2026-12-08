@@ -237,3 +237,18 @@ Lab本人マージ済み [`37c0307`](https://github.com/chameleonjp-lab/chameleo
 | サバサバ [#69](https://github.com/chameleonjp-lab/sabasaba/pull/69)・[#70](https://github.com/chameleonjp-lab/sabasaba/pull/70)・[#71](https://github.com/chameleonjp-lab/sabasaba/pull/71) | `df975be6006c7f8dbc5f5bbd1adb89f2239418bb` | [マージ後ビルド・Pages](https://github.com/chameleonjp-lab/sabasaba/actions/runs/47940920252)成功。通常・エンドレスの保留分と送信間隔をモードごとに維持する変更。新方式はOFF。 |
 
 この表は本番Supabase受理や実機の証明ではない。現行台帳で対象を確認できない候補も引き続き保留。開始ID・日別集計・本番SQL・有効化フラグ・公開設定は、この記録追記では変更しない。
+
+## 2026-12-09 08:20 JST：前回の失敗と後続版の検査・配備を再照合
+
+前の表の失敗は発生時の記録。後続版のGitHub Actionsを以下に固定し、公開済み・検査だけ成功・未マージを分ける。
+
+| 対象 | 確認版 | 検査と配備 |
+|---|---|---|
+| ファイトフライト [#40](https://github.com/chameleonjp-lab/faitofuraito/pull/40) | `34735e74f666e4d9bacf30c1e38d26ed18cf0b61` | [48131265583](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48131265583) Chromium両分割、WebKit、Pages成功。#38と#39のマージ後の失敗とは別の後続版。 |
+| サイノメ [#95](https://github.com/chameleonjp-lab/sainome/pull/95) | `f314beb5c48675e40ecb0b7eaf4b041bd32e6f96` | [48131255208](https://github.com/chameleonjp-lab/sainome/actions/runs/48131255208) 同名配布物の衝突対策後、マージ版の検査・Pages成功。 |
+| メジェド [#26](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/26) | `0a3e2abd45819f7f3f55cb67db2b468860e27a3f` | [48076247978](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48076247978) 検査・Pages成功。新集計は無効。 |
+| 実験場 [#161](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/161) | `a29c3b1d605ee82039c32c7f1516c8088d461b32` | [48076240910](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48076240910) 検査・Pages成功。診断用SQLの本番適用を示すものではない。 |
+| イカゲット [#22](https://github.com/chameleonjp-lab/ikagetto/pull/22) | `7401b505b6499121697611ee7f5c9d4f4b7129a7` | [48070921950](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48070921950) ゲーム・ランキング・モバイル検査は成功。Pagesはスキップ、公開版の更新は未確認。 |
+| リキッドリバーシ [#38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) | `0a46c13c70dcd437633007ad4d5eb48bd99a6420` | [48178129719](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48178129719) PRのビルドと対戦テスト成功。未マージ、Pages未反映。オンラインの開始ID経路は従来どおり。 |
+
+Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方式を有効にせず、復旧後に本番の受付定義・登録・既存集計を照合する。iPhone実機は未確認。
