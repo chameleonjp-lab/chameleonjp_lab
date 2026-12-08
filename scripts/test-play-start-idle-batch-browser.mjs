@@ -67,6 +67,14 @@ for(const transient of [true,false]){
  assert.deepEqual(assets,['','?retry=1']);
  assert.deepEqual(calls.map(x=>[x.p_game_slug,x.p_play_day,x.p_total]),[['fixture_game','2026-12-07',1]]);
  assert.equal(calls[0].p_producer_id,original.producer);
+ // An observed request is not enough: verify the real IndexedDB ACK commits.
+ let acknowledged;
+ for(let i=0;i<60&&!acknowledged;i++){
+   [acknowledged]=(await readBuckets()).filter(x=>x.ack===1);
+   if(!acknowledged)await new Promise(resolve=>setTimeout(resolve,30));
+ }
+ assert.equal(acknowledged?.producer,original.producer);
+ assert.equal(acknowledged?.total,1);
  for(let i=0;i<4;i++)await p.evaluate(()=>window.dispatchEvent(new Event('online')));
  await new Promise(resolve=>setTimeout(resolve,450));
  assert.equal(calls.length,1);
