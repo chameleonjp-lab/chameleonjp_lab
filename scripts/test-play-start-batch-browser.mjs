@@ -52,32 +52,33 @@ try {
   assert.equal(await append(b,'during-upload',now+5_000),true);
   await settle(a,firstSend,now+60_010,{status:'accepted',acceptedTotal:2});
   assert.equal(await claim(a,now+60_010,'no-repeat'),null);
-  let pending = await claim(b,now+60_050,'close-flush',true);
+  assert.equal(await claim(b,now+60_050,'close-flush',true),null,'close cannot bypass the accepted send interval');
+  const pending = await claim(b,now+120_010,'after-cooldown',true);
   assert.equal(pending.total,3);
   assert.equal(pending.ack,2);
-  await settle(a,pending,now+60_100,{status:'retry',retryAfterSeconds:61});
-  assert.equal(await claim(b,now+80_000,'too-early',true),null,'closing again does not bypass backoff');
+  await settle(a,pending,now+120_100,{status:'retry',retryAfterSeconds:61});
+  assert.equal(await claim(b,now+150_000,'too-early',true),null,'closing again does not bypass backoff');
 
   // Reloaded tab inherits producer and unconfirmed cumulative state.
   await b.close();b=await page();await setup(b);
-  const retry = await claim(b,now+121_100,'new-tab');
+  const retry = await claim(b,now+181_100,'new-tab');
   assert.equal(retry.producer,firstSend.producer);
   assert.equal(retry.total,3);
   assert.equal(retry.ack,2);
   // An old transport completes after this lease expires. It cannot settle a newer lease.
-  const retry2 = await claim(a,now+142_000,'next-owner');
+  const retry2 = await claim(a,now+202_000,'next-owner');
   assert.equal(retry2.total,3);
-  await settle(b,retry,now+142_100,{status:'invalid',reason:'invalid_input'});
-  await settle(a,retry2,now+142_200,{status:'accepted',acceptedTotal:3});
-  assert.equal(await claim(b,now+320_000,'no-repeat'),null);
+  await settle(b,retry,now+202_100,{status:'invalid',reason:'invalid_input'});
+  await settle(a,retry2,now+202_200,{status:'accepted',acceptedTotal:3});
+  assert.equal(await claim(b,now+230_000,'no-repeat',true),null);
 
   const one = await append(b,'same-match',now+20_000);
   assert.equal(one,false,'same existing start crossing JST midnight is not recounted');
   assert.equal(await append(b,'next-day',now+20_000),true);
-  const day2=await claim(a,now+142_200,'day2-owner');
+  const day2=await claim(a,now+262_200,'day2-owner');
   assert.equal(day2.day,'2026-12-08');
   assert.equal(day2.total,1);
-  await settle(a,day2,now+142_300,{status:'retry',retryAfterSeconds:61});
+  await settle(a,day2,now+262_300,{status:'retry',retryAfterSeconds:61});
   await b.close();b=await page();await setup(b);
   const old = await claim(b,now+365*86400000,'long-offline');
   assert.equal(old.key, day2.key, 'no expiry or capacity trimming of unsent records');
@@ -91,6 +92,37 @@ try {
   assert.deepEqual(isolatedModes.map(x=>x.mode).sort(),['cpu','local_2p']);
   assert.notEqual(isolatedModes[0].producer,isolatedModes[1].producer);
   assert.ok(isolatedModes.every(x=>x.slug==='liquid_reversi'&&x.total===1));
+  const crossDay = (p,id,t,mode='default') => p.evaluate(([id,t,mode])=>queue.append('midnight_fixture',id,t,mode),[id,t,mode]);
+  assert.equal(await crossDay(a,'midnight-before',now),true);
+  const beforeMidnight=await claim(a,now,'midnight-initial',true);
+  assert.equal(beforeMidnight.day,'2026-12-07');
+  await settle(a,beforeMidnight,now,{status:'accepted',acceptedTotal:1});
+  assert.equal(await crossDay(b,'midnight-after',now+20_000),true);
+  assert.equal(await claim(b,now+20_001,'midnight-close',true),null,'same mode cooldown survives the JST date change');
+  assert.equal(await crossDay(b,'midnight-other',now+20_001,'independent'),true);
+  const modeOther=await claim(b,now+20_002,'midnight-other-sender',true);
+  assert.equal(modeOther.mode,'independent');
+  await settle(b,modeOther,now+20_002,{status:'accepted',acceptedTotal:1});
+  const afterMidnight=await claim(a,now+60_000,'midnight-next',true);
+  assert.equal(afterMidnight.day,'2026-12-08');
+  assert.equal(afterMidnight.producer,beforeMidnight.producer);
+  await settle(a,afterMidnight,now+60_001,{status:'accepted',acceptedTotal:1});
+  const stalled = (p,id,t) => p.evaluate(([id,t])=>queue.append('retry_fixture',id,t),[id,t]);
+  assert.equal(await stalled(a,'retry-before-midnight',now),true);
+  const backoff=await claim(a,now,'retry-initial',true);
+  assert.equal(backoff.day,'2026-12-07');
+  await settle(a,backoff,now,{status:'retry',retryAfterSeconds:123});
+  assert.equal(await stalled(b,'retry-after-midnight',now+20_000),true);
+  await b.close();b=await page();await setup(b);
+  assert.equal(await claim(b,now+122_999,'reopen-retry',true),null,'reopening on another day cannot bypass server backoff');
+  const next=await claim(b,now+123_000,'retry-at-boundary',true);
+  assert.equal(next.day,'2026-12-08');
+  assert.equal(next.producer,backoff.producer);
+  await settle(b,next,now+123_001,{status:'accepted',acceptedTotal:1});
+  const retained=await claim(b,now+183_001,'older-day-retained',true);
+  assert.equal(retained.key,backoff.key);
+  assert.equal(retained.total,1);
+  await settle(b,retained,now+183_002,{status:'accepted',acceptedTotal:1});
   const diagnosis = await a.evaluate(async () => {
     const reqs=[];
     const mock = (status, body, retryAfter) => async (_url,options) => {
