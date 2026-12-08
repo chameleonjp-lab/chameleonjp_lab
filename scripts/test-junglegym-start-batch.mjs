@@ -59,6 +59,20 @@ test('original Jungle Gym SQL and batch atomic receipt/score ownership',async()=
     assert.deepEqual(other,{...whole,rejected_slot:1});
     assert.equal((await first('select count(*)::int n from jungle_gym_ranking.runs where run_id = any($1::uuid[])',[newIds])).n,0);
   }
+  // The diagnostic is an absolute stream position, including already accepted slices.
+  await db.exec('BEGIN');
+  for (const [i,mode] of ['normal','hard','oni_hard'].entries()) {
+    const producer=id(900+i), good=id(910+i);
+    assert.equal((await status(mode,producer,1,[good],['test'],[prev])).accepted_through,1);
+    const tooOld=await day(-3);
+    const held=await status(mode,producer,2,[id(920+i),id(930+i)],[null,null],[tooOld,tooOld]);
+    assert.deepEqual(held,{status:'invalid',reason:'before_rollout',accepted_through:1,
+      rejected_slot:2,rejection_kind:'day_before_rollout'});
+    assert.equal((await status(mode,producer,1,[good],['test'],[prev])).accepted_through,1);
+    const conflict=await status(mode,producer,1,[good],['different'],[prev]);
+    assert.deepEqual(conflict,{status:'invalid',reason:'receipt_conflict',accepted_through:1});
+  }
+  await db.exec('ROLLBACK');
   assert.equal(await legacy(id(10),'normal','existing'),true);
   const old=await first("select started_at::text from jungle_gym_ranking.runs where run_id=$1",[id(10)]);
   assert.equal(await finish(id(11),300),false);
