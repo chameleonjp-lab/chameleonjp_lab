@@ -24,12 +24,21 @@ let timer;
 let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
+let fallbackImportAttempt = 0, fallbackImportDue = 0;
 let fallbackModule, shadowBusy, fallbackWrites=Promise.resolve();
 const journalLegacy=new Set();
 const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
 function openFallback(){
   try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
-  return fallbackModule??=import('./play-start-backup.mjs').catch(e=>{fallbackModule=undefined;throw e;});
+  if(!fallbackModule&&Date.now()<fallbackImportDue)return Promise.resolve(null);
+  const load=fallbackImportAttempt===0?()=>import('./play-start-backup.mjs')
+    :()=>import('./play-start-backup.mjs?retry='+fallbackImportAttempt);
+  return fallbackModule??=load().catch(e=>{
+    fallbackModule=undefined;
+    fallbackImportAttempt++;
+    fallbackImportDue=Date.now()+backoff(fallbackImportAttempt,5_000);
+    throw e;
+  });
 }
 function fallbackTask(action){
   fallbackWrites=fallbackWrites.then(()=>openFallback()).then(m=>m&&action(m)).catch(()=>emit('fallback_store_deferred'));
