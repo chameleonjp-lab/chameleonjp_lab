@@ -298,3 +298,32 @@ test('fresh receiver is closed and cannot overwrite existing play readers or V2'
  const {verifyFreshClosedReceiver}=await import('../docs/chameleonjp-lab/staged/fresh-batch-receiver/verify.mjs');
  await verifyFreshClosedReceiver();
 });
+
+test('a close arriving during an ordinary send is tried once after that send settles', async () => {
+ const {createPlayBatchSender}=await import('../play-start-batch.mjs');
+ let release;
+ const transfer=new Promise(resolve=>{release=resolve;});
+ let started;
+ const first=new Promise(resolve=>{started=resolve;});
+ const claims=[],events=[];
+ let serial=0;
+ const sender=createPlayBatchSender({
+   uuid:()=>String(++serial),
+   now:()=>1860000000000,
+   store:{
+     async claim(now,owner,early){claims.push([owner,early]);return {key:early?'unsent':'ordinary'};},
+     async settle(row,_when,result){events.push([row.key,result.status]);},
+   },
+   send:async row=>{
+     if(row.key==='ordinary'){started();await transfer;throw new Error('transport closed');}
+     return {status:'accepted',acceptedTotal:1};
+   },
+ });
+ const open=sender.flush();
+ await first;
+ const hidden=sender.flush(true),pagehide=sender.flush(true);
+ release();
+ await Promise.all([open,hidden,pagehide]);
+ assert.deepEqual(claims,[['1',false],['2',true]]);
+ assert.deepEqual(events,[['ordinary','retry'],['unsent','accepted']]);
+});
