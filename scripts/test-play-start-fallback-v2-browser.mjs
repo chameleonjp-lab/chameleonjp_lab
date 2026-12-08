@@ -167,3 +167,5 @@ console.log('PASS: staged batch module resumes after cached failure, with the sa
 }finally{await b.close()}
 
 }
+
+await import('./test-play-start-idle-journal-browser.mjs');

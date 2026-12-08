@@ -26,18 +26,23 @@ let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
 let fallbackImportAttempt = 0, fallbackImportDue = 0;
-let fallbackModule, shadowBusy, fallbackWrites=Promise.resolve();
+let fallbackModule, fallbackRecoveryTimer, shadowBusy, fallbackWrites=Promise.resolve();
 const journalLegacy=new Set();
 const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
 function openFallback(){
   try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
   if(!fallbackModule&&Date.now()<fallbackImportDue)return Promise.resolve(null);
+  clearTimeout(fallbackRecoveryTimer);
   const load=fallbackImportAttempt===0?()=>import('./play-start-backup.mjs')
     :()=>import('./play-start-backup.mjs?retry='+fallbackImportAttempt);
   return fallbackModule??=load().catch(e=>{
     fallbackModule=undefined;
     fallbackImportAttempt++;
-    fallbackImportDue=Date.now()+backoff(fallbackImportAttempt,5_000);
+    const wait=backoff(fallbackImportAttempt,5_000);
+    fallbackImportDue=Date.now()+wait;
+    // A quiet reopen may have only IndexedDB records and no normal pump.
+    // Limit automatic asset retries; later page lifecycle cues still recover.
+    if(fallbackImportAttempt<=3)fallbackRecoveryTimer=setTimeout(()=>void recoverFallback(),wait);
     throw e;
   });
 }
