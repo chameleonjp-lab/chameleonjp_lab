@@ -6,7 +6,7 @@ const fixture=async name=>readFile(new URL(name,import.meta.url),'utf8');
 const staged=await access(new URL('./pinned-lab-start-receipt-jst-v1.sql',import.meta.url)).then(()=>true,()=>false);
 function sql(name){
  const rel=staged?(name==='lab-start-receipt-jst-v1.sql'?'./pinned-lab-start-receipt-jst-v1.sql':
-    name==='junglegym-start-batch-v1.sql'?'./'+name:
+    ['junglegym-start-batch-v1.sql','junglegym-start-batch-diagnostics-v1.sql'].includes(name)?'./'+name:
     name==='junglegym-ranking-v1.sql'?'../original/'+name:
     ['chinchiro-start-batch-v1.sql','lab-play-start-batch-v1.sql'].includes(name)
      ?'../../../lab-candidate/docs/chameleonjp-lab/sql/'+name:'../../../server/'+name)
@@ -40,11 +40,39 @@ test('original Jungle Gym SQL and batch atomic receipt/score ownership',async()=
   for(const name of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql','chinchiro-start-batch-v1.sql','lab-start-receipt-jst-v1.sql'])
     await db.exec(await sql(name));
   await db.exec(await sql('junglegym-start-batch-v1.sql'));
+  await db.exec(await sql('junglegym-start-batch-diagnostics-v1.sql'));
+  await db.exec(await sql('junglegym-start-batch-diagnostics-v1.sql'));
   const prev=await day(-1),today=await day(0),tomorrow=await day(1);
   assert.equal((await status('normal',id(1),1,[id(10)],[null],[today])).status,'disabled');
   for(const mode of ['normal','hard','oni_hard'])
     assert.equal((await first('select jungle_gym_ranking.set_batch_accepting_v1($1,true) ok',[mode])).ok,true);
+  await assert.rejects(db.exec(await sql('junglegym-start-batch-diagnostics-v1.sql')), /modes must be disabled/);
+  await db.exec('ROLLBACK');
   await db.exec("update jungle_gym_ranking.batch_policy_v1 set first_play_day=(now() at time zone 'Asia/Tokyo')::date-2");
+  for (const [slot,mode] of ['normal','hard','oni_hard'].entries()) {
+    const newIds=[id(800+slot*3),id(801+slot*3),id(802+slot*3)];
+    const tooOld=await day(-3);
+    const whole=await status(mode,id(880+slot),1,newIds,[null,null,'named'],[prev,tooOld,today]);
+    const other=await status(mode,id(890+slot),1,newIds,[null,null,'named'],[tooOld,prev,today]);
+    assert.deepEqual(whole,{status:'invalid',reason:'before_rollout',accepted_through:0,
+      rejected_slot:2,rejection_kind:'day_before_rollout'});
+    assert.deepEqual(other,{...whole,rejected_slot:1});
+    assert.equal((await first('select count(*)::int n from jungle_gym_ranking.runs where run_id = any($1::uuid[])',[newIds])).n,0);
+  }
+  // The diagnostic is an absolute stream position, including already accepted slices.
+  await db.exec('BEGIN');
+  for (const [i,mode] of ['normal','hard','oni_hard'].entries()) {
+    const producer=id(900+i), good=id(910+i);
+    assert.equal((await status(mode,producer,1,[good],['test'],[prev])).accepted_through,1);
+    const tooOld=await day(-3);
+    const held=await status(mode,producer,2,[id(920+i),id(930+i)],[null,null],[tooOld,tooOld]);
+    assert.deepEqual(held,{status:'invalid',reason:'before_rollout',accepted_through:1,
+      rejected_slot:2,rejection_kind:'day_before_rollout'});
+    assert.equal((await status(mode,producer,1,[good],['test'],[prev])).accepted_through,1);
+    const conflict=await status(mode,producer,1,[good],['different'],[prev]);
+    assert.deepEqual(conflict,{status:'invalid',reason:'receipt_conflict',accepted_through:1});
+  }
+  await db.exec('ROLLBACK');
   assert.equal(await legacy(id(10),'normal','existing'),true);
   const old=await first("select started_at::text from jungle_gym_ranking.runs where run_id=$1",[id(10)]);
   assert.equal(await finish(id(11),300),false);
