@@ -219,3 +219,20 @@ Lab本人マージ済み [`37c0307`](https://github.com/chameleonjp-lab/chameleo
 - 本番Supabase、開始回数の表示、名前付きスコアの実受理、iPhone実機は未検証。現在の新方式は有効化しない。
 - 配備スキップを成功または配備失敗と扱わない。イカゲット・ジャングルジムは既存の公開判定を維持。公開設定の有効化は別判断。既存運用とリポジトリ変数を本人が照合し、認められた公開フローで同じコミットの公開ジョブが成功して初めて配備済みとする。
 - メジェド・ツナワタル・ジャングルジムの開始回数の切替では、先に診断付き専用受付の適用済み定義と停止を照合し、端末側の有効化は別変更で行う。期間外の記録、識別子衝突、受理済み記録を別々に扱う。
+
+## 2026-12-09 02:20 JST：開始回数の配備証拠を再照合
+
+以前の時点表は履歴として残す。ここではPRの最新差分、マージ版の検査、実際の配備を分ける。
+
+| 対象 | マージ版またはPRの固定版 | 確認内容 |
+|---|---|---|
+| 3度一致 [#9](https://github.com/chameleonjp-lab/sandoicchi/pull/9) | `1003ea0ecde4a00ef8679ca099d1733b45ffd860` | [固定版のCI・Pages](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/47678783826)成功。 |
+| トレメシ [#22](https://github.com/chameleonjp-lab/toremeshi/pull/22) | `6d09a77bb053ae833644235067eed8e026378ebd` | [固定版のCI・Pages](https://github.com/chameleonjp-lab/toremeshi/actions/runs/47695992836)成功。 |
+| ジョーバ [#10](https://github.com/chameleonjp-lab/johba/pull/10) | `c4b90eec8ad057942feb1d350d57ce51c8763725` | [固定版のCI・Pages](https://github.com/chameleonjp-lab/johba/actions/runs/47695982588)成功。 |
+| 熊のFP探し [#13](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/13) | `173222f45aa0dc05b83d8ce7580a6f674fa2726e` | [固定版のCI・Pages](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/actions/runs/47696002683)成功。 |
+| サイノメ [#93](https://github.com/chameleonjp-lab/sainome/pull/93) | `6c13d74bcf9a5db173cf8fbbecbd0bc503b6478d` | [検査](https://github.com/chameleonjp-lab/sainome/actions/runs/48099890396)・[配備](https://github.com/chameleonjp-lab/sainome/actions/runs/48099890255)成功。送信済みの範囲だけ確認。 |
+| 実験場 [#164](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/164) | `37db59ad4dc6b808009788db45af7605ae4688d1` | [マージ後CI・Pages](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48113411274)成功。診断付きSQLの本番適用は行っていない。 |
+| サイノメ [#94](https://github.com/chameleonjp-lab/sainome/pull/94) | `c7a0dfc66db0b229629c91dfabce3a5384324467` | [指定の配備](https://github.com/chameleonjp-lab/sainome/actions/runs/48113423788)はテスト成功後、GitHubの成果物照会で失敗。[別の自動配備](https://github.com/chameleonjp-lab/sainome/actions/runs/48113419526)の成功と区別し、指定配備の確認は残す。 |
+| ファイトフライト [#38](https://github.com/chameleonjp-lab/faitofuraito/pull/38)・[修正 #39](https://github.com/chameleonjp-lab/faitofuraito/pull/39) | `b7b9475909e47e101a5cd2c895ff91bb67152c9a`・`5accf9400e8c84077eb997f3e6e683559536c827` | [#38のマージ後検査](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48099876810)はChromiumの時間切れで未配備。[#39のPR検査](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48111135283)はChromium両シャードとWebKit成功。マージ後は別途確認。 |
+
+この表は本番Supabase受理や実機の証明ではない。現行台帳で対象を確認できない候補も引き続き保留。開始ID・日別集計・本番SQL・有効化フラグ・公開設定は、この記録追記では変更しない。
