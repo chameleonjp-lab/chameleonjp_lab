@@ -38,6 +38,11 @@ for(const recover of [true,false]){
  seed=false;await p.goto(origin+'/fixture');
  if(recover){
    for(let i=0;i<240&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
+   await p.waitForFunction(id=>!localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id),receipt.id);
+   const rows=await p.evaluate(async()=> (await import('/play-start-backup.mjs?retry=1')).listFallback());
+   assert.deepEqual(rows,[]);
+   for(let i=0;i<4;i++)await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await new Promise(resolve=>setTimeout(resolve,250));
    assert.deepEqual(calls,[{p_game_slug:receipt.slug,p_play_id:receipt.id}]);
    assert.deepEqual(assets,['','?retry=1']);
    console.log('PASS: idle reload sends the retained original once after a one-off module failure');
