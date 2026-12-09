@@ -329,3 +329,13 @@ Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方�
 通常の保存先が使えずIndexedDBに保全したV1の1件が、理由不明の `false` を返したとき、旧版はその1件の再試行時刻を全体に適用していた。後ろの正常な記録が次の送信枠で送れないことを再現。共通送信 [#168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) の `616888d9fd1fb04f58fd6cfd2c65b3ffaeba5b0c` では、予備控えに該当IDだけの再試行時刻を保存し、全体の60秒間隔と分離した。理由不明の記録は元ID・元日時のまま残し、別経路に送ったり無効と確定したりしない。
 
 実Chromiumの隔離試験で旧実装は失敗、修正版は3回連続成功。[固定版CI 48234238568](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48234238568)も成功。開き直し後、次の60秒枠で正常な記録のみが送信され、確認応答で正常な1件だけを整理し、曖昧な1件は残る。これは通常の開き直しの検証。「戻る」で破棄前のページがそのまま復元されるケースと、iPhone実機、本番の受理は未確認。PR未マージ。
+
+### 2026-12-09 14:30 JST：最近追加の3作品の配備と再開条件
+
+| 対象 | マージ版と配備 | 本番の残り |
+|---|---|---|
+| 文字数魔法 #14 | `9687850d55b9da271f1a238e66b1fcefc90b962a`、[47949987308](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/47949987308) のChromium・WebKit・配備成功 | 新方式はOFF。本番受付・集計表示・ランキング整合は復旧後に照合。 |
+| Galaxy Shark #21 | `4a7f7e9d8d8015a2f80e8b849fd24ffa1375d5d9`、[47986712874](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/47986712874) の配備成功 | 新方式はOFF。匿名の数え方と名前付き開始証明が同じプレイを二重に加算しないことを照合。 |
+| 尊厳を賭けようか3 #44・#45 | #44 [47676235480](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47676235480) は既存ランキングが準備されていないと判定され配備未実行。#45 `0044c4ee7af6c23ee24193aedd4ea23fcb5a5683` は [隔離CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47916983770) 成功、[配備](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47916983936) は取り消し。 | オンラインの開始はゲームページではなく既存対戦サーバーが扱う。両者準備後に2席、待機・再接続は0、再戦は新ID。開始の受理が確認できない結果は保持。復旧後に正規の配備検査と別に対戦サーバー採用版を照合する。 |
+
+CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互いに代用しない。検査や公開設定、本番SQLを変更していない。
