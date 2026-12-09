@@ -380,3 +380,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## エレベータージャンプの部分受理（2026-12-09 16:05 JST）
 
 [エレベータージャンプ #37](https://github.com/chameleonjp-lab/elevator_jump/pull/37) の最新 `14793a66a4f9fde4c3a5a6e150e7eecafa4ee2f6`。通常／ハードの専用台帳で、進展があれば一分間隔、受付指定90秒は維持、進展がなければ60秒から120秒へ延ばし、別タブに未受理部分だけ渡す。試験用IndexedDBで旧版失敗・修正版合格。名前付きの開始確認は変更なし。固定版 [CI 48248054297](https://github.com/chameleonjp-lab/elevator_jump/actions/runs/48248054297) は型・構築・Chromium両組・WebKit・デスクトップ・統合検査に合格（単体／統合231件）。未マージ。PRでは配備と公開後検査は対象外。既定OFF、実機・本番受理未確認。
+
+## お年玉チンチロの部分受理（2026-12-09 16:15 JST）
+
+[既存 #16](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/16) を `1e8f760b7623fe05a16c85faf57db110452efe80` に更新。受理が進んでいる場合に失敗回数をリセットし、受付指定90秒、無進展時の60／120秒、名前付き結果からの確認経路と元開始IDを維持。隔離の受付試験14件合格。[GitHub検査 48249491234](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48249491234) の単体・公平性・ビルド成功、PRでは配備対象外。既存の拒否理由の照合、新方式の有効化、実機、本番受理は別条件のまま。サンタは専用受付の部分受理が指定する待機が60秒で、端末も進展時に60秒へ戻る。今回の同種修正は不要とコードで確認。いずれも本番DB未変更。
