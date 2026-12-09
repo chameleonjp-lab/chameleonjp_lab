@@ -24,6 +24,7 @@ export async function saveFallback(r){
   await ask(s.add(r));return true;
  });
 }
+export const LEGACY_ITEM_BACKOFF = 1;
 const throttleId='legacy-retry';
 const batchUsedId='batch-used';
 export async function readFallbackState(){
@@ -45,18 +46,26 @@ export async function readLegacyRetry(){return mutate('readonly',s=>ask(s.get(th
 // Claim only a receipt still in the journal, in the same write transaction.
 export async function reserveLegacyRetry(row, now, due){
  return mutate('readwrite',async s=>{
-  if(!matches(await ask(s.get(row.id)),row))return {gone:true};
+  const entry=await ask(s.get(row.id));
+  if(!matches(entry,row))return {gone:true};
+  if(Number.isSafeInteger(entry.retryNotBefore)&&entry.retryNotBefore>now) return {parked:entry};
   const previous=await ask(s.get(throttleId));
   if(previous?.due>now)return {retry:previous};
   const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};
   await ask(s.put(value));return {claim:value};
  });
 }
-export async function finishLegacyRetry(claim,due,attempts){
+export async function finishLegacyRetry(claim,due,attempts,parked){
  return mutate('readwrite',async s=>{
   const value=await ask(s.get(throttleId));
-  if(value?.startedAt===claim.startedAt&&value?.due===claim.due)
-   await ask(s.put({...value,due,attempts}));
+  if(value?.startedAt!==claim.startedAt||value?.due!==claim.due)return;
+  if(parked){
+   const existing=await ask(s.get(parked.id));
+   if(matches(existing,parked)&&(!Number.isSafeInteger(existing.retryNotBefore)||
+      parked.retryNotBefore>=existing.retryNotBefore))
+    await ask(s.put({...existing,retryNotBefore:parked.retryNotBefore,itemAttempts:parked.itemAttempts}));
+  }
+  await ask(s.put({...value,due,attempts}));
  });
 }
 export async function removeFallback(r){
