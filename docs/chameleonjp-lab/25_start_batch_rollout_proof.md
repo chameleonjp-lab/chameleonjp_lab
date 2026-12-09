@@ -657,3 +657,15 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [タッケウ](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/ranking-manifest.json)：ゲームの公開契約は匿名と名前付きで専用の開始受付。共通切替は行わず、#41の候補・既存の公開ゲートは従来どおり保留。復旧後、共通／専用の正本・切替境界・名前付き結果IDを作品ごとに照合。
 
 この枠は候補ロジックの試験のみ。5作品の公開・DB登録・開始の有効化・iPhone実機を確認したわけではない。本番設定や既存の公開ゲートは変更しない。
+
+### 2026-12-09 19:00 JST枠：ギャラクシーの隔離テスト手順を再実行可能に保存
+
+[同PRの検証スクリプト](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/cfb581ec03e0faf5633f1458c2a7ca4d1c0d55af/docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs)。実験場 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` のチェックアウトと、Galaxy `b63110098b6290e8e776ad4fe72e5a693545d87b` の `ranking-client.js` を引数に指定。既存の Node 24・Playwright・PGlite 依存を使用。実ファイルのSHA256を照合し、一つでも違えば試験を開始しない。試験用コピーのRPC宛先を `.invalid` に置換し、許可済みの固定ファイルと模擬RPC以外の通信もブラウザ側で遮断する。ランキングは模擬、開始受付と日別・月間・通算は実SQL。出荷・本番配備・自動CIの起動条件は変更しない。
+
+```sh
+node docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS
+EXPOSE=0 CASE=late-day node docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS
+CASE=late-month node docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS
+```
+
+固定版のSQLを一切変更せずこの3ケースを実行して成功。いずれも外部通信0、受理済み開始の再送で通算3のまま、模擬ランキング登録者1・結果1件。次の本番確認とiPhone実機の代用にはしない。
