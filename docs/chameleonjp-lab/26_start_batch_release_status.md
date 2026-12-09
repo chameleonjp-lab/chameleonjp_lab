@@ -1,0 +1,26 @@
+# 開始回数のまとめ送信：公開工程の確認と再開時の確認順
+
+2026-12-10 04:45 JST、GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
+
+| 対象 | 確認した固定版 | 証拠 | 状態 |
+| --- | --- | --- | --- |
+| [goriragouu #25](https://github.com/chameleonjp-lab/goriragouu/pull/25) | `3c5e9a5e5d86` マージ済み | [failure](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983696)、[success](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983758) | 検査合格／公開方式が旧方式のため停止。設定を変更していない。 |
+| [sainome #97](https://github.com/chameleonjp-lab/sainome/pull/97) | `292b9087511e` マージ済み | [success](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116173)、[failure](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116076) | 検査合格／公開失敗。実行時は配布物が見えず、後から [同じ配布物](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116076/artifacts/16313077654) の存在を確認。公開は再実行していない。 |
+| [chameleol #63](https://github.com/chameleonjp-lab/chameleol/pull/63) | `96449baa92b9` マージ済み | [success](https://github.com/chameleonjp-lab/chameleol/actions/runs/48137160797) | 検査合格／この実行に公開ジョブなし。通常・タイムアタックの本番受理は未確認。 |
+| [ikagetto #23](https://github.com/chameleonjp-lab/ikagetto/pull/23) | `04d2eb34330d` マージ済み | [success](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363220567) | 検査合格／公開スキップ。釣り・捌き・料理の実機・本番受理は未確認。 |
+| [junglegym_onigokko #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) | `3fb7e903052b` マージ済み | [success](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48363184420) | 検査合格／公開スキップ。通常・ハード・鬼ハードの本番受理は未確認。 |
+| [hanabin #78](https://github.com/chameleonjp-lab/hanabin/pull/78) | `417985703cb9` マージ済み | [success](https://github.com/chameleonjp-lab/hanabin/actions/runs/48366154945)、[success](https://github.com/chameleonjp-lab/hanabin/actions/runs/48366155124) | Chromium/WebKitとNodeの検査合格／この実行に公開ジョブなし。 |
+| [takkeu #41](https://github.com/chameleonjp-lab/takkeu/pull/41) | `0f864db91c4c` PR HEAD | [failure](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595)、[cancelled](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737582) | 未マージ。保存した本番チェックに失敗し、WebKit操作検査は取消。Supabaseの復旧連絡までは本番チェックを再実行しない。 |
+| [sabasaba #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) | `db1ccfb96f26` マージ済み | [success](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48363126583) | 検査・公開ジョブ成功。通常・エンドレスの本番受理は未確認。 |
+| [mojisu_mahou #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) | `ba539f273012` マージ済み | [success](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48363106587) | ルール・Chromium・WebKit・公開ジョブ成功。本番受理は未確認。 |
+| [inubo #53](https://github.com/chameleonjp-lab/inubo/pull/53) | `ac9a06bde71e` マージ済み | [success](https://github.com/chameleonjp-lab/inubo/actions/runs/48363172513) | ブラウザ4分割・ビルド・公開ジョブ成功。本番受理は未確認。 |
+| [実験場 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) | `12edea942ae1` マージ済み | [検査・配備](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48364310317) | validate・deploy成功。本番受理の証拠ではない。 |
+
+## 復旧の連絡を受けてから確認する順番
+
+1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
+2. 隔離した検証先で、旧形式の未送信、同一ID再送、順不同、別タブ、JST日付またぎ、名前付き結果の順序を対象モード別に確認する。数は投入した開始IDと突合する。
+3. 新旧切替は、受理方式と各ゲームの設定が揃ったものだけ別途判断する。公開処理成功だけでは切替済みにしない。書き込み・SQL適用・フラグ切替は今回の範囲外。
+4. 本番の集計・転送量・タイムアウトは許可された範囲で実測し、36,384件→5,480件の合成試験と混同しない。iPhone実機で未検証の操作は別欄に残す。
+
+本資料作成時はGitHubを読み取っただけで、Supabase本番への接続、データ送信、SQL適用、公開の再実行はしていない。
