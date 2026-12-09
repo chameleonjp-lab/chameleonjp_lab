@@ -16,6 +16,10 @@
 | [inubo #53](https://github.com/chameleonjp-lab/inubo/pull/53) | `ac9a06bde71e` マージ済み | [success](https://github.com/chameleonjp-lab/inubo/actions/runs/48363172513) | ブラウザ4分割・ビルド・公開ジョブ成功。本番受理は未確認。 |
 | [実験場 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) | `12edea942ae1` マージ済み | [検査・配備](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48364310317) | validate・deploy成功。本番受理の証拠ではない。 |
 
+### サイノメ：専用配布物の識別情報
+
+[Actions の配布物一覧](https://api.github.com/repos/chameleonjp-lab/sainome/actions/runs/48363116076/artifacts) で、マージ版 `292b9087511e73a29c2593f13a116e414c537630` の成果物 `sainome-pages-48363116076-1`（ID `16313077654`、303,972 バイト）を確認した。GitHub 記録のアーカイブダイジェストは `sha256:0d0d0b92bde87185253bb136cb55b45741923676fcd66c7fa56e37e7362eb545`、有効期限は 2026-12-11 02:41:14 JST。これは公開の証拠ではない。専用ワークフローは同じジョブ内で一意名のアップロードと取得を続けて実行し、後から期待した名前が一覧に現れた。重複名だった過去事例とは区別し、取得時に見つからなかった原因は未確定とする。
+
 ## カメレオる：開始回数のみの隔離候補
 
 公開元コミット `f7ef931b14f7` のソースに、[PR #61](https://github.com/chameleonjp-lab/chameleol/pull/61)・[#62](https://github.com/chameleonjp-lab/chameleol/pull/62)・[#63](https://github.com/chameleonjp-lab/chameleol/pull/63) の変更23ファイルをマージ版 `96449baa92b9` から重ね、各Git blob IDを照合した。[X共有画像 #60](https://github.com/chameleonjp-lab/chameleol/pull/60) の4ファイルは変更していない。タイムアタック結果画面の blob は公開元コミットと同じ `15f2f69966d1`。
