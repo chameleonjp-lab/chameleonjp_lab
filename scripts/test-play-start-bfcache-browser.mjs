@@ -65,8 +65,14 @@ try {
  const sent=await claim(b,t+61000,'second-tab');
  assert.deepEqual([sent.producer,sent.total,sent.day],[stale.producer,1,stale.day]);
  await deliver(b,sent,t+61001);
- await a.goBack();
- await a.waitForFunction(()=>window.outbox&&restoreEvents.length);
+ // A restored document may fire pageshow without a second load event.
+ // Navigate to the actual session entry and wait for its own state instead.
+ const history=await cdp.send('Page.getNavigationHistory');
+ const previous=history.entries[history.currentIndex-1];
+ assert.equal(previous?.url,home,'the prior navigation entry is the local test page');
+ await cdp.send('Page.navigateToHistoryEntry',{entryId:previous.id});
+ await a.waitForFunction(({home,marker})=>location.href===home && window.outbox && window.restoreEvents?.length &&
+   (window.docMarker!==marker || window.restoreEvents.length>1),{home,marker},{timeout:10_000});
  const found=await a.evaluate(()=>({marker:docMarker,events:restoreEvents,packet:window.retainedPacket}));
  const restored=found.marker===marker&&found.events.at(-1)===true;
  if(restored){
