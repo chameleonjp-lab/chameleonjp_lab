@@ -344,3 +344,12 @@ CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互い�
 
 - [メジェド #28](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/28) 未マージ、`5feb63a2de6e0da10a92d4d23004572fceaea646`。部分受理が続くのに通常の1分間隔が伸びる旧版の挙動を隔離Chromiumで再現。変更版は進展時の通常間隔、受付指定90秒、進展なしの60/120/240秒、再読み込み後の元IDと受理状態を検証済み。ゲームの開始条件、記録の日付、名前付きの結果照合、無効フラグは変更なし。
 - [Actions 48237734563](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48237734563)：指定コミットの配備用ファイル検査は合格。回帰ブラウザ試験は隔離環境で別に実施（Actionsでは未実行）。PR上の配備ジョブは対象外、iPhone実機・Supabaseの本番受理・公開反映は未確認。
+
+## 専用キューの部分受理確認（2026-12-09 15:00 JST）
+
+| 対象 | 固定コミット・検査 | 変更と限界 |
+|---|---|---|
+| [ジャングルジム鬼ごっこ #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19)：通常・ハード・鬼ハード | `1e555e31e27e98993af630d455b73ccdf363428f`、[Actions 48239745958](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48239745958) の配備用パッケージ検査成功。 | 一部受理が続くと通常間隔へ戻し、サーバー指定の待ち時間は維持。隔離Chromiumで別タブ・再読み込み・元ID・受理済みだけの結果送信を3モード確認。 |
+| [イカゲット #23](https://github.com/chameleonjp-lab/ikagetto/pull/23)：釣り・解体・調理の専用受付 | `f29c6bc4784713fecd07125853157e0af5952d22`、[Actions 48240110989](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48240110989) で隔離ブラウザ・ゲーム・ランキング・モバイル検査および配布物の検査成功。 | 専用キューで旧版の間隔伸長を再現し、部分受理と別タブの期限・重複防止、後で有効分が受理されても拒否された開始は未受理扱いのままを確認。 |
+
+両PRとも未マージ。PR上の配備ジョブは対象外。公開反映、実機、本番集計への受理は未確認。新集計の有効化・本番SQL変更はしていない。
