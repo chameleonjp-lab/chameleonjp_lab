@@ -68,6 +68,39 @@ try {
   assert.deepEqual(closeRace.claims,[false,true,true],'overlapping close signals coalesce; manual second close keeps existing pacing');
   assert.deepEqual(closeRace.posted,[[1,'2026-12-07']],'exactly the original pending total and JST day are sent');
 
+  const progressStreak = await a.evaluate(async now=>{
+    const outbox=m.createIndexedPlayOutbox({indexedDB,uuid,dbName:'partial-progress-cooldown'});
+    for(let i=0;i<120;i++) await outbox.append('liquid_reversi','backlog-'+i,now);
+    let at=now+60_000;
+    const claim=(when,early=false)=>outbox.claim(when,uuid(),early);
+    const settle=(row,ack,seconds)=>outbox.settle(row,at,
+      {status:'accepted',acceptedTotal:ack,retryAfterSeconds:seconds},()=>0.5);
+    const watermark=[];
+    for(const ack of [30,60,90]) {
+      const row=await claim(at);
+      if (!row) return {watermark,missing:'positive progress exceeded one minute'};
+      watermark.push(row.ack);
+      await settle(row,ack,60);
+      if (await claim(at+59_999,true)) return {watermark,missing:'close bypassed pacing'};
+      at+=60_000;
+    }
+    const firstStall=await claim(at);
+    if (!firstStall) return {watermark,missing:'third partial did not keep cadence'};
+    watermark.push(firstStall.ack);
+    await settle(firstStall,90,60); at+=60_000;
+    const secondStall=await claim(at);
+    if (!secondStall) return {watermark,missing:'first no-progress response delayed unexpectedly'};
+    await settle(secondStall,90,60);
+    if (await claim(at+60_000,true)) return {watermark,missing:'repeated stall failed to back off'};
+    at+=120_000;
+    const final=await claim(at);
+    if (!final) return {watermark,missing:'backed-off receipt did not resume'};
+    await settle(final,120,0);
+    return {watermark,tailAccepted:!(await claim(at+300_000))};
+  },now);
+  assert.deepEqual(progressStreak,{watermark:[0,30,60,90],tailAccepted:true},
+    'positive partial acknowledgements keep pacing while repeated stalls back off');
+
   const first = await Promise.all([append(a,'same-match'),append(b,'same-match'),append(a,'solo-2')]);
   assert.equal(first.filter(Boolean).length,2,'cross-tab same start increments once');
   assert.equal(await a.evaluate(now=>queue.append('another-mode','same-match',now),now),false,'same global start cannot count again through a mode alias');
