@@ -495,3 +495,14 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [ビンカラビン #25](https://github.com/chameleonjp-lab/binkarabin/pull/25) `9824f677183c70ca4a48bd330f78afefd7dfa884`
 - [打ち返る #45](https://github.com/chameleonjp-lab/uchikaeru/pull/45) `214cad5f0b2c369e565c7529e4274c3ed10c9635`
 - [絵文字拾い #14](https://github.com/chameleonjp-lab/emojihiroi/pull/14) `ab89ab8ea1cd018ae7a27ca9150cd6f16734e3c9`
+
+### 2026-12-09 17:50 JST枠：さらに4ゲームの独立処理を検証
+
+次の4件は、利用中のブランチで保留1件が後続を止めるケースを再現し、修正版で後続のみ処理・保留元を保持することを確認。JST日付またぎ、実ブラウザのロックを有効にした2タブでの更新保全、従来のオフライン復帰を確認。PR差分をレビューして同じPRを更新し、最新版の2ファイルを読み戻し照合。目押しを制すは通常・難しいの各モードを別検証。マロン飛行の対象は実際の配備用ブランチ `claude/optimistic-cori-5e5735`。CIは未確定。本番・実機は未確認、未マージ・未公開。
+
+- [取ればいいのよ #14](https://github.com/chameleonjp-lab/torebaiinoyo/pull/14) `746ff9237f73e281087ef6bb98c835dc2dc8fd87`
+- [目押しを制す（通常・難しい） #15](https://github.com/chameleonjp-lab/meoshi_wo_seisu/pull/15) `d043ddfe3ce10f272075b507bfa7c620dc284060`
+- [とれめし #26](https://github.com/chameleonjp-lab/toremeshi/pull/26) `ef51476efd7c51cab7502f9174ad631718a5a9b9`
+- [マロン飛行 #18](https://github.com/chameleonjp-lab/maron_hikou/pull/18) `c74c4c073ee30501d49efb559cf4903f280fac64`
+
+前枠の絵文字拾い #14 は[最新版CI](https://github.com/chameleonjp-lab/emojihiroi/actions/runs/48264801018)成功。ゴリラ豪雨、ビンカラビン、打ち返るは同時刻に実行中。
