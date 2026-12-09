@@ -1,6 +1,6 @@
 # 開始回数のまとめ送信：公開工程の確認と再開時の確認順
 
-2026-12-10 05:35 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
+2026-12-10 05:50 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
 
 | 対象 | 確認した固定版 | 証拠 | 状態 |
 | --- | --- | --- | --- |
@@ -15,6 +15,14 @@
 | [mojisu_mahou #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) | `ba539f273012` マージ済み | [success](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48363106587) | ルール・Chromium・WebKit・公開ジョブ成功。本番受理は未確認。 |
 | [inubo #53](https://github.com/chameleonjp-lab/inubo/pull/53) | `ac9a06bde71e` マージ済み | [success](https://github.com/chameleonjp-lab/inubo/actions/runs/48363172513) | ブラウザ4分割・ビルド・公開ジョブ成功。本番受理は未確認。 |
 | [実験場 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) | `12edea942ae1` マージ済み | [検査・配備](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48364310317) | validate・deploy成功。本番受理の証拠ではない。 |
+
+## カメレオる：開始回数のみの隔離候補
+
+公開元コミット `f7ef931b14f7` のソースに、[PR #61](https://github.com/chameleonjp-lab/chameleol/pull/61)・[#62](https://github.com/chameleonjp-lab/chameleol/pull/62)・[#63](https://github.com/chameleonjp-lab/chameleol/pull/63) の変更23ファイルをマージ版 `96449baa92b9` から重ね、各Git blob IDを照合した。[X共有画像 #60](https://github.com/chameleonjp-lab/chameleol/pull/60) の4ファイルは変更していない。タイムアタック結果画面の blob は公開元コミットと同じ `15f2f69966d1`。
+
+- 検証用ビルド `0.1.0-88839daf25` は153ファイル、新しい再送ファイルあり、ランキング接続先なし。既存のビルド処理は、作業用の別コピーで削除を行わず出力先が存在した場合は中断するようにして実行。既存の公開物には手を加えていない。
+- 外部通信を遮断したChromiumで、その検証用配布物を直接開いて通常・タイムアタックの開始を確認。ソース側では保存と別タブの2件、タイムアタックの全20棟、タッチとマウスの操作、横画面・中断の計6件が合格。ランキングは模擬応答。別の正規DBを使うオンライン試験とiPhone実機はこの構成で未確認。
+- まとめ送信の既定設定はOFF。隔離DBへ接続する専用試験のみONにし、3件を重複なく受理、対象日より古い1件を保存。通常・タイムアタックの日付、60秒待機と再読み込みを確認。本番へは接続・公開・切替を行っていない。
 
 ## 復旧の連絡を受けてから確認する順番
 
