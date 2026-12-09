@@ -7,6 +7,8 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '
 // Apply reviewed copy only to the exact existing description and public URL.
 // A later catalog edit, a different destination, or a hidden game keeps its own data.
 const reviewedGuideCopy = new Map([
+  ["hanabin", { url: "https://chameleonjp-lab.github.io/hanabin/", previous: "同じ色の花火をつないで60秒の連鎖スコアを競うゲームです。", description: "同じ色の花火を3つ以上つなぎ、指を離して起爆する60秒のブラウザゲーム。爆発が近くの花火へ届く位置とタイミングを考え、連鎖で得点を伸ばします。" }],
+  ["takkeu", { url: "https://chameleonjp-lab.github.io/takkeu/", previous: "タップとドラッグでラケットを動かし、ラリーをつなぐ卓球ゲーム。", description: "タップでラケットを置き、ドラッグで球を打ち返す3D卓球ブラウザゲーム。ラリーを長くつなぎ、続けた回数を競います。" }],
   ["songen_wo_kakeyouka3_online", { url: "https://chameleonjp-lab.github.io/songen_wo_kakeyouka3/", previous: "部屋を作って友だちを招き、オンラインで1対1の対戦をしよう。", description: "ルームを作って友だちとオンラインで1対1の対戦。絵文字のキャラクターを動かし、移動・ジャンプ・ガードを使って相手の心臓への一撃を狙うブラウザゲームです。" }],
   ["junglegym_onigokko", { url: "https://chameleonjp-lab.github.io/junglegym_onigokko/", previous: "カラフルなジャングルジムを登り降りしながら、鬼から逃げてスコアを競おう。", description: "カラフルなジャングルジムを登り降りし、鬼をかわしてスコアを競う3Dブラウザ鬼ごっこです。" }],
   ["ikagetto", { url: "https://chameleonjp-lab.github.io/ikagetto/", previous: "夜の海へ出港し、巨大なダイオウイカを釣り上げよう。釣ったイカは観察、解体、アヒージョ作りまで楽しめます。", description: "夜の海でダイオウイカを釣り上げるブラウザゲーム。釣りのあと、イカの観察・解体・アヒージョ作りを楽しめます。" }],
