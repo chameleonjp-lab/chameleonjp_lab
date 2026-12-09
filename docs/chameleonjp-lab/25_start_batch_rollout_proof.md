@@ -524,3 +524,13 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 
 - [パリパリ #30](https://github.com/chameleonjp-lab/paripari/pull/30)（`9ffc263f9b826ee2ae112e8a90dc8bc2870fdc00`）は、元の通常開始関数で共通部品が読み込めないままタブを閉じると記録がない状況を隔離再現。修正版は実通常開始のIDと元日時を端末保存し、元のホームだけの共通待機列再開も維持。保存制限中の再訪、旧版の待機列、再送、別タブの更新保持、別パスで記録しないことに合格。名前ありランキング開始呼出は従来どおり1回、練習単体は従来どおり集計しない。配布HTMLをローカル生成・構文照合、PR差分の再検証と最終6ファイルの読み戻し一致。新方式有効化、マージ、公開なし。本番照合・iPhone実機未確認、最新CI待ち。
 - 先行の仕分け猿 #12、ヒトを許すな！ #14、間違いみっけ #12、クマのFPS探し #17 は各最新PRのActionsに合格。未マージ・未公開。
+
+### 2026-12-09 18:05 JST枠：3ゲーム追加と試験条件の厳密化
+
+- 間違いみっけ #12 は新規滞留試験の3つ目を実際の `machigai_mikke_super_hard` に修正。3モードのIDを現行ソースから照合し、同PR `e723f004fe5fdeea54d80054359a717709cdd4eb` のローカルと[CI](https://github.com/chameleonjp-lab/matigaimikke/actions/runs/48267389087)に合格。以前の試験の追加ケースで短い `super` を使った点を訂正。既存試験は最初から正式IDを使用していた。
+- [パリパリ #30](https://github.com/chameleonjp-lab/paripari/pull/30) に実際にWebKitが選ばれるCI環境変数と、受領側タブが保存更新を読み取ったことを待つ手順を追加。最終 `b6e8287cdf6ed0a6116e2f31532ce76eddf5511a` の隔離Chromium合格・読み戻し照合、CI確認中。
+- 次の3件で旧版の滞留を再現。修正・隔離Chromium・差分再確認・同PR更新・2ファイル読み戻しを完了。ジョーバは実際の配備対象 `claude/eager-wozniak-1oe5zz` を基準にし、既存ランク処理と古い控えの二重送信防止を維持。マージ・公開・DB・実機は未実施。
+
+- [カニジャン #20](https://github.com/chameleonjp-lab/kanijan/pull/20) `ca28e0b8e33619f5f1316bbb2291dd62252ffa42`
+- [コロシネ #30](https://github.com/chameleonjp-lab/koroshine/pull/30) `0691aed821e1c79e96dc5e9aabfe522e75cf577a`
+- [ジョーバ #15](https://github.com/chameleonjp-lab/johba/pull/15) `9cf74375d49adb1c48b225a573c9c78bc3eff990`
