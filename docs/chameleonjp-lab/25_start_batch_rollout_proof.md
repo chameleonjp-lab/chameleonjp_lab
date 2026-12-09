@@ -425,3 +425,9 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 [共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) `3071af641473ff5bdd9c9764439d1adcde548098` の既存ブラウザ検査に追加。簡易Chromiumの未復元を合格扱いにせず、実際の復元なら文書の識別値と `pageshow.persisted` を確認し、復元されない場合は対照試験のみとログに明記する。どちらの分岐でも再送増分0・別日新規1・残件なしを要求。手元の簡易Chromiumは対照のみ合格。[固定版CI 48256503696](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48256503696)でフルChromiumの結果を別途確認。iPhone実機・本番への試験送信なし。
 
 尊厳3の固定 `a32366a` は、差分の輸送テストだけでなく既存の対戦ルーム・結果照合を合わせた18件を同じコードで隔離再実行し全件成功（リポジトリのVitest用宣言をローカルのNodeランナー用に変換した検査でありGitHub CIとは別）。
+
+## 固定版CI更新（2026-12-09 17:05枠）
+
+- [リキッドリバーシ #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) `8b64342c818b63768bf4afe0160acd2a8c6a35f7` は、[CI 48255724320](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48255724320)のビルドと対戦検査に合格。PRの公開・公開後確認は対象外。
+- [尊厳3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) `a32366ae5bffd390bb4cc73f245d28a62cca3b2a` は[CI 48256300921](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48256300921)合格。Workerの公開と稼働確認は未実施。
+- [共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) の前版CIは対象URLへ戻っていたが `load` を再び待って時間切れ。 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` は履歴エントリを直接開き、ページの `pageshow` と識別値を確認する。判定を緩めず、簡易Chromiumの通常の戻る対照を再実行し成功。厳格モードは実復元未観測で停止することを確認。フルChromiumのCI再検査待ち。
