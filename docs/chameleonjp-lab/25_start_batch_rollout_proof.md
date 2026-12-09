@@ -387,7 +387,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 
 ## 文字数魔法の部分受理（2026-12-09 16:26 JST）
 
-[文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) の `2a5953db7459f03239b508cb24ff817f018efcc9`。部分受理が進むと失敗回数をリセットし、60秒と受付指定待機の長い方を守る。進まないときは再送の間隔を延ばし、送信範囲より先の記録と失効した送信者の応答を受理扱いにしない。修正前の単体回帰試験は失敗し、固定修正版は3件とも成功。Chromiumの実IndexedDBと模擬受付で2タブ・再読み込み・JST日付またぎの35件を5→6→35まで各1回確定し、未送信なし。別タブの終了と名前付き結果から待機を飛ばさないことも確認。[固定版CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48252013726)は確認時実行中。Draft、未マージ、既定OFF、本番DB・公開未変更、iPhone実機未確認。
+[文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) の `2a5953db7459f03239b508cb24ff817f018efcc9`。部分受理が進むと失敗回数をリセットし、60秒と受付指定待機の長い方を守る。進まないときは再送の間隔を延ばし、送信範囲より先の記録と失効した送信者の応答を受理扱いにしない。修正前の単体回帰試験は失敗し、固定修正版は3件とも成功。Chromiumの実IndexedDBと模擬受付で2タブ・再読み込み・JST日付またぎの35件を5→6→35まで各1回確定し、未送信なし。別タブの終了と名前付き結果から待機を飛ばさないことも確認。[固定版CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48252013726)はルール・Chromium・WebKitに合格。配布と公開はPRでは未実行。Draft、未マージ、既定OFF、本番DB・公開未変更、iPhone実機未確認。
 
 ## サバサバの部分受理とモード分離（2026-12-09 16:28 JST）
 
