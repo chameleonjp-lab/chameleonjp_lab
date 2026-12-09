@@ -339,3 +339,8 @@ Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方�
 | 尊厳を賭けようか3 #44・#45 | #44 [47676235480](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47676235480) は既存ランキングが準備されていないと判定され配備未実行。#45 `0044c4ee7af6c23ee24193aedd4ea23fcb5a5683` は [隔離CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47916983770) 成功、[配備](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/47916983936) は取り消し。 | オンラインの開始はゲームページではなく既存対戦サーバーが扱う。両者準備後に2席、待機・再接続は0、再戦は新ID。開始の受理が確認できない結果は保持。復旧後に正規の配備検査と別に対戦サーバー採用版を照合する。 |
 
 CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互いに代用しない。検査や公開設定、本番SQLを変更していない。
+
+## メジェド専用キューの部分受理・回復待ち（2026-12-09 14:45 JST）
+
+- [メジェド #28](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/28) 未マージ、`5feb63a2de6e0da10a92d4d23004572fceaea646`。部分受理が続くのに通常の1分間隔が伸びる旧版の挙動を隔離Chromiumで再現。変更版は進展時の通常間隔、受付指定90秒、進展なしの60/120/240秒、再読み込み後の元IDと受理状態を検証済み。ゲームの開始条件、記録の日付、名前付きの結果照合、無効フラグは変更なし。
+- [Actions 48237734563](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48237734563)：指定コミットの配備用ファイル検査は合格。回帰ブラウザ試験は隔離環境で別に実施（Actionsでは未実行）。PR上の配備ジョブは対象外、iPhone実機・Supabaseの本番受理・公開反映は未確認。
