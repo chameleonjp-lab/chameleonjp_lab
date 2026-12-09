@@ -276,3 +276,9 @@ Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方�
 | [タッケウ](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/ranking-manifest.json) | 名前付き `start_takkeu_clear_play_v2` と匿名 `start_takkeu_guest_play_v1` の専用受付。 | 共通受付を追加するだけでは移行不可。既存の受付、累計の参照元、開始IDを照合する。 |
 
 この5作品を固定台帳からの欠落だけで対象外にはしない。上表はソースに存在する経路の確認であり、本番の登録・受理・重複有無を示さない。本番集計・設定・配備は未変更。
+
+### 12:55 JST追記：4作品の既存保全PRと名前付き受付
+
+- カコマレ [#48の配備](https://github.com/chameleonjp-lab/kakomare/actions/runs/47867253525)、マスメン [#78の配備](https://github.com/chameleonjp-lab/masumen/actions/runs/47867226745)、サイスピ [#21の配備](https://github.com/chameleonjp-lab/saisupi/actions/runs/47873800186) はマージ後のbuild/verifyとdeployが成功。ハナビン #76 はマージ後の[Node](https://github.com/chameleonjp-lab/hanabin/actions/runs/47916920430)・[Chromium/WebKit](https://github.com/chameleonjp-lab/hanabin/actions/runs/47916920197)が成功、対応版の公開は未確認。これらは開始控え保全の根拠であり、まとめ送信の有効化ではない。
+- 名前付き開始のコードでは、カコマレ・ハナビンが `start_game_play_v1`、マスメンが既存開始UUIDを渡す `start_masumen_play_v1`、サイスピは開始UUID引数のない `record_game_play`。名前付き経路を一律置換せず、該当作品の合計が参照する経路と二重加算回避を隔離試験で区別する。サイスピの旧受付に開始UUIDの再送保証があるとはみなさない。
+- タッケウの[既存検証資料](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/docs/verification/guest-play-count/README.md)では匿名開始は合計のみ、名前あり人数に含めない。本番の定義・登録・実測は依然として復旧待ち。
