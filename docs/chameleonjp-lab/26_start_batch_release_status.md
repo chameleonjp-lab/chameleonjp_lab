@@ -1,11 +1,11 @@
 # 開始回数のまとめ送信：公開工程の確認と再開時の確認順
 
-2026-12-10 05:10 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
+2026-12-10 05:15 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
 
 | 対象 | 確認した固定版 | 証拠 | 状態 |
 | --- | --- | --- | --- |
 | [goriragouu #25](https://github.com/chameleonjp-lab/goriragouu/pull/25) | `3c5e9a5e5d86` マージ済み | [failure](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983696)、[success](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983758) | 検査合格／公開方式が旧方式のため停止。設定を変更していない。 |
-| [sainome #97](https://github.com/chameleonjp-lab/sainome/pull/97) | `292b9087511e` マージ済み | [success](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116173)、[failure](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116076) | 検査合格／専用の公開処理は失敗。別系統の [標準Pages公開処理](https://github.com/chameleonjp-lab/sainome/actions/runs/48363114407) は同じコミットで成功（専用の配布物と同一とは未確認）。実行時は専用の配布物が見えず、後から [同じ配布物](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116076/artifacts/16313077654) の存在を確認。公開は再実行していない。 |
+| [sainome #97](https://github.com/chameleonjp-lab/sainome/pull/97) | `292b9087511e` マージ済み | [success](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116173)、[failure](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116076) | 検査合格／専用の公開処理は失敗。別系統の [標準Pages公開処理](https://github.com/chameleonjp-lab/sainome/actions/runs/48363114407) は同じコミットで成功。ただし標準版はJekyllで作られ、配布ファイル一覧に `release.json` がない。専用版では `release.json` と82件の読み込みURLのバージョンを検証済み。標準版の成功を専用版の公開成功とは扱わない。実行時は専用の配布物が見えず、後から [同じ配布物](https://github.com/chameleonjp-lab/sainome/actions/runs/48363116076/artifacts/16313077654) の存在を確認。公開は再実行していない。 |
 | [chameleol #63](https://github.com/chameleonjp-lab/chameleol/pull/63) | `96449baa92b9` マージ済み | [success](https://github.com/chameleonjp-lab/chameleol/actions/runs/48137160797) | 検査合格／この実行に公開ジョブなし。通常・タイムアタックの本番受理は未確認。 |
 | [ikagetto #23](https://github.com/chameleonjp-lab/ikagetto/pull/23) | `04d2eb34330d` マージ済み | [success](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363220567) | 検査合格／公開スキップ。釣り・捌き・料理の実機・本番受理は未確認。 |
 | [junglegym_onigokko #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) | `3fb7e903052b` マージ済み | [success](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48363184420) | 検査合格／公開スキップ。通常・ハード・鬼ハードの本番受理は未確認。 |
