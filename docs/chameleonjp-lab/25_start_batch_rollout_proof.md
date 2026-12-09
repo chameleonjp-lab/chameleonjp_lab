@@ -519,3 +519,8 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [ヒトを許すな！ #14](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/14) `ff5a475d5d0e8b09a6f253c960d466a4d65ce8d2`
 - [間違いみっけ #12](https://github.com/chameleonjp-lab/matigaimikke/pull/12) `ed19b3bc83e363b029e4208142a125e4cb099064`
 - [クマのFPS探し #17](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/17) `0724ea3705ea1d23bb1bf87c8d48b119fec5c263`
+
+### 2026-12-09 18:00 JST枠：パリパリの初回端末保存
+
+- [パリパリ #30](https://github.com/chameleonjp-lab/paripari/pull/30)（`9ffc263f9b826ee2ae112e8a90dc8bc2870fdc00`）は、元の通常開始関数で共通部品が読み込めないままタブを閉じると記録がない状況を隔離再現。修正版は実通常開始のIDと元日時を端末保存し、元のホームだけの共通待機列再開も維持。保存制限中の再訪、旧版の待機列、再送、別タブの更新保持、別パスで記録しないことに合格。名前ありランキング開始呼出は従来どおり1回、練習単体は従来どおり集計しない。配布HTMLをローカル生成・構文照合、PR差分の再検証と最終6ファイルの読み戻し一致。新方式有効化、マージ、公開なし。本番照合・iPhone実機未確認、最新CI待ち。
+- 先行の仕分け猿 #12、ヒトを許すな！ #14、間違いみっけ #12、クマのFPS探し #17 は各最新PRのActionsに合格。未マージ・未公開。
