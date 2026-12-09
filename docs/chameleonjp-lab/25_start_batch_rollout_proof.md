@@ -282,3 +282,14 @@ Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方�
 - カコマレ [#48の配備](https://github.com/chameleonjp-lab/kakomare/actions/runs/47867253525)、マスメン [#78の配備](https://github.com/chameleonjp-lab/masumen/actions/runs/47867226745)、サイスピ [#21の配備](https://github.com/chameleonjp-lab/saisupi/actions/runs/47873800186) はマージ後のbuild/verifyとdeployが成功。ハナビン #76 はマージ後の[Node](https://github.com/chameleonjp-lab/hanabin/actions/runs/47916920430)・[Chromium/WebKit](https://github.com/chameleonjp-lab/hanabin/actions/runs/47916920197)が成功、対応版の公開は未確認。これらは開始控え保全の根拠であり、まとめ送信の有効化ではない。
 - 名前付き開始のコードでは、カコマレ・ハナビンが `start_game_play_v1`、マスメンが既存開始UUIDを渡す `start_masumen_play_v1`、サイスピは開始UUID引数のない `record_game_play`。名前付き経路を一律置換せず、該当作品の合計が参照する経路と二重加算回避を隔離試験で区別する。サイスピの旧受付に開始UUIDの再送保証があるとはみなさない。
 - タッケウの[既存検証資料](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/docs/verification/guest-play-count/README.md)では匿名開始は合計のみ、名前あり人数に含めない。本番の定義・登録・実測は依然として復旧待ち。
+
+### 通信量の比較補足：送信本文と応答本文を分ける
+
+| 同じ仮定の送信回数 | 旧方式 36,384件 | 新方式 5,480件 |
+|---|---:|---:|
+| ブラウザから送るJSON本文 | 3,019,872 B（83 B/件） | 690,480 B（126 B/件） |
+| Supabaseが返す成功JSON本文のみ（全件成功の例） | 145,536 B（4 B/件） | 372,640 B（68 B/件） |
+
+旧リキッドリバーシは[成功時にJSONの `true` を読む](https://github.com/chameleonjp-lab/liquid_reversi/blob/7ecf5c46a7ebd1632f242f919674579320d3b148/src/game/play-count.js#L126-L151)。新方式の[受理応答](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/d295a53d63bf808ce44dd20575d56b9464a3d658/docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql#L123-L133)は状態・累計・再試行間隔を返し、累計12・再試行なしを空白なしで表した例は68 B。仮に追加274件も同じ大きさなら391,272 Bだが、失敗時の実際の応答とは限らない。応答ヘッダー・圧縮・実測を含めていないため、この比較だけでは請求対象の通信量が増えるとも減るとも判断できない。
+
+[Supabase公式のEgress定義](https://supabase.com/docs/guides/platform/manage-your-usage/egress)はサービスからクライアントへ出る通信。前記の約76%減は送信本文に限り、無料枠に収まる根拠にはしない。復旧後に実際に上限に達した指標と期間を先に特定し、開始受付・一覧やランキングの読み取りを分けて比較する。リキッドリバーシの[部屋接続・対戦WebSocket](https://github.com/chameleonjp-lab/liquid_reversi/blob/7ecf5c46a7ebd1632f242f919674579320d3b148/src/ui/online-room.js#L288-L308)はCloudflare側なので、Supabase開始受付の試算には含めない。本番の照会・変更・試験送信は行っていない。
