@@ -435,3 +435,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## タッケウの過去の公開検査との比較（2026-12-09 17:10枠）
 
 [結果画像 #40の既存ログ](https://github.com/chameleonjp-lab/takkeu/actions/runs/47662784902/job/146123875857)は「認証・通信・時間切れ・応答検証のいずれか」で、原因を一つに特定できない。[開始集計 #41の既存ログ](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595/job/148130216112)は `readonly_routines` の契約差で別の失敗区分。両PR頭（`796e721`／`278a16a`）でワークフロー、判定スクリプト、期待値、承認済み統計定義の差分、カタログSQL等9ファイルのGit blobが一致。#41で検査や期待値が変わった証拠はないが、#40当時も同じDB項目が違っていたとは判断できない。既存ログのみ比較し、公開ゲートの再実行・除外、本番SQLの変更なし。
+
+## フルChromiumで履歴から同じ文書を復元した検査（2026-12-09 17:10 JST）
+
+[共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) 固定 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` の [CI検証ログ](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48257968544/job/148144307137) に実際の履歴復元成功を確認。同じ文書識別値、ネイティブの `pageshow.persisted=true`、残っていた旧送信を用い、別タブ受理後の同一合計再送は加算0、翌JST日の新規開始は加算1、受理後の残件0。通常の開き直し対照とは別に成功。隔離フルChromiumと模擬RPCでの結果で、iPhone Safari実機や本番受理・配備を確認したものではない。
