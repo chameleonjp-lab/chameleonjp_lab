@@ -508,3 +508,14 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 前枠の絵文字拾い #14 は[最新版CI](https://github.com/chameleonjp-lab/emojihiroi/actions/runs/48264801018)成功。ゴリラ豪雨、ビンカラビン、打ち返るは同時刻に実行中。
 
 - [子どもでも解けちゃう #14](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/14)（`a72637a025e20241bbb29351d38a21d6e9ce13ed`）は旧版の5件失敗から最新版のNode 7件・隔離Chromium2タブに合格。開始記録の受渡し中に次の開始を保存しても元日時・IDを保つ。読み戻し3ファイル一致。CIでの新規ブラウザ試験は未設定で、隔離検証と既存CIを区別。未マージ・未公開、本番・実機未確認。
+
+### 2026-12-09 17:55 JST枠：WebKit確認と4ゲーム追加
+
+- [取ればいいのよ #14](https://github.com/chameleonjp-lab/torebaiinoyo/pull/14)：旧CIでWebKitの2タブの読み戻しに失敗。ACKを返す前に処理側タブが別タブの値を読めたことを明示確認するよう再現手順を修正。実装の照合とCIは残したまま。隔離Chromiumで3回合格、比較条件をそろえて保全コードだけを外す対照は失敗。最終 `9fcbe7cde5c88bc4bca4fca990d9cacb651d7a7a` の[CI](https://github.com/chameleonjp-lab/torebaiinoyo/actions/runs/48265709243) 成功。iPhone実機や別プロセス伝播前にACKが届く場合を合格とはしていない。
+- 先行のサンドイッチ・絵文字拾い・ゴリラ豪雨・ビンカラビン・打ち返る・マロン飛行・目押しを制す・とれめし・子どもでも解けちゃうの現PR最新版もActions成功。マージ・公開なし。
+- 次の4ゲームで旧版の先行エラーによる滞留を再現。元日時とID、既存のオフライン復帰を維持し、修正・PR・現物差分レビュー・実ブラウザのロックを使った再テスト・同PR更新・変更2ファイルの読み戻しまで確認。間違いみっけは easy / hard / super 別々。仕分け猿とヒトを許すなの旧ルート所有印も維持。CI確認中、本番・実機検証なし。
+
+- [仕分け猿 #12](https://github.com/chameleonjp-lab/shiwakezaru/pull/12) `7775013180d94b1f84408119c4cc10a6f941474e`
+- [ヒトを許すな！ #14](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/14) `ff5a475d5d0e8b09a6f253c960d466a4d65ce8d2`
+- [間違いみっけ #12](https://github.com/chameleonjp-lab/matigaimikke/pull/12) `ed19b3bc83e363b029e4208142a125e4cb099064`
+- [クマのFPS探し #17](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/17) `0724ea3705ea1d23bb1bf87c8d48b119fec5c263`
