@@ -12,12 +12,14 @@ try{
   const journal=await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
   const ctx=await browser.newContext({serviceWorkers:'block'});
   const calls=[];let holding=true, exposeRetryAfter=false;
+  const obsolete='12345678-1234-4123-8123-123456789abe';
   await ctx.route('**/*',async r=>{
    const u=new URL(r.request().url());
    if(u.pathname.endsWith('/lab_record_play_start_v1')&&r.request().method()==='POST'){
     // Model a slow interception without changing the browser timeout or retry rules.
     if(calls.length===0)await new Promise(resolve=>setTimeout(resolve,350));
     calls.push(r.request().postDataJSON());
+    if(calls.at(-1).p_play_id===obsolete)return r.fulfill({status:200,contentType:'application/json',body:'false'});
     return holding?r.fulfill({status:503,headers:{'retry-after':'300',...(exposeRetryAfter?{'access-control-expose-headers':'Retry-After'}:{})},body:'null'}):r.fulfill({status:200,contentType:'application/json',body:'true'});
    }
    if(u.origin!==origin)return r.abort();
@@ -100,12 +102,44 @@ try{
     await page.goto(origin+'/fixture?blocked&online');
     return page;
    };
-   const [acknowledged]=await Promise.all([atDeadline(),atDeadline()]);
+   const [acknowledged, contender]=await Promise.all([atDeadline(),atDeadline()]);
    await acknowledged.waitForFunction(()=>window.record);
    await waitUntil(async()=>calls.length===4,'expected retry when persisted deadline passes');
    await waitUntil(async()=>await acknowledged.evaluate(async()=>(await journal()).length===0),'exact acknowledgement should clear the durable row');
    await new Promise(r=>setTimeout(r,200));
    assert.deepEqual(calls.slice(2),Array(2).fill({p_play_id:second,p_game_slug:'fixture_game'}));
+   await Promise.all([acknowledged.close(),contender.close()]);
+   const healthy='12345678-1234-4123-8123-123456789abf';
+   const seed=await open('?blocked');
+   await seed.evaluate(async ({obsolete,healthy,original})=>{
+    await record.durable('fixture_obsolete',{id:obsolete,startedAt:original-1,legacyOwned:true});
+    await record.durable('fixture_healthy',{id:healthy,startedAt:original,legacyOwned:true});
+   },{obsolete,healthy,original});
+   await waitUntil(()=>seed.evaluate(async ({obsolete,healthy})=>
+    (await journal()).filter(row=>[obsolete,healthy].includes(row.id)).length===2,{obsolete,healthy}),
+    'both fixtures must be committed before the seed tab closes');
+   await seed.close();
+   const t=Date.now()+3_600_000;
+   async function openAt(when){
+    const p=await ctx.newPage(); await p.addInitScript(when=>{Date.now=()=>when;},when);
+    await p.goto(origin+'/fixture?blocked&online'); await p.waitForFunction(()=>window.record);
+    return p;
+   }
+   const old=await openAt(t);
+   await waitUntil(()=>old.evaluate(async id=>
+    (await journal()).some(row=>row.id===id&&row.retryNotBefore>Date.now()+60_000),obsolete),
+    'the obsolete receipt has a committed per-item delay before the tab closes');
+   assert.equal(calls.at(-1).p_play_id,obsolete);
+   await old.close();
+   const beforeHealthy=calls.length;
+   const next=await openAt(t+60_000);
+   await waitUntil(()=>calls.length>beforeHealthy,'healthy receipt should not wait for a parked receipt');
+   await waitUntil(()=>next.evaluate(async id=>!(await journal()).some(row=>row.id===id),healthy),
+    'a confirmed response clears only the healthy receipt');
+   assert.deepEqual(calls.slice(beforeHealthy),[{p_play_id:healthy,p_game_slug:'fixture_healthy'}]);
+   assert.ok((await next.evaluate(()=>journal())).some(row=>row.id===obsolete&&row.time===original-1),
+    'ambiguous receipt remains preserved with its original start date');
+   await next.close();
    console.log('PASS fixed: IndexedDB fallback retains ID/time during storage failure and offline close, reopens, replay uses the same legacy ID only');
   }finally{await ctx.close();}
  }

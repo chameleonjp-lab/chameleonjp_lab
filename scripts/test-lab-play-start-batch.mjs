@@ -298,3 +298,72 @@ test('fresh receiver is closed and cannot overwrite existing play readers or V2'
  const {verifyFreshClosedReceiver}=await import('../docs/chameleonjp-lab/staged/fresh-batch-receiver/verify.mjs');
  await verifyFreshClosedReceiver();
 });
+
+test('a close arriving during an ordinary send is tried once after that send settles', async () => {
+ const {createPlayBatchSender}=await import('../play-start-batch.mjs');
+ let release;
+ const transfer=new Promise(resolve=>{release=resolve;});
+ let started;
+ const first=new Promise(resolve=>{started=resolve;});
+ const claims=[],events=[];
+ let serial=0;
+ const sender=createPlayBatchSender({
+   uuid:()=>String(++serial),
+   now:()=>1860000000000,
+   store:{
+     async claim(now,owner,early){claims.push([owner,early]);return {key:early?'unsent':'ordinary'};},
+     async settle(row,_when,result){events.push([row.key,result.status]);},
+   },
+   send:async row=>{
+     if(row.key==='ordinary'){started();await transfer;throw new Error('transport closed');}
+     return {status:'accepted',acceptedTotal:1};
+   },
+ });
+ const open=sender.flush();
+ await first;
+ const hidden=sender.flush(true),pagehide=sender.flush(true);
+ release();
+ await Promise.all([open,hidden,pagehide]);
+ assert.deepEqual(claims,[['1',false],['2',true]]);
+ assert.deepEqual(events,[['ordinary','retry'],['unsent','accepted']]);
+});
+
+test('entrypoint keeps one close attempt while the start moves to the outbox',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
+ const fixture=source.replace('const BATCH_MODES = Object.freeze({})',
+   "const BATCH_MODES = Object.freeze({close_fixture:['default']})")
+   .replaceAll(/import\('\.\/play-start-batch\.mjs(?:'\+[^)]*|\?retry='\+[^)]*|')\)/g,'Promise.resolve(fixtureBatch)')
+   .replace(/^export /gm,'')+'\nglobalThis.record=recordPlayStart;';
+ const stamp=1796569199000;
+ const id='12345678-1234-4123-8123-123456789e00';
+ for(const events of [false,true]) {
+   const stores=new Map(),listeners={},flushed=[],written=[];
+   const localStorage={get length(){return stores.size;},key:i=>[...stores.keys()][i],
+    getItem:k=>stores.get(k)??null,setItem:(k,v)=>stores.set(k,v),removeItem:k=>stores.delete(k)};
+   const location={origin:'https://chameleonjp-lab.github.io'};
+   let signal,release;
+   const moved=new Promise(resolve=>{signal=resolve;});
+   const hold=new Promise(resolve=>{release=resolve;});
+   const sandbox={location,localStorage,window:{location,addEventListener:(name,fn)=>{listeners[name]=fn;}},
+     document:{visibilityState:'visible',addEventListener:(name,fn)=>{listeners[name]=fn;}},
+     Date:{now:()=>stamp},setTimeout:()=>0,clearTimeout:()=>{},navigator:{onLine:true},
+     fixtureBatch:{startPlayBatchInBrowser:()=>({
+       record:async(...args)=>{signal();await hold;written.push(args);},
+       flush:async early=>{flushed.push([early,written.length]);}
+     })}};
+   runInNewContext(fixture,sandbox);
+   assert.equal(sandbox.record('close_fixture',{id,startedAt:stamp,requireBatch:true}),true);
+   await moved;
+   if(events){
+     sandbox.document.visibilityState='hidden';
+     listeners.visibilitychange();listeners.pagehide();
+   }
+   assert.deepEqual(flushed,[]);
+   release();
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(written,[['close_fixture',id,stamp,'default']]);
+   assert.deepEqual(flushed,events?[[true,1]]:[]);
+   assert.equal([...stores.keys()].some(k=>k.includes('batch-ingress')),false);
+ }
+});

@@ -54,7 +54,8 @@ function primaryMatches(row){
   const keys=row.batch?[batchPrefix+row.id]:[legacyShadow+row.id,legacyPrefix+row.id];
   return keys.some(k=>{
     const r=readStoredStart(k,row.id,k.startsWith(batchPrefix));
-    return r?.slug===row.slug&&(r.mode??'default')===row.mode&&r.time===row.time;
+    return r?.slug===row.slug&&(r.mode??'default')===row.mode&&r.time===row.time&&
+      (!Number.isSafeInteger(row.retryNotBefore)||(r.retryNotBefore??0)>=row.retryNotBefore);
   });
 }
 function recoverFallback(){
@@ -82,7 +83,9 @@ function recoverFallback(){
         emit('fallback_identity_conflict');continue;
       }
       const {batch,...play}=row;
-      const copied=primaryMatches(row)||(save(same??play,batch,false)&&primaryMatches(row));
+      const keep=same&&(!Number.isSafeInteger(play.retryNotBefore)||
+        (same.retryNotBefore??0)>=play.retryNotBefore)?same:play;
+      const copied=primaryMatches(row)||(save(keep,batch,false)&&primaryMatches(row));
       if(batch){
         // Even if localStorage is denied, save() has queued this receipt in
         // memory. Keep the journal copy until the real outbox owns it.
@@ -212,13 +215,17 @@ async function sendOneV1(closing) {
     if(!module)return;
     const result=await module.reserveLegacyRetry(backupRow(next,false),now,now+minute);
     if(result.gone){journalLegacy.delete(next.id);if(!retained(next.id,false))legacy.delete(next.id);return;}
+    if(result.parked){
+      legacy.set(next.id,{...next,retryNotBefore:result.parked.retryNotBefore,itemAttempts:result.parked.itemAttempts});
+      return;
+    }
     if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
     claim=result.claim;
     tries=claim.attempts;
   }
-  const settle=async(due,attempts)=>{
+  const settle=async(due,attempts,parked)=>{
+    if(claim)await module.finishLegacyRetry(claim,due,attempts,parked);
     delayLegacy(due,attempts);
-    if(claim)await module.finishLegacyRetry(claim,due,attempts);
   };
   // Clear the never-attempted marker before any request. Subsequent close
   // signals cannot bypass the reservation, cooldown or failure backoff.
@@ -253,7 +260,10 @@ async function sendOneV1(closing) {
     legacy.set(next.id,later);
     try{const key=legacyShadow+next.id;localStorage.setItem(key,JSON.stringify(later));saved.add(key);}
     catch{emit('legacy_storage_write_failed');}
-    await settle(Math.max(Date.now()+minute,claim?later.retryNotBefore:0),0);
+    const nowAfter=Date.now();
+    const keepInJournal=claim&&module.LEGACY_ITEM_BACKOFF===1;
+    await settle(keepInJournal ? nowAfter+minute : Math.max(nowAfter+minute,claim?later.retryNotBefore:0),
+      0,keepInJournal?{...backupRow(later,false),retryNotBefore:later.retryNotBefore,itemAttempts}:undefined);
     return;
   }
   const attempt=Math.min(8,tries+1);
@@ -268,8 +278,13 @@ async function drainLegacy(closing) {
     else await sendOneV1(closing);
   } finally {legacyBusy=false;}
 }
+let ingressClosePending = false;
 async function drainBatch(closing) {
-  if(batchBusy||(!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return batchBusy;
+  if (batchBusy) {
+    if (closing) ingressClosePending = true;
+    return batchBusy;
+  }
+  if((!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return;
   clearTimeout(batchImportTimer);
   batchBusy=(async()=>{
     if(!batchInstance){
@@ -294,7 +309,7 @@ async function drainBatch(closing) {
       alreadyUsed=true;
       remove(play,true);
     }
-    if(closing)await batchInstance.flush(true);
+    if(closing || ingressClosePending) await batchInstance.flush(true);
     ingressRetryAt=0;failures=0;
   })().catch(()=>{
     failures=Math.min(8,failures+1);
@@ -305,7 +320,7 @@ async function drainBatch(closing) {
     if(!batchInstance&&batchImportAttempt>0&&batchImportAttempt<=3)
       batchImportTimer=setTimeout(()=>void drainBatch(false),wait);
     emit('batch_ingress_deferred');
-  }).finally(()=>{batchBusy=undefined;});
+  }).finally(()=>{ingressClosePending=false;batchBusy=undefined;});
   return batchBusy;
 }
 function pump(closing=false) {
