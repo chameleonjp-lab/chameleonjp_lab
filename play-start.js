@@ -268,8 +268,13 @@ async function drainLegacy(closing) {
     else await sendOneV1(closing);
   } finally {legacyBusy=false;}
 }
+let ingressClosePending = false;
 async function drainBatch(closing) {
-  if(batchBusy||(!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return batchBusy;
+  if (batchBusy) {
+    if (closing) ingressClosePending = true;
+    return batchBusy;
+  }
+  if((!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return;
   clearTimeout(batchImportTimer);
   batchBusy=(async()=>{
     if(!batchInstance){
@@ -294,7 +299,7 @@ async function drainBatch(closing) {
       alreadyUsed=true;
       remove(play,true);
     }
-    if(closing)await batchInstance.flush(true);
+    if(closing || ingressClosePending) await batchInstance.flush(true);
     ingressRetryAt=0;failures=0;
   })().catch(()=>{
     failures=Math.min(8,failures+1);
@@ -305,7 +310,7 @@ async function drainBatch(closing) {
     if(!batchInstance&&batchImportAttempt>0&&batchImportAttempt<=3)
       batchImportTimer=setTimeout(()=>void drainBatch(false),wait);
     emit('batch_ingress_deferred');
-  }).finally(()=>{batchBusy=undefined;});
+  }).finally(()=>{ingressClosePending=false;batchBusy=undefined;});
   return batchBusy;
 }
 function pump(closing=false) {
