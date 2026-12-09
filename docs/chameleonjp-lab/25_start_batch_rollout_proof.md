@@ -372,3 +372,7 @@ CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互い�
 ## カメレオるの通常・タイムアタック（2026-12-09 15:45 JST）
 
 [カメレオる #63のマージ固定版](https://github.com/chameleonjp-lab/chameleol/commit/96449baa92b940783df63dee32df687ced3a6959)の[統合試験](https://github.com/chameleonjp-lab/chameleol/blob/96449baa92b940783df63dee32df687ced3a6959/tests/network/verify-guest-rollout-browser-db.mjs)を、Chromium・隔離PGliteの実SQLと専用受付コードで再実行。通常2件／タイムアタック1件のDB受理、応答消失後の同じID再送で重複0、期間外1件を元JST日付のまま保持、再読み込み後の後続受理、1分の間隔と対象モードの分離を確認。試験用に隔離DBのみ有効化。公開版・iPhone実機・本番受理は未確認。
+
+## ファイトフライト：静的台帳と集計対象の切り分け（2026-12-09 15:50 JST）
+
+GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/1d740d75926bea8d59db98dfecbd74728a2ee721/catalog/games.json) と [現行と同一の固定台帳](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/22ff5f3ddc9cc8cc2cfd4d30561800e2fa15aaeb/catalog/games.json)（現行blob `a62ef1a857ab0f9dbec49d88f729f31a80c62e0f`）では、`faitofuraito_normal` と `faitofuraito_easy` は両方 `is_active: true`。先行監査の「フォールバック非アクティブ」という記載をこのGitHub上の台帳にそのまま当てはめない。本番DBの稼働・掲載／受付の一致は別途未確認。既定OFFの[専用SQL候補](https://github.com/chameleonjp-lab/faitofuraito/blob/34735e74f666e4d9bacf30c1e38d26ed18cf0b61/docs/staged/guest-start-batch/README.md)は、共有テーブルのトリガー登録によりタッケウの公開検査にも影響する。復旧時は両側の照合結果と適用順をそろえてから判断し、検査は外さない。
