@@ -252,3 +252,9 @@ Lab本人マージ済み [`37c0307`](https://github.com/chameleonjp-lab/chameleo
 | リキッドリバーシ [#38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) | `0a46c13c70dcd437633007ad4d5eb48bd99a6420` | [48178129719](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48178129719) PRのビルドと対戦テスト成功。未マージ、Pages未反映。オンラインの開始ID経路は従来どおり。 |
 
 Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方式を有効にせず、復旧後に本番の受付定義・登録・既存集計を照合する。iPhone実機は未確認。
+
+## 2026-12-09 10:45 JST：終了時の送信試行と通信量の試算
+
+- 実験場 [#168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) の固定版 `0b9f5a22dd6b8c8e52c6ce4420668c438807905f` は [検査・ビルドに成功](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48200697321)。定期確認中と、端末内で開始記録を移送中という別々の区間で、重なった終了通知を受けた後の送信試行を確認。最新回帰検査は模擬環境。ブラウザの戻る操作で同じページが実際に復元されるケース、iPhone実機、本番の受理は未確認。
+- お年玉チンチロは開始受付の実験場 [#166](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/166) と端末側 [#16](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/16) がそれぞれ [CI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48167348199)・[CI](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48169591974) に合格。期間外の位置が明示される場合と旧式の曖昧な応答は区別する。本番SQL未適用、新方式はOFF。
+- 試算条件：リキッドリバーシの通常の開始を例に、旧1件のJSON本文83 B、新1まとめのJSON本文126 B（累計2桁の固定例）。36,384 × 83 = 3,019,872 B、5,480 × 126 = 690,480 Bで約77.14%減。5,480件に一律5%の再送（274件）を足した場合は725,004 Bで約75.99%減。5,480は提供された試算の件数、5%は感度確認用の仮定であり測定ではない。応答、HTTPヘッダー、圧縮、全ゲーム・モードでの実際の分布、本番DB時間とタイムアウト、無料枠での持続性は含まない。
