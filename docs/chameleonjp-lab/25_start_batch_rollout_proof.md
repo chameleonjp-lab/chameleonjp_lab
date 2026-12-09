@@ -848,3 +848,7 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 ### 2026-12-10 01:45 JST枠：サバサバの保存一覧不要の復旧と最終CI
 
 [サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) 最新 `b8ae6a8894b97370b705b953ad13d6d4aaca536f`。前節の条件からさらに IndexedDB の一覧APIを無効化し、旧版で受理待ちの2件を見つけられないことを隔離Chromiumで再現。修正版はゲームの既知の2つのDB名だけを確認し、存在しなければ作成を確定しない。モードごとに元JST日付の1件を復旧し、受理後の再送0。新品のプロファイルで両DBが作られず、通信0も確認。元の一覧APIを使う経路も再検査済み。[Chromium・WebKit](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48351173691) および [ビルド](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48351173199) 成功、配備はスキップ。新規計測既定OFF、Draft、未マージ・本番無接続・iPhone実機未確認。
+
+### 2026-12-10 02:10 JST枠：文字数魔法の名前付き開始と結果を予備保存
+
+[文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) 固定版 `fff4a0af7287058f84aa45979c57b57a78e934b4`。通常保存が満杯の場合に名前付き開始・結果を別のIndexedDBへ保持し、受付の一時失敗後は次回に元ID・投稿IDを維持して復帰。2タブの同時復帰、待機が明ける前の無送信、同じ開始IDに対する異なる結果の上書き防止、通常保存とIndexedDB未対応時の既存経路を隔離Chromiumで確認。容量不足と通信失敗からの再訪で開始1件→結果1件、再々訪の追加0。通信先は模擬、外部送信なし。両方の端末保存が拒否される場合や確定前の強制終了は保証しない。新規まとめ送信は既定OFF。[最新CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48358071308) のルール・Chromium・WebKitは成功、配備はスキップ。実機・本番受付未確認。Draft、未マージ。
