@@ -21,7 +21,7 @@ for (const engine of [chromium, webkit]) {
       await page.getByRole('heading', { level: 1, name: 'ゲームの作品一覧' }).waitFor();
       const count = await titles.count();
       const entries = page.locator('li[itemtype="https://schema.org/VideoGame"]');
-      const countOnlyGame = page.locator('#title-liquid_reversi');
+      const countOnlyGame = page.locator('#title-liquid_reversi, #title-rotation_reversi');
       assert.equal(await entries.filter({ has: countOnlyGame }).locator('.ranking-link').count(), 0);
       assert.equal(await entries.filter({ hasNot: countOnlyGame }).count(), await page.locator('.ranking-link').count());
       if (!count) await page.getByText('条件に合うゲームがありません。').waitFor();

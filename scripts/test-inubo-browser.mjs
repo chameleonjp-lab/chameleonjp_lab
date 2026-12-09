@@ -61,7 +61,7 @@ for (const engine of [chromium, webkit]) {
     await page.goto(base + '?lang=en');
     const sort = page.locator('#gameSortSelect');
     const cardOrder = () => page.locator('#gameList > .game-card').evaluateAll(cards => cards.map(card => card.id));
-    const newestOrder = ['game-inubo', 'game-iroate', 'game-torani_yasashiku'];
+    const newestOrder = ['game-rotation_reversi', 'game-inubo', 'game-iroate', 'game-torani_yasashiku'];
     await page.waitForFunction(() => document.querySelector('#sortStatus').textContent.includes('Recently added'));
     assert.equal(await page.locator('#gameCount').textContent(), String(newestOrder.length));
     await page.locator('.hero-art').evaluate(image => image.decode());
@@ -73,15 +73,15 @@ for (const engine of [chromium, webkit]) {
     const visibleCards = page.locator('#gameList > article:visible');
     const search = page.getByRole('searchbox');
     await page.getByRole('button', { name: 'Puzzles', exact: true }).click();
-    assert.deepEqual(await visibleCards.evaluateAll(cards => cards.map(card => card.id)), ['game-iroate']);
-    assert.equal(await page.locator('#gameCount').textContent(), '1');
+    assert.deepEqual(await visibleCards.evaluateAll(cards => cards.map(card => card.id)), ['game-rotation_reversi', 'game-iroate']);
+    assert.equal(await page.locator('#gameCount').textContent(), '2');
     await search.fill('Missing game');
     await page.locator('#emptyResults').waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Show all' }).click();
     await search.fill('ＩＮＵＢＯ');
     assert.deepEqual(await visibleCards.evaluateAll(cards => cards.map(card => card.id)), ['game-inubo']);
     await page.getByRole('button', { name: 'Show all' }).click();
-    assert.equal(await visibleCards.count(), 3);
+    assert.equal(await visibleCards.count(), newestOrder.length);
     assert.equal(await page.locator('.printed-cover').count(), 3);
     assert.deepEqual(imageRequests, []);
     assert.equal(await sort.inputValue(), 'newest');
