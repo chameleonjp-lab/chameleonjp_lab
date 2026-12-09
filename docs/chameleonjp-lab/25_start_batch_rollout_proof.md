@@ -455,3 +455,9 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## ベクトル：保留が後続開始を塞ぐ場合（2026-12-09 17:30枠）
 
 [ベクトル #11](https://github.com/chameleonjp-lab/bekutoru/pull/11) 固定 `6ee34cf3e748cda0843190ec67b42ed87009397f`。旧版では受け渡しがfalseまたは例外で中断すると、後続の別IDまで毎回処理しないことと、別タブが書き換えた控えまで消すことを再現。修正版は保留を保持し、後続を処理し、引渡し完了後に同じ内容の控えだけを除去する。読込済み共通部品の再取得も抑制。Node4件と隔離Chromiumの2タブで日またぎの元日時・後続処理・変更された控えの非破壊保持を確認。旧APIの扱い、名前付き結果・新方式の設定は変更なし。Draft・未マージ・未配備、本番とiPhone実機は未確認。
+
+## あなたの1秒：保留の独立と共通側の保存拒否（2026-12-09 17:32 JST）
+
+[あなたの1秒 #13](https://github.com/chameleonjp-lab/anatano_1byou/pull/13) `2da54cc6f3d10096f9c3167a6877bfdee6394303`。ベクトルと同じ現象を現物で確認し、先行を保持したまま後続を引き渡す。別タブで変わった控えを消さず、読込済み部品を使う。ゲーム控えがある一方で共通側の通常保存が拒否された場合は、同じUUID・日時で共通側の耐久保存に渡す。旧版で4件失敗、固定版は既存互換を含むNode7件と隔離Chromium2タブに合格。新方式の設定・本番・公開・名前付き結果は未変更、DraftでCI待ち。
+
+[イロナラベ #41の固定版](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48260233639)、[リキッドリバーシ #38の固定版](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48258525728)のCI成功を確認。PRの公開は対象外。本番の採択やiPhone実機は未検証。
