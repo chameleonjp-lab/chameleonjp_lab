@@ -376,3 +376,7 @@ CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互い�
 ## ファイトフライト：静的台帳と集計対象の切り分け（2026-12-09 15:50 JST）
 
 GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/1d740d75926bea8d59db98dfecbd74728a2ee721/catalog/games.json) と [現行と同一の固定台帳](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/22ff5f3ddc9cc8cc2cfd4d30561800e2fa15aaeb/catalog/games.json)（現行blob `a62ef1a857ab0f9dbec49d88f729f31a80c62e0f`）では、`faitofuraito_normal` と `faitofuraito_easy` は両方 `is_active: true`。先行監査の「フォールバック非アクティブ」という記載をこのGitHub上の台帳にそのまま当てはめない。本番DBの稼働・掲載／受付の一致は別途未確認。既定OFFの[専用SQL候補](https://github.com/chameleonjp-lab/faitofuraito/blob/34735e74f666e4d9bacf30c1e38d26ed18cf0b61/docs/staged/guest-start-batch/README.md)は、共有テーブルのトリガー登録によりタッケウの公開検査にも影響する。復旧時は両側の照合結果と適用順をそろえてから判断し、検査は外さない。
+
+## エレベータージャンプの部分受理（2026-12-09 16:05 JST）
+
+[エレベータージャンプ #37](https://github.com/chameleonjp-lab/elevator_jump/pull/37) の最新 `14793a66a4f9fde4c3a5a6e150e7eecafa4ee2f6`。通常／ハードの専用台帳で、進展があれば一分間隔、受付指定90秒は維持、進展がなければ60秒から120秒へ延ばし、別タブに未受理部分だけ渡す。試験用IndexedDBで旧版失敗・修正版合格。名前付きの開始確認は変更なし。固定版 [CI 48248054297](https://github.com/chameleonjp-lab/elevator_jump/actions/runs/48248054297) は型・構築・Chromium両組・WebKit・デスクトップ・統合検査に合格（単体／統合231件）。未マージ。PRでは配備と公開後検査は対象外。既定OFF、実機・本番受理未確認。
