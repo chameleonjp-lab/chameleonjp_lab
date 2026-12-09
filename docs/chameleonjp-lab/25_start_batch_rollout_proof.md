@@ -447,3 +447,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## イロナラベ：共通部品の取得前に開始を保存（2026-12-09 17:18 JST）
 
 [イロナラベ #41](https://github.com/chameleonjp-lab/ironarabe/pull/41) 固定 `dd64bf21a85d31a760ede9e497e9d6c081e98461`。本体の既定ブランチ（`claude/ironarabe-new-game-wlys30`）を対象に、旧版では共通クライアントの初回取得に失敗すると開始の共通控えを保存しないことを確認。修正版は実開始時に旧経路のUUIDと元時刻を先に端末へ保存し、復帰・開き直しで同じUUIDを引き継ぐ。別タブが引き継いだ控えの作り直しや異なる日時の上書きはしない。Node6件と共通クライアント固定版を使った隔離Chromiumで、初回取得503、閉じる、翌日の開き直しで既存受付へ同じIDを1回だけ送ることを検証。旧受付に元時刻が渡るとはみなさない。localStorageと共通部品の両方が使用不能のときはメモリ保持で、閉じた場合の保全は未対応。[検査 48259630295](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48259630295)待ち。新方式・名前付き結果・専用匿名経路・本番設定未変更。
+
+## イロナラベ・イロアテ：端末保存拒否と共通モジュール失敗が重なった場面（2026-12-09 17:22 JST）
+
+[イロナラベ #41](https://github.com/chameleonjp-lab/ironarabe/pull/41) `3adf0d34eb3fa614d9058e045a722d348fd598a0`、[イロアテ #18](https://github.com/chameleonjp-lab/iroate/pull/18) `49f3229a2214aa10a99f5a5451dc9514910236c6`。共通部品の取得に失敗してlocalStorageも書けない場合、ゲーム内IndexedDBへ同じ開始IDと時刻で退避。次の開始／開き直しでも回復し、共通側で耐久保存を認めた同じ控えだけを除去。隔離で両作品それぞれNode6件とChromiumの取得503・ストレージ拒否・翌日の開き直し・同一IDを各1回・破損した控えの非破壊保持に合格。ゲーム名付き結果と専用匿名経路を保持。IndexedDBも使えない場合や端末保存確定前に終了した場合の保全は保証しない。旧経路に端末の元日時がそのまま計上されることは未確認。両方ともCI待ち・Draft・未マージ。新方式と本番設定は変更なし。
