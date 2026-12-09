@@ -840,3 +840,7 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 ### 2026-12-10 01:20 JST枠：文字数魔法の旧版キャッシュと開始記録
 
 [文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) 最新 `55c37f6cc0dc2a5d53f2a277d0f5f4f791ae7962`。GitHubから取得した変更前・変更後のサービスワーカーと開始台帳を、固定blobと照合し、ローカルChromiumの実キャッシュ・実IndexedDBで検証。新版の素材ファイル1本を503にして更新失敗を発生させると、旧版が有効なまま。素材復旧後に再更新しても、旧タブを開いている間は新版が待機し、閉じてから新版が起動。旧版で記録した1件は元のIDとJST日付のまま新版で1回受理、追加送信0。同手順で3回確認。ゲームの他の素材とDB受理は試験用で、ゲーム全体や本番受理の証明ではない。別の隔離試験で35件を5→6→35、遅れた受理応答と再送待機を旧・新の2タブで再確認。[既存の最新CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48253378452) はChromium・WebKit・ルール成功。Draft、未マージ・未公開、本番への通信とiPhone実機確認なし。
+
+### 2026-12-10 01:30 JST枠：サバサバの保存済み開始とモード別の待機
+
+[サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) 最新 `fe5e9e0c7fe33a0573bba309c7225916640c12b9`。固定ソースと一致する実装を隔離Chromiumで実行。通常が部分受理後の指定90秒を守る間も、エンドレスは独立して送信。通常の無進展が続くと60秒から120秒へ再送間隔を延長し、別タブ・旧版でも早送りしない。追加ケースとしてオフラインで各モード1件を実IndexedDBに保存し、LocalStorageの目印を消して全タブを閉じた。既定OFFの新タブが IndexedDB の一覧から保留を見つけ、元のID・JST日付で2件を送信、受理後の再送0。受付は模擬、外部通信0。[固定版CI](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48253378413) のChromium・WebKitは合格。IndexedDB一覧取得に対応しないブラウザの目印消失時は未確認。Draft、未マージ・未公開、iPhone実機・本番は未確認。
