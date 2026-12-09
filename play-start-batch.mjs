@@ -143,10 +143,13 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
             && Number.isSafeInteger(outcome.acceptedTotal) && outcome.acceptedTotal <= row.total) {
           // A response can report a previously accepted higher watermark after
           // a lease expiry. Do not attribute the unseen tail to this request.
+          const previousAck = row.ack;
           row.ack = Math.min(sent.total, outcome.acceptedTotal);
           const complete = row.ack === row.total;
           const partial = row.ack < sent.total;
-          row.attempts = partial ? row.attempts + 1 : 0;
+          // A partial response that advances the watermark is not another stall.
+          // Keep the server's retry floor and the per-mode pacing window.
+          row.attempts = partial ? (row.ack > previousAck ? 1 : row.attempts + 1) : 0;
           row.due = complete ? ACTIVE : partial
             ? nextRetryAt(current, row.attempts, outcome.retryAfterSeconds, random) : current + MINUTE;
         } else if (outcome.status === 'invalid') {
