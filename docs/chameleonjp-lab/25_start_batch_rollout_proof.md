@@ -392,3 +392,8 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## サバサバの部分受理とモード分離（2026-12-09 16:28 JST）
 
 [サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) `c2a3cac0f3c6c83d462ff20f0821ca61270ff099`。隔離Chromiumで通常の部分受理が指定90秒を無視して60秒後に送信する旧版の動作を再現。修正版は90秒を守り、進展のない受理で60秒から120秒へ延長し、待機中もエンドレス1件を独立受理。通常は日付をまたぐ5件を同じID・日付のまま順に確定し、次回送信なし。PR差分の確認後、待機上限と不正値への回帰試験を追加。DraftでCI待ち、既定OFF。名前付き結果・本番SQL・公開設定は変更していない。iPhone実機と本番受理は未確認。
+
+## 部分受理時の旧タブ互換とサイノメ（2026-12-09 16:35 JST）
+
+- [サイノメ #97](https://github.com/chameleonjp-lab/sainome/pull/97) `719573609d848c569cedd233962bd8599d6818ab`。固定ブラウザ試験で、期間外の行を元のID・日付のまま保持し、受理済みではないこと、続く開始を順に再送し、名前付き照合が正しいことを確認。90秒／60秒の待機、無進展時の間隔と旧版タブの待機も隔離Chromiumで確認。[固定版CI](https://github.com/chameleonjp-lab/sainome/actions/runs/48253284890)は実行中。
+- [文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) `55c37f6cc0dc2a5d53f2a277d0f5f4f791ae7962`、[サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) `fe5e9e0c7fe33a0573bba309c7225916640c12b9` に旧タブ互換の追加修正。同じブラウザの旧版・新版を同時に開き、旧版の終了や名前付き結果で90秒の待機を飛ばさないことを確認。互換用の印を新側の失敗回数に含めない。文字数魔法の35件、サバサバの通常5件／エンドレス1件は隔離で再確認。サバサバ前版 `c2a3cac` はChromium・WebKitとビルドが成功、PRの配備は対象外。今回の[文字数魔法CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48253378452)と[サバサバCI](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48253378413)は別途確認。いずれも未マージ・未配備・本番設定未変更、iPhone実機未確認。
