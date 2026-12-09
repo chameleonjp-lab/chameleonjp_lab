@@ -506,3 +506,5 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [マロン飛行 #18](https://github.com/chameleonjp-lab/maron_hikou/pull/18) `c74c4c073ee30501d49efb559cf4903f280fac64`
 
 前枠の絵文字拾い #14 は[最新版CI](https://github.com/chameleonjp-lab/emojihiroi/actions/runs/48264801018)成功。ゴリラ豪雨、ビンカラビン、打ち返るは同時刻に実行中。
+
+- [子どもでも解けちゃう #14](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/14)（`a72637a025e20241bbb29351d38a21d6e9ce13ed`）は旧版の5件失敗から最新版のNode 7件・隔離Chromium2タブに合格。開始記録の受渡し中に次の開始を保存しても元日時・IDを保つ。読み戻し3ファイル一致。CIでの新規ブラウザ試験は未設定で、隔離検証と既存CIを区別。未マージ・未公開、本番・実機未確認。
