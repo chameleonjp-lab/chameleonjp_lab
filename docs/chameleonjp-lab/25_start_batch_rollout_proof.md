@@ -353,3 +353,13 @@ CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互い�
 | [イカゲット #23](https://github.com/chameleonjp-lab/ikagetto/pull/23)：釣り・解体・調理の専用受付 | `f29c6bc4784713fecd07125853157e0af5952d22`、[Actions 48240110989](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48240110989) で隔離ブラウザ・ゲーム・ランキング・モバイル検査および配布物の検査成功。 | 専用キューで旧版の間隔伸長を再現し、部分受理と別タブの期限・重複防止、後で有効分が受理されても拒否された開始は未受理扱いのままを確認。 |
 
 両PRとも未マージ。PR上の配備ジョブは対象外。公開反映、実機、本番集計への受理は未確認。新集計の有効化・本番SQL変更はしていない。
+
+### ブラウザの「戻る」で同じ画面が復元される場合
+
+| 場面 | 証拠・判定 |
+|---|---|
+| タブを閉じて新しいタブで開く | [#168の隔離Chromium試験](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/616888d9fd1fb04f58fd6cfd2c65b3ffaeba5b0c/scripts/test-play-start-fallback-v2-browser.mjs#L49-L85)で保存内容の読み戻しを確認。 |
+| `pageshow` への反応 | [同試験の合成イベント](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/616888d9fd1fb04f58fd6cfd2c65b3ffaeba5b0c/scripts/test-play-start-fallback-v2-browser.mjs#L136-L167)で確認。ブラウザが古い画面を復元した証拠ではない。 |
+| 同じ画面をブラウザの履歴から復元（BFCache） | 隔離Linux Chromiumでは「戻る」が新規読み込みになり、`pageshow.persisted=false`。旧画面が復元された場合とiPhone Safari実機は未確認。不具合が発生したという判定ではない。 |
+
+追加試験は模擬受付で行う。タブAで1件を保存し別ページへ移動、同じオリジンのタブBで受理してからAに戻る。ブラウザが生成した `pageshow.persisted === true` と同じ文書であることを確認し、元ID・日付を保持、再送による増分0、新しい開始1件による増分+1をそれぞれ照合する。新規読み込みしか起きなければ、同じ画面の復元は未確認のままとする。
