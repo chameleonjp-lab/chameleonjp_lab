@@ -542,3 +542,67 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [暇をつぶそう #11](https://github.com/chameleonjp-lab/himatubushi/pull/11) `4ec7bef8eda23b870ceb047337c5d55e410195c8`：[同リポジトリの先例 #8](https://github.com/chameleonjp-lab/himatubushi/pull/8/files) に沿い2箇所の固定値のみ更新。31件の照合、再開、並行タブ、改変1バイトの拒否、[CI](https://github.com/chameleonjp-lab/himatubushi/actions/runs/48268857184)合格。CIはNodeでブラウザは隔離ローカル。
 - [負けたらお前のせいだから #13](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/13) `41a324da83c4936ae86d3a1fd219f17f24da8511`：同じ31件の旧版停滞から修正。Node4件と隔離2タブ・[既存CI](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/48269105391)成功。
 - [尊厳を賭けようか #19](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/19) `5c2440bb16428961dd9243b9b9ca65278a291729` と [2 #28](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/28) `f6594d9fb3cb983e75f566a7afe5cee4158fc098`：現行の詰まり・旧控えの再作成を再現し、遅延中でも後続を渡すこと、古い控えを再作成しないこと、競合時の元日時・ID保持を確認。Nodeは無印6件・2は7件、両方隔離Chromiumで合格、CIは未確定。マージ・公開・本番・実機検証なし。
+
+### 2026-12-09 18:15 JST時点：静的一覧と集計スラッグの全量対応表
+
+同じ実験場の固定版 `d295a53d63bf808ce44dd20575d56b9464a3d658` の[静的一覧](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/d295a53d63bf808ce44dd20575d56b9464a3d658/games.html)すべての作品URLを、[台帳](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/d295a53d63bf808ce44dd20575d56b9464a3d658/catalog/games.json)の有効行と[既存のURL置き換え](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/d295a53d63bf808ce44dd20575d56b9464a3d658/lab-catalog.js)で突合。作品URLは53件、台帳は48作品URL・54集計行（shared 39 / verified 15）。48作品は両方にあり、台帳だけに載るURLは0。静的一覧だけにある5作品はタッケウ、カコマレ、マスメン、ハナビン、サイスピ。ファイトフライトはnormal/easyとも台帳に一致し、この5作品に含めない。この差は静的資料の範囲であり、本番の現在の登録・配信・集計対象を確定しない。
+
+「台帳の方式」は静的値で、新方式の有効化状態ではない。「追跡先」は今回の保全・集計候補を検証する参照で、マージ・現在の公開版・現在の本番受理を表さない。明示的な保留は下の5件と、全行共通の本番Supabase復旧後の照合・旧版共存・iPhone実機検証。練習など既存で計測しないモードを勝手に追加しない。台帳にない個別モードは専用受付の欄や個別PRで区別する。
+
+| 作品（台帳の最近追加順） | 有効集計スラッグ | 台帳の方式 | 追跡先 |
+|---|---|---|---|
+| [リキッドリバーシ](https://chameleonjp-lab.github.io/liquid_reversi/) | `liquid_reversi` | verified | [liquid_reversi #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) |
+| [お年玉チンチロ](https://chameleonjp-lab.github.io/otoshidama_chinchiro/) | `otoshidama_chinchiro` | verified | [otoshidama_chinchiro #16](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/16) |
+| [派遣のサンタクロース](https://chameleonjp-lab.github.io/haken_no_santaclaus/) | `haken_no_santaclaus` | verified | [haken_no_santaclaus #42](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/42) |
+| [ツナワタル](https://chameleonjp-lab.github.io/tsunawataru/) | `tsunawataru` | verified | [tsunawataru #28](https://github.com/chameleonjp-lab/tsunawataru/pull/28) |
+| [エレベータージャンプ（ノーマル）](https://chameleonjp-lab.github.io/elevator_jump/) | `elevator_jump_hard_ej6_lift5`・`elevator_jump_normal_ej6_lift5` | verified | [elevator_jump #37](https://github.com/chameleonjp-lab/elevator_jump/pull/37) |
+| [文字数魔法](https://chameleonjp-lab.github.io/mojisu_mahou/) | `mojisu_mahou` | shared | [mojisu_mahou #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) |
+| [ギャラクシーシャーク](https://chameleonjp-lab.github.io/galaxy_shark/) | `galaxy_shark` | shared | [隔離パイロット](./28_batch_first_pilot_galaxy.md) |
+| [尊厳を賭けようか3（オンライン対戦）](https://chameleonjp-lab.github.io/songen_wo_kakeyouka3/) | `songen_wo_kakeyouka3_online` | verified | [songen_wo_kakeyouka3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) |
+| [メジェド神は守ってる](https://chameleonjp-lab.github.io/medjedshin_ha_mamotteru/) | `medjedshin_ha_mamotteru` | verified | [medjedshin_ha_mamotteru #28](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/28) |
+| [ジャングルジム鬼ごっこ](https://chameleonjp-lab.github.io/junglegym_onigokko/) | `junglegym_onigokko` | verified | [junglegym_onigokko #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) |
+| [イカゲット](https://chameleonjp-lab.github.io/ikagetto/) | `ikagetto` | verified | [ikagetto #23](https://github.com/chameleonjp-lab/ikagetto/pull/23) |
+| [イヌボー](https://chameleonjp-lab.github.io/inubo/) | `inubo` | verified | [inubo #53](https://github.com/chameleonjp-lab/inubo/pull/53) |
+| [カメレオる](https://chameleonjp-lab.github.io/chameleol/) | `chameleol` | verified | [chameleol #63](https://github.com/chameleonjp-lab/chameleol/pull/63) |
+| [ファイトフライト（ノーマル）](https://chameleonjp-lab.github.io/faitofuraito/) | `faitofuraito_easy`・`faitofuraito_normal` | shared | [faitofuraito #40](https://github.com/chameleonjp-lab/faitofuraito/pull/40) |
+| [パリパリ](https://chameleonjp-lab.github.io/paripari/) | `paripari` | shared | [paripari #30](https://github.com/chameleonjp-lab/paripari/pull/30) |
+| [サバサバ（ノーマル）](https://chameleonjp-lab.github.io/sabasaba/) | `sabasaba_endless`・`sabasaba_normal` | verified | [sabasaba #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) |
+| [サイノメ](https://chameleonjp-lab.github.io/sainome/) | `sainome_300_seconds` | shared | [sainome #97](https://github.com/chameleonjp-lab/sainome/pull/97) |
+| [トマトオク](https://chameleonjp-lab.github.io/tomatooku/) | `tomatoku_competition_v1` | verified | [tomatooku #46](https://github.com/chameleonjp-lab/tomatooku/pull/46) |
+| [ゴリラ豪雨](https://chameleonjp-lab.github.io/goriragouu/) | `goriragouu` | shared | [goriragouu #25](https://github.com/chameleonjp-lab/goriragouu/pull/25) |
+| [イロナラベ](https://chameleonjp-lab.github.io/ironarabe/) | `ironarabe` | shared | [ironarabe #41](https://github.com/chameleonjp-lab/ironarabe/pull/41) |
+| [尊厳を賭けようか2](https://chameleonjp-lab.github.io/songen_wo_kakeyouka2/) | `songen_wo_kakeyouka2` | shared | [songen_wo_kakeyouka2 #28](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/28) |
+| [コロシャイン](https://chameleonjp-lab.github.io/koroshine/) | `koroshine` | shared | [koroshine #30](https://github.com/chameleonjp-lab/koroshine/pull/30) |
+| [ビンカラビン](https://chameleonjp-lab.github.io/binkarabin/) | `binkarabin` | shared | [binkarabin #25](https://github.com/chameleonjp-lab/binkarabin/pull/25) |
+| [うちかえる](https://chameleonjp-lab.github.io/uchikaeru/) | `uchikaeru` | shared | [uchikaeru #45](https://github.com/chameleonjp-lab/uchikaeru/pull/45) |
+| [トレメシ](https://chameleonjp-lab.github.io/toremeshi/) | `toremeshi` | shared | [toremeshi #26](https://github.com/chameleonjp-lab/toremeshi/pull/26) |
+| [カニジャン](https://chameleonjp-lab.github.io/kanijan/) | `kanijan` | shared | [kanijan #20](https://github.com/chameleonjp-lab/kanijan/pull/20) |
+| [3度一致](https://chameleonjp-lab.github.io/sandoicchi/) | `sandoicchi` | shared | [sandoicchi #14](https://github.com/chameleonjp-lab/sandoicchi/pull/14) |
+| [ジョーバ](https://chameleonjp-lab.github.io/johba/) | `johba` | shared | [johba #15](https://github.com/chameleonjp-lab/johba/pull/15) |
+| [熊のFP探し](https://chameleonjp-lab.github.io/kuma_no_fpsagashi/) | `kuma_no_fpsagashi` | shared | [kuma_no_fpsagashi #17](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/17) |
+| [間違いみっけ イージー](https://chameleonjp-lab.github.io/matigaimikke/) | `machigai_mikke_super_hard`・`machigai_mikke_hard`・`machigai_mikke_easy` | shared | [matigaimikke #12](https://github.com/chameleonjp-lab/matigaimikke/pull/12) |
+| [絵文字拾い](https://chameleonjp-lab.github.io/emojihiroi/) | `emojihiroi` | shared | [emojihiroi #14](https://github.com/chameleonjp-lab/emojihiroi/pull/14) |
+| [仕分けざる](https://chameleonjp-lab.github.io/shiwakezaru/) | `shiwakezaru` | shared | [shiwakezaru #12](https://github.com/chameleonjp-lab/shiwakezaru/pull/12) |
+| [取ればいいのよ](https://chameleonjp-lab.github.io/torebaiinoyo/) | `toreba_iinoyo` | shared | [torebaiinoyo #14](https://github.com/chameleonjp-lab/torebaiinoyo/pull/14) |
+| [マロン飛行](https://chameleonjp-lab.github.io/maron_hikou/) | `maron_hikou` | shared | [maron_hikou #18](https://github.com/chameleonjp-lab/maron_hikou/pull/18) |
+| [目押しを制す ノーマル](https://chameleonjp-lab.github.io/meoshi_wo_seisu/) | `meoshi_wo_seisu_hard`・`meoshi_wo_seisu_normal` | shared | [meoshi_wo_seisu #15](https://github.com/chameleonjp-lab/meoshi_wo_seisu/pull/15) |
+| [子供デモ解けちゃう](https://chameleonjp-lab.github.io/kodomodemo_toketyau/) | `kodomo_demo_tokechau` | shared | [kodomodemo_toketyau #14](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/14) |
+| [負けたらお前のせいだから](https://chameleonjp-lab.github.io/maketara_omaenoseidakara/) | `maketara_omae_no_sei_dakara` | shared | [maketara_omaenoseidakara #13](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/13) |
+| [ヒトを許すな！](https://chameleonjp-lab.github.io/hito_wo_yurusuna/) | `hito_wo_yurusuna` | shared | [hito_wo_yurusuna #14](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/14) |
+| [尊厳を賭けようか](https://chameleonjp-lab.github.io/songen_wo_kakeyouka/) | `songen_wo_kakeyouka` | shared | [songen_wo_kakeyouka #19](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/19) |
+| [ベク取る](https://chameleonjp-lab.github.io/bekutoru/) | `bekutoru` | shared | [bekutoru #11](https://github.com/chameleonjp-lab/bekutoru/pull/11) |
+| [あなたの1秒って](https://chameleonjp-lab.github.io/anatano_1byou/) | `anatano_1byou` | shared | [anatano_1byou #13](https://github.com/chameleonjp-lab/anatano_1byou/pull/13) |
+| [充電ｶﾞｯ](https://chameleonjp-lab.github.io/juuden_ga/) | `juden_ga` | shared | [juuden_ga #13](https://github.com/chameleonjp-lab/juuden_ga/pull/13) |
+| [上手に描けるかな？](https://chameleonjp-lab.github.io/jouzunikakerukana/) | `jouzuni_kakerukana` | shared | [jouzunikakerukana #10](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/10) |
+| [水滴キャッチ](https://chameleonjp-lab.github.io/suitekicatch/) | `suiteki_catch` | shared | [suitekicatch #16](https://github.com/chameleonjp-lab/suitekicatch/pull/16) |
+| [夢を見たんだけどさ](https://chameleonjp-lab.github.io/yume_wo_mitandakedosa/) | `yume_wo_mitandakedosa` | shared | [yume_wo_mitandakedosa #10](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/10) |
+| [イロアテ](https://chameleonjp-lab.github.io/iroate/) | `iroate` | shared | [iroate #18](https://github.com/chameleonjp-lab/iroate/pull/18) |
+| [暇つぶし](https://chameleonjp-lab.github.io/himatubushi/) | `nayuta_no_himatsubushi` | shared | [himatubushi #11](https://github.com/chameleonjp-lab/himatubushi/pull/11) |
+| [虎に優しく](https://chameleonjp-lab.github.io/toraniyasashiku/) | `torani_yasashiku` | shared | [toraniyasashiku #15](https://github.com/chameleonjp-lab/toraniyasashiku/pull/15) |
+
+静的一覧のみ。対象外にせず、本番の登録と専用の計測方式を復旧後に個別確認：
+- [takkeu](https://chameleonjp-lab.github.io/takkeu/)：静的台帳に行なし。候補 [#41](https://github.com/chameleonjp-lab/takkeu/pull/41)。
+- [kakomare](https://chameleonjp-lab.github.io/kakomare/)：静的台帳に行なし。候補 [#48](https://github.com/chameleonjp-lab/kakomare/pull/48)。
+- [masumen](https://chameleonjp-lab.github.io/masumen/)：静的台帳に行なし。候補 [#78](https://github.com/chameleonjp-lab/masumen/pull/78)。
+- [hanabin](https://chameleonjp-lab.github.io/hanabin/)：静的台帳に行なし。候補 [#76](https://github.com/chameleonjp-lab/hanabin/pull/76)。
+- [saisupi](https://chameleonjp-lab.github.io/saisupi/)：静的台帳に行なし。候補 [#21](https://github.com/chameleonjp-lab/saisupi/pull/21)。
