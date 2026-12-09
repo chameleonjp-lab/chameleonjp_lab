@@ -411,3 +411,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## リキッドリバーシ：開始控えの保存と終了が重なったとき（2026-12-09 16:52 JST）
 
 [既存 #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) を `8b64342c818b63768bf4afe0160acd2a8c6a35f7` に更新。先行の端末保存中に別モードの開始と複数の終了イベントが来ると、旧版は後から始まった分をメモリだけに残す問題をNodeと隔離Chromiumの両方で再現。修正版は固定の[共通モジュール #168](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/83454fb8c013e6d94cae494b04d6e6fe612f3feb/play-start-batch.mjs)と隔離Chromiumで、localStorage書込み拒否時もCPU／端末内2人対戦を各1件IndexedDBへ保存。閉じる際は1件の送信試行に収まり、開き直したタブから残る1件のみを送り、同じJST日・別モードで各1件と照合。コードと検査の3ファイルは固定版から読み戻し済み。[GitHub検査 48255724320](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48255724320)実行中。新方式の本番設定はOFF、オンライン経路、ランキング、本番DBは変更なし。
+
+## 尊厳を賭けようか3：オンライン両席の開始（2026-12-09 16:54 JST）
+
+[尊厳を賭けようか3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) 固定 `b3f076d1f0896d5b9244e118c70c556d0b5411a9`。送信が続けて失敗したあと一部が受理された際、未受理の席まで過剰に待たせる挙動と、429の受付指定を無視する挙動を隔離再現。進展で失敗回数をリセットし、429/503の秒数・日時指定を守る。受理済みの席の名前付き結果だけは独立して処理し、もう一方は同じ開始IDで保留。修正前の回帰2件は失敗、固定修正版の隔離ワーカー試験7件は成功。GitHub検査待ち。Draft・既定OFF、本番Worker・SQL・公開・マージなし。
