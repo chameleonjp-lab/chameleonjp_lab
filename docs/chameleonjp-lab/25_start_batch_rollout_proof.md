@@ -368,3 +368,7 @@ CI、Pages公開、対戦サーバーの採用、Supabaseでの受理を互い�
 
 - [イヌボー #53](https://github.com/chameleonjp-lab/inubo/pull/53) は未マージ、`3af900952a9468b775b5cde3cb79d28a1e88da3b`。匿名競技の新規分のみ、専用受付へ同じ開始ID・JST日・順番を渡す候補。名前付きの開始・完走は元ID、旧方式の未送信分は旧方式、練習は送らない。既定OFF、SQL・公開・契約変更なし。
 - [固定版Actions 48244670722](https://github.com/chameleonjp-lab/inubo/actions/runs/48244670722) の型検査、単体、Chromium4組とレビュー検査に合格。[ブラウザ試験ログ](https://github.com/chameleonjp-lab/inubo/actions/runs/48244670722/job/148100068604) に、2タブ・応答消失・再開時の同じID・日付またぎを検証する新テストの合格を確認。模擬受付であり、本番の稼働・公開・実機は未確認。
+
+## カメレオるの通常・タイムアタック（2026-12-09 15:45 JST）
+
+[カメレオる #63のマージ固定版](https://github.com/chameleonjp-lab/chameleol/commit/96449baa92b940783df63dee32df687ced3a6959)の[統合試験](https://github.com/chameleonjp-lab/chameleol/blob/96449baa92b940783df63dee32df687ced3a6959/tests/network/verify-guest-rollout-browser-db.mjs)を、Chromium・隔離PGliteの実SQLと専用受付コードで再実行。通常2件／タイムアタック1件のDB受理、応答消失後の同じID再送で重複0、期間外1件を元JST日付のまま保持、再読み込み後の後続受理、1分の間隔と対象モードの分離を確認。試験用に隔離DBのみ有効化。公開版・iPhone実機・本番受理は未確認。
