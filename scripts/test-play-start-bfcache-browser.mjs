@@ -41,7 +41,7 @@ try {
    ignoreDefaultArgs:['--disable-back-forward-cache'],
    args:['--no-sandbox','--site-per-process','--enable-features=BackForwardCache'],
  });
- const ctx=await browser.newContext({serviceWorkers:'block'});
+ const ctx=await browser.newContext();
  // Do not add request interception: it can change history-cache eligibility.
  // Both servers, all fetches and the game module are loopback-only.
  const [a,b]=await Promise.all([ctx.newPage(),ctx.newPage()]);
