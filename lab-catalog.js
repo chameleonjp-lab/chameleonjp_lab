@@ -24,6 +24,23 @@ const LabCatalog = (() => {
     "erabaretan"
   ]);
 
+  // Curated public play links without Supabase game registration or rankings.
+  const PLAY_ONLY_GAMES = [{
+    slug: "rotation_reversi",
+    title: "回転リバーシ",
+    url: "https://chameleonjp-lab.github.io/rotation_reversi/",
+    description: "コマが同心円のリングに沿って回転するリバーシ。6×6・8×8・10×10の盤面で、CPU・2人・オンライン対戦を楽しめます。",
+    releaseDate: "2026-12-10",
+    displayOrder: 76,
+    isActive: true,
+    playOnly: true
+  }];
+
+  function withPlayOnlyGames(games) {
+    const exists = new Set(games.map(game => game.slug));
+    return [...games, ...PLAY_ONLY_GAMES.filter(game => !exists.has(game.slug)).map(game => ({ ...game }))];
+  }
+
   function isVisibleGame(game, live) {
     return game.isActive !== false && !HIDDEN_GAME_CARD_SLUGS.has(game.slug) &&
       (live || !FALLBACK_INACTIVE_GAME_SLUGS.has(game.slug));
@@ -199,7 +216,7 @@ const LabCatalog = (() => {
 
   const areas = {
     action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu haken_no_santaclaus himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu tsunawataru uchikaeru yume_wo_mitandakedosa".split(" ") },
-    puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi liquid_reversi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
+    puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi liquid_reversi rotation_reversi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
     timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou elevator_jump hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
   };
   const areaByGame = new Map(Object.entries(areas).flatMap(([area, entry]) =>
@@ -210,6 +227,6 @@ const LabCatalog = (() => {
     return `/chameleonjp_lab/ranking.html?game=${encodeURIComponent(slug)}`;
   }
 
-  return { detailUrlFor, areas, areaByGame, buildGamesFromRows, cleanText, isVisibleGame, withVerifiedPlayUrl };
+  return { detailUrlFor, areas, areaByGame, buildGamesFromRows, cleanText, isVisibleGame, withVerifiedPlayUrl, withPlayOnlyGames };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = LabCatalog;

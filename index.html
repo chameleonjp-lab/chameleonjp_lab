@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=115de3ba9bbf" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=rotation-card-1" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -161,7 +161,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=115de3ba9bbf"></script>
+  <script src="./lab-catalog.js?v=rotation-card-1"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1328,7 +1328,7 @@
 ];
 
     const catalog = typeof LabCatalog === "undefined" ? null : LabCatalog;
-    const { buildGamesFromRows, detailUrlFor, cleanText, isVisibleGame, withVerifiedPlayUrl, areas, areaByGame } = catalog || {};
+    const { buildGamesFromRows, detailUrlFor, cleanText, isVisibleGame, withVerifiedPlayUrl, areas, areaByGame, withPlayOnlyGames = games => games } = catalog || {};
     const SABASABA_CARD = GAMES.find((game) => game.slug === "sabasaba");
 
     function getSupabasePublishableKey() {
@@ -1362,6 +1362,7 @@
     // Verified share images, keyed by the game path on GitHub Pages so modes share an image.
     const GAME_THUMBNAIL_BASE = "https://chameleonjp-lab.github.io/";
     const GAME_THUMBNAILS = new Map([
+      ["rotation_reversi/", "assets/images/rotation-reversi-share-v1.jpg"],
       ["toraniyasashiku/", "social-card-677e9d04.jpg"],
       ["suitekicatch/", "social-card-9b54ee76.jpg"],
       ["matigaimikke/", "social-card.jpg"],
@@ -1701,7 +1702,7 @@
     }
 
     async function fetchGameStats(game) {
-      if (!game) return null;
+      if (!game || game.playOnly) return null;
       if (game.slug === "chameleol") return fetchSingleGameStats(game.slug);
       const slugs = getStatsSlugs(game);
       const statsKey = JSON.stringify(slugs);
@@ -2006,7 +2007,7 @@
     }
 
     function detailButtonHtml(game) {
-      if (game.slug === "liquid_reversi") return "";
+      if (game.playOnly || game.slug === "liquid_reversi") return "";
       return `<a class="button secondary" href="${escapeHtml(detailUrlFor(game))}" id="detail-${escapeHtml(game.slug)}">詳細ランキングを見る</a>`;
     }
 
@@ -2033,6 +2034,7 @@
     }
 
     function statsHtml(game) {
+      if (game.playOnly) return "";
       const grouped = isGroupedGame(game);
       const playLabel = game.slug === "ikagetto" ? "釣りのプレイ回数"
         : game.slug === "chameleol" ? "通常モードのプレイ回数" : grouped ? "合計プレイ回数（合算）" : "合計プレイ回数";
@@ -2454,7 +2456,7 @@
       }
 
       const focusedSlug = gameListEl.contains(document.activeElement) ? document.activeElement.dataset.accordion : null;
-      GAMES = games;
+      GAMES = withPlayOnlyGames(games);
       hasLiveGamesCatalog = true;
       assignAddedOrder();
       statsSortPromise = null;
@@ -2474,7 +2476,7 @@
     }
 
     async function initDirectory() {
-      GAMES = GAMES.map(withVerifiedPlayUrl);
+      GAMES = withPlayOnlyGames(GAMES).map(withVerifiedPlayUrl);
       renderCards();
       setupParkMap();
       setupSortControls();
