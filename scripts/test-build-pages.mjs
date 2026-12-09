@@ -213,14 +213,17 @@ test('static directory follows active modes, moved URLs and escaped catalog text
     { ...tiger, game_slug: 'songen_wo_kakeyouka3' },
     { ...tiger, game_slug: 'missing_url', game_url: '' }];
   const html = renderGuide(guide, index, rows);
-  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 2);
+  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 3);
   assert.match(html, /A &amp; B/);
   assert.match(html, /&lt;example&gt;/);
   assert.match(html, /href="https:\/\/chameleonjp-lab.github.io\/toraniyasashiku\/"/);
   assert.match(html, /href="\/chameleonjp_lab\/ranking.html\?game=sabasaba"/);
   assert.doesNotMatch(html, /hidden_game|songen_wo_kakeyouka3|missing_url/);
   assert.equal(html, renderGuide(html, index, rows));
-  assert.doesNotMatch(renderGuide(html, index, []), /itemtype="https:\/\/schema.org\/VideoGame"/);
+  const noRanked = renderGuide(html, index, []);
+  assert.equal((noRanked.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 1);
+  assert.match(noRanked, /title-rotation_reversi/);
+  assert.doesNotMatch(noRanked, /ranking\.html\?game=rotation_reversi/);
 });
 
 test('Spellweaver keeps its linked artwork when the published directory is regenerated', async () => {
