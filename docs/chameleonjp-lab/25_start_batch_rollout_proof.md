@@ -743,3 +743,12 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 ### 2026-12-09 20:35〜20:40 JST枠：ハナビンの分離保全 PR #78
 
 [ハナビン #78](https://github.com/chameleonjp-lab/hanabin/pull/78) の最終確認版 `64e357e5b3dfe3c8cc58122b78df0520ed9ee8c2`。未有効化の保全モジュールと既存のテストファイルのみ。旧新の経路固定、旧へ戻した後も新形式を元の経路で再送、古い受け口への誤送信防止、別経路に同じIDがあるときの再保存防止を検証。PR差分から最後のケースを再現し、修正前失敗・修正後を含む隔離15件成功。追加検証として、控えを両方読めない間は送信0、読取り復旧後は無関係な1件だけ送信、同じIDで経路が矛盾する2つの控えは保持。回復前に判断できない保留分を削除しない。GitHubのCore・Browserは最新コミットで実行中。ゲーム側フラグOFF、接続・ランキング・本番公開は未変更。
+
+### 2026-12-09 20:55〜21:10 JST枠：保全候補の同型修正を3作品に展開
+
+- ハナビン #78：固定 `64e357e5b3dfe3c8cc58122b78df0520ed9ee8c2` で [Core](https://github.com/chameleonjp-lab/hanabin/actions/runs/48293153089) と [Browser](https://github.com/chameleonjp-lab/hanabin/actions/runs/48293153016) が成功。Node 22・24の実行ログで新規4ケースを確認。
+- [サイスピ #27](https://github.com/chameleonjp-lab/saisupi/pull/27)：`86fff170bfed93ab8635c69e6b5f2e6e2034d2bb` の [CI](https://github.com/chameleonjp-lab/saisupi/actions/runs/48296869362) で追加2ケースが成功。公開処理はスキップ。
+- [カコマレ #52](https://github.com/chameleonjp-lab/kakomare/pull/52)：`3abc78d0da174124718449d8bc7eb0f88b959c12` の [CI](https://github.com/chameleonjp-lab/kakomare/actions/runs/48296861950) は詳細検査成功、残り実行中。
+- [マスメン #82](https://github.com/chameleonjp-lab/masumen/pull/82)：`9c5a890465d296739a8a74776bb4a28b1b34fcbd` の [Combat validation](https://github.com/chameleonjp-lab/masumen/actions/runs/48296874269) と [Pagesビルド](https://github.com/chameleonjp-lab/masumen/actions/runs/48296874370) が成功。保全テストファイルは12ケースを実行、公開処理はスキップ。
+
+3作品は従来コードの旧→新・新→旧で控えの重複保存を再現し、同条件の修正後6ケースは成功。PR固定版でも、別の保存場所が一時的に読めなければ保留し、復帰後は別IDだけ処理して矛盾する2件を保持することを再確認。対象は非有効の保全とテストのみ。マージ、本番接続・展開、iPhone実機はなし。
