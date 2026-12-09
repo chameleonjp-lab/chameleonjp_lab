@@ -4,6 +4,22 @@ const { areas, areaByGame, buildGamesFromRows, detailUrlFor, isVisibleGame, with
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
+// Apply reviewed copy only to the exact existing description and public URL.
+// A later catalog edit, a different destination, or a hidden game keeps its own data.
+const reviewedGuideCopy = new Map([
+  ["hanabin", { url: "https://chameleonjp-lab.github.io/hanabin/", previous: "同じ色の花火をつないで60秒の連鎖スコアを競うゲームです。", description: "同じ色の花火を3つ以上つなぎ、指を離して起爆する60秒のブラウザゲーム。爆発が近くの花火へ届く位置とタイミングを考え、連鎖で得点を伸ばします。" }],
+  ["takkeu", { url: "https://chameleonjp-lab.github.io/takkeu/", previous: "タップとドラッグでラケットを動かし、ラリーをつなぐ卓球ゲーム。", description: "タップでラケットを置き、ドラッグで球を打ち返す3D卓球ブラウザゲーム。ラリーを長くつなぎ、続けた回数を競います。" }],
+  ["songen_wo_kakeyouka3_online", { url: "https://chameleonjp-lab.github.io/songen_wo_kakeyouka3/", previous: "部屋を作って友だちを招き、オンラインで1対1の対戦をしよう。", description: "ルームを作って友だちとオンラインで1対1の対戦。絵文字のキャラクターを動かし、移動・ジャンプ・ガードを使って相手の心臓への一撃を狙うブラウザゲームです。" }],
+  ["junglegym_onigokko", { url: "https://chameleonjp-lab.github.io/junglegym_onigokko/", previous: "カラフルなジャングルジムを登り降りしながら、鬼から逃げてスコアを競おう。", description: "カラフルなジャングルジムを登り降りし、鬼をかわしてスコアを競う3Dブラウザ鬼ごっこです。" }],
+  ["ikagetto", { url: "https://chameleonjp-lab.github.io/ikagetto/", previous: "夜の海へ出港し、巨大なダイオウイカを釣り上げよう。釣ったイカは観察、解体、アヒージョ作りまで楽しめます。", description: "夜の海でダイオウイカを釣り上げるブラウザゲーム。釣りのあと、イカの観察・解体・アヒージョ作りを楽しめます。" }],
+  ["chameleol", { url: "https://chameleonjp-lab.github.io/chameleol/", previous: "宝石を盗んだカメレオンが、壁と同じ色に変身して警察から逃げるゲームです。", description: "宝石を盗んだカメレオンを操作し、街の建物に体の色を合わせて警察から逃げるブラウザゲーム。タイムアタックでは、色を合わせて建物を通過する速さを競います。" }],
+  ["goriragouu", { url: "https://chameleonjp-lab.github.io/goriragouu/", previous: "球体の島を走り、空から降るゴリラ豪雨を避けながら、バナナを集めて生還を目指す3Dブラウザゲームです。", description: "球体の島で空から降るゴリラを避けながら、バナナを集めて得点を伸ばす3Dブラウザゲーム。最初の残り時間は60秒で、バナナ10本ごとに5秒延びます。" }],
+  ["hito_wo_yurusuna", { url: "https://chameleonjp-lab.github.io/hito_wo_yurusuna/", previous: "ヒトを許さない動物たちが攻めてくる。武器を置いて、👨‍🌾を守れ。", description: "空きマスに武器を置いて、動物の群れから農家を守るブラウザのタワーディフェンス。敵が農家に到達する前に、全30波を守り切ればクリアです。" }],
+  ["nayuta_no_himatsubushi", { url: "https://chameleonjp-lab.github.io/himatubushi/", previous: "スマホ向けブロック崩しゲーム", description: "「暇をつぶそう」は、球をバーではね返し、200個のブロックを壊すスマートフォン向けのブラウザゲームです。" }],
+  ["torani_yasashiku", { url: "https://chameleonjp-lab.github.io/toraniyasashiku/", previous: "虎を優しく受け止める60秒ミニゲーム", description: "落ちてくる虎を手で優しく受け止める、制限時間60秒のブラウザミニゲームです。" }],
+  ["kuma_no_fpsagashi", { url: "https://chameleonjp-lab.github.io/kuma_no_fpsagashi/", previous: "熊がFPを探して底なしのダンジョンへ潜る、ターン制ローグライクです。最深到達階を競います。", description: "相棒を探す熊になって、敵や空腹に気を配りながらダンジョンを進むターン制ローグライクです。装備や食料を使い、地下60階の最終ボスに挑みます。" }],
+]);
+
 function playUrl(value) {
   if (!URL.canParse(value)) return null;
   const url = new URL(value);
@@ -24,6 +40,9 @@ export function renderGuide(template, index, rows) {
     if (!url) continue;
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
+    const reviewed = reviewedGuideCopy.get(game.slug);
+    const description = reviewed?.url === url.href && reviewed.previous === game.description
+      ? reviewed.description : game.description;
     const coverUrl = { mojisu_mahou: 'https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg',
       liquid_reversi: 'https://chameleonjp-lab.github.io/liquid_reversi/assets/liquid-reversi-share.jpg?v=2',
       otoshidama_chinchiro: 'https://chameleonjp-lab.github.io/otoshidama_chinchiro/assets/otoshidama-chinchiro-share.jpg',
@@ -35,7 +54,7 @@ export function renderGuide(template, index, rows) {
       : '';
     group.cards.push(`        <li itemprop="mentions" itemscope itemtype="https://schema.org/VideoGame">
           <h3 id="title-${slug}"><a itemprop="url" href="${escape(url.href)}">${cover}<span itemprop="name">${escape(game.title)}</span></a></h3>
-          <p itemprop="description">${escape(game.description)}</p>${game.slug === 'liquid_reversi' ? '' : `
+          <p itemprop="description">${escape(description)}</p>${game.slug === 'liquid_reversi' ? '' : `
           <a id="rank-${slug}" class="ranking-link" aria-labelledby="rank-${slug} title-${slug}" href="${escape(detailUrlFor(game))}">詳細ランキングを見る</a>`}
         </li>`);
   }

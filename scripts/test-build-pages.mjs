@@ -314,3 +314,36 @@ test('Liquid Reversi lists one game with its share image and play count', async 
     assert.ok(!card.includes('ranking.html'));
   }
 });
+
+test('curated public guide copy survives refresh without replacing new or inactive records', async () => {
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  const [index, guide, raw] = await Promise.all(['index.html', 'games.html', 'catalog/games.json'].map(source));
+  const ids = ["songen_wo_kakeyouka3_online","junglegym_onigokko","ikagetto","chameleol","goriragouu","hito_wo_yurusuna","nayuta_no_himatsubushi","torani_yasashiku","kuma_no_fpsagashi"];
+  const rows = JSON.parse(raw).games.filter(row => ids.includes(row.game_slug));
+  assert.equal(rows.length, ids.length);
+  const refreshed = renderGuide(guide, index, rows);
+  const description = (html, id) => {
+    const start = html.indexOf('id="title-' + id + '"');
+    assert.notEqual(start, -1, id);
+    return html.slice(start).match(/<p itemprop="description">([^<]*)<\/p>/)?.[1];
+  };
+  for (const row of rows) assert.equal(description(refreshed, row.game_slug), description(guide, row.game_slug), row.game_slug);
+  const tiger = rows.find(row => row.game_slug === 'torani_yasashiku');
+  assert.equal(description(renderGuide(guide, index, [{ ...tiger, description: '新しい & 正式な説明' }]), tiger.game_slug), '新しい &amp; 正式な説明');
+  assert.doesNotMatch(renderGuide(guide, index, [{ ...tiger, is_active: false }]), /title-torani_yasashiku/);
+});
+
+test('curated guide descriptions cover published cards outside the git catalog snapshot', async () => {
+  const {renderGuide}=await import('./game-guide.mjs');
+  const source=file=>readFile(new URL('../'+file,import.meta.url),'utf8');
+  const [index, guide]=await Promise.all(['index.html','games.html'].map(source));
+  const rows=[{"game_slug":"takkeu","title":"タッケウ","description":"タップとドラッグでラケットを動かし、ラリーをつなぐ卓球ゲーム。","game_url":"https://chameleonjp-lab.github.io/takkeu/","display_order":99,"is_active":true},{"game_slug":"hanabin","title":"ハナビン","description":"同じ色の花火をつないで60秒の連鎖スコアを競うゲームです。","game_url":"https://chameleonjp-lab.github.io/hanabin/","display_order":99,"is_active":true}];
+  const result=renderGuide(guide,index,rows);
+  const description=(html,slug)=>html.split('id="title-'+slug+'"')[1]?.match(/<p itemprop="description">([^<]*)<\/p>/)?.[1];
+  for (const row of rows) {
+    assert.notEqual(description(guide,row.game_slug),row.description,row.game_slug);
+    assert.equal(description(result,row.game_slug),description(guide,row.game_slug),row.game_slug);
+    assert.ok(result.includes('href="'+row.game_url+'"'));
+  }
+});
