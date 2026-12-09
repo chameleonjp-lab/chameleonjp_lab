@@ -844,3 +844,7 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 ### 2026-12-10 01:30 JST枠：サバサバの保存済み開始とモード別の待機
 
 [サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) 最新 `fe5e9e0c7fe33a0573bba309c7225916640c12b9`。固定ソースと一致する実装を隔離Chromiumで実行。通常が部分受理後の指定90秒を守る間も、エンドレスは独立して送信。通常の無進展が続くと60秒から120秒へ再送間隔を延長し、別タブ・旧版でも早送りしない。追加ケースとしてオフラインで各モード1件を実IndexedDBに保存し、LocalStorageの目印を消して全タブを閉じた。既定OFFの新タブが IndexedDB の一覧から保留を見つけ、元のID・JST日付で2件を送信、受理後の再送0。受付は模擬、外部通信0。[固定版CI](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48253378413) のChromium・WebKitは合格。IndexedDB一覧取得に対応しないブラウザの目印消失時は未確認。Draft、未マージ・未公開、iPhone実機・本番は未確認。
+
+### 2026-12-10 01:45 JST枠：サバサバの保存一覧不要の復旧と最終CI
+
+[サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) 最新 `b8ae6a8894b97370b705b953ad13d6d4aaca536f`。前節の条件からさらに IndexedDB の一覧APIを無効化し、旧版で受理待ちの2件を見つけられないことを隔離Chromiumで再現。修正版はゲームの既知の2つのDB名だけを確認し、存在しなければ作成を確定しない。モードごとに元JST日付の1件を復旧し、受理後の再送0。新品のプロファイルで両DBが作られず、通信0も確認。元の一覧APIを使う経路も再検査済み。[Chromium・WebKit](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48351173691) および [ビルド](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48351173199) 成功、配備はスキップ。新規計測既定OFF、Draft、未マージ・本番無接続・iPhone実機未確認。
