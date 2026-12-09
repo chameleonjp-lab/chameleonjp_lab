@@ -264,3 +264,15 @@ Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方�
 - 実験場の固定版 `22ff5f3ddc9cc8cc2cfd4d30561800e2fa15aaeb` の[GitHub台帳](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/22ff5f3ddc9cc8cc2cfd4d30561800e2fa15aaeb/catalog/games.json) は有効表示の 54 行、URL 48 件。モードが同じURLにまとまるのは、目押しを制す（2）、間違いみっけ（3）、サバサバ（2）、ファイトフライト（2）、エレベータージャンプ（2）。台帳の分類は `shared` 39 行・`verified` 15 行。これは掲載スナップショットの分類で、まとめ送信で共通受付を使うか、実稼働中かを保証しない。
 - 同固定版の[静的作品一覧](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/22ff5f3ddc9cc8cc2cfd4d30561800e2fa15aaeb/games.html) は 53 件の作品リンク。作品リンクを集計モード数の代わりに使わない。別名・旧URL・専用開始を突合するまでは、一致しない行を対象外にしない。
 - リキッドリバーシ [#38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) の固定版 `95bd2605f0905e2ac2da93b92ed427fe4cef4f6d` は [CI 48216260701](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48216260701) 成功。終了中に端末記録が移るケースも標準検査で実行、36 件成功。模擬では新方式OFF時にCPU・同端末2P・オンラインの新しい開始が旧受付のまま、既に保全された新方式側の開始は元JST日・ID・モードを維持した。未マージ。iPhone実機、本番集計の受理・照合は未確認。
+
+## 2026-12-09 12:35 JST：公開一覧と固定集計台帳の差分5作品
+
+| 対象 | GitHubソースで確認した経路 | 未確認・切り替え時の条件 |
+|---|---|---|
+| [カコマレ](https://github.com/chameleonjp-lab/kakomare/blob/898094f71fa34e8223259199d32342e84e972872/src/app/AppController.ts) | 共通開始記録と、名前付きランキングの開始受付が別。 | ランキング開始IDを維持し、どちらが表示集計の正本か確認。 |
+| [マスメン](https://github.com/chameleonjp-lab/masumen/blob/974221386e5577d8fa8dc1c05d9b3af169eaa0e1/client/src/components/GameCanvas.tsx) | battle状態で共通開始を送る。ランキング用プレイセッションは別。 | 実戦遷移の一回性と既存の名前付き開始ID・結果送信を維持。 |
+| [ハナビン](https://github.com/chameleonjp-lab/hanabin/blob/076e11589e37283d22f4527194c98ebf4c712656/src/game/controller.js) | 共通開始記録と、名前付き結果に必要な開始ID・再送経路が別。 | 共通開始とランキングの再登録が同じプレイを二重計上しないことを確認。 |
+| [サイスピ](https://github.com/chameleonjp-lab/saisupi/blob/2ef7f6226808c80fbf973aad9ae3be917b79064e/js/main.js) | 共通開始記録と、名前付きの `startPlay` が別。 | 名前付き受付が集計へ影響するか確認し、別経路を同時加算しない。 |
+| [タッケウ](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/ranking-manifest.json) | 名前付き `start_takkeu_clear_play_v2` と匿名 `start_takkeu_guest_play_v1` の専用受付。 | 共通受付を追加するだけでは移行不可。既存の受付、累計の参照元、開始IDを照合する。 |
+
+この5作品を固定台帳からの欠落だけで対象外にはしない。上表はソースに存在する経路の確認であり、本番の登録・受理・重複有無を示さない。本番集計・設定・配備は未変更。
