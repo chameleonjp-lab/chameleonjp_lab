@@ -401,3 +401,9 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## タッケウの閉じる時の送信と部分受理（2026-12-09 16:39 JST）
 
 [既存 #41](https://github.com/chameleonjp-lab/takkeu/pull/41) `278a16a3d2a1bd01649918f288c8203f7ae25c25`。試験用クライアントで受理後も次の待機を飛ばさない。送信時点ですでに溜まっていた続きは1秒、新しく発生した開始は60秒、受付の指定がある場合はその指定を維持。無効候補を分離する処理が手前の正常分の受付指定を飛ばす不具合も修正し、正常な手前だけ部分受理された場合に90秒の待機を確認。固定版の単体8件と隔離Chromium・PGlite統合4本（応答消失／再開・日付・本文タイムアウトを含む）合格。[GitHub検査](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595)は別扱い。Pages設定の読み取り検査は合格。既定の本番読み取りゲートは `readonly_routines` の契約差で失敗（前の版は認証・通信・応答確認のいずれかで失敗）。今回の変更にSQL・本番設定・検査条件の差分はない。検査を外さず、復旧確認後に読み取り定義を照合する。公開エントリー未接続、本番受理・実機未確認。結果画像 #40 は対象外。
+
+## 実ブラウザ履歴の検査と本番読み取りの切り分け（2026-12-09 16:44 JST）
+
+- [共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) `83454fb8c013e6d94cae494b04d6e6fe612f3feb` に [履歴の隔離検査](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/83454fb8c013e6d94cae494b04d6e6fe612f3feb/scripts/test-play-start-bfcache-browser.mjs) を追加。別タブが先に受理した旧合計の再送で増分0、新規開始の増分1、旧日付と翌日の区分、残件なし。通常の戻る操作の対照は合格。簡易Chromiumは `BackForwardCacheDisabledForDelegate` を返すため、同じ文書の復元と `pageshow.persisted=true` を要求する厳格モードは「未確認」で停止する。OSやiPhoneの履歴復元を代用しない。実ブラウザの検査は自動CIに追加していない。
+- タッケウの[本番読み取り検査の実装](https://github.com/chameleonjp-lab/takkeu/blob/278a16a3d2a1bd01649918f288c8203f7ae25c25/scripts/release/rest-contract.mjs#L57-L69) では、応答の新しさ・検査関数自身・マイグレーション・ゲーム設定・テーブル・更新系関数まで照合してから、8件の読み取り関数をひとまとめに比較。今回の停止はその組であり、後段のRPC照合は未実施。リポジトリのソースを照合すると `get_game_play_stats` はタッケウで承認済みの期待版と実験場の複数の隔離資料で本文が異なる。どの定義が本番にあるか、本文・引数・権限のどれが違うかはログでは特定できない。期待値を調整せず、復旧確認後に対象8件の定義と権限を読取で照合する。
+- サイノメ [固定版CI](https://github.com/chameleonjp-lab/sainome/actions/runs/48253284890) 合格、文字数魔法とサバサバの旧タブ互換固定版も[文字数魔法のCI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48253378452)・[サバサバの結果画面CI](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48253378413)に合格。いずれも今回のマージ・公開・本番有効化なし。
