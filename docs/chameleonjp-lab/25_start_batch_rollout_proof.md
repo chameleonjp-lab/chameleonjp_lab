@@ -534,3 +534,11 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [カニジャン #20](https://github.com/chameleonjp-lab/kanijan/pull/20) `ca28e0b8e33619f5f1316bbb2291dd62252ffa42`
 - [コロシネ #30](https://github.com/chameleonjp-lab/koroshine/pull/30) `0691aed821e1c79e96dc5e9aabfe522e75cf577a`
 - [ジョーバ #15](https://github.com/chameleonjp-lab/johba/pull/15) `9cf74375d49adb1c48b225a573c9c78bc3eff990`
+
+### 2026-12-09 18:10〜18:15 JST枠：固定版照合と追加4ゲーム
+
+- [虎に優しく #15](https://github.com/chameleonjp-lab/toraniyasashiku/pull/15) `0ba4ea0fcc1320a206353af52b5537db11e20946`：[先例 #13](https://github.com/chameleonjp-lab/toraniyasashiku/pull/13/files) と同じく2箇所の期待値だけを、レビューしたHTMLのSHA256 `f33b11da… → 1b100d22…` に更新。検査・画像・パッケージの扱いは不変。1バイトを加えた対照は固定版検査で失敗。改変していない版は[CI](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48267933736)・ローカル回帰6件と2タブで合格。新規回帰2ファイルはこのCIでは未実行。
+- パリパリ #30、カニジャン #20、コロシネ #30、ジョーバ #15 はすべて各最新PRのActions合格。
+- [暇をつぶそう #11](https://github.com/chameleonjp-lab/himatubushi/pull/11) `4ec7bef8eda23b870ceb047337c5d55e410195c8`：[同リポジトリの先例 #8](https://github.com/chameleonjp-lab/himatubushi/pull/8/files) に沿い2箇所の固定値のみ更新。31件の照合、再開、並行タブ、改変1バイトの拒否、[CI](https://github.com/chameleonjp-lab/himatubushi/actions/runs/48268857184)合格。CIはNodeでブラウザは隔離ローカル。
+- [負けたらお前のせいだから #13](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/13) `41a324da83c4936ae86d3a1fd219f17f24da8511`：同じ31件の旧版停滞から修正。Node4件と隔離2タブ・[既存CI](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/48269105391)成功。
+- [尊厳を賭けようか #19](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/19) `5c2440bb16428961dd9243b9b9ca65278a291729` と [2 #28](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/28) `f6594d9fb3cb983e75f566a7afe5cee4158fc098`：現行の詰まり・旧控えの再作成を再現し、遅延中でも後続を渡すこと、古い控えを再作成しないこと、競合時の元日時・ID保持を確認。Nodeは無印6件・2は7件、両方隔離Chromiumで合格、CIは未確定。マージ・公開・本番・実機検証なし。
