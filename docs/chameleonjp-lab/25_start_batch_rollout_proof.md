@@ -384,3 +384,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## お年玉チンチロの部分受理（2026-12-09 16:15 JST）
 
 [既存 #16](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/16) を `1e8f760b7623fe05a16c85faf57db110452efe80` に更新。受理が進んでいる場合に失敗回数をリセットし、受付指定90秒、無進展時の60／120秒、名前付き結果からの確認経路と元開始IDを維持。隔離の受付試験14件合格。[GitHub検査 48249491234](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48249491234) の単体・公平性・ビルド成功、PRでは配備対象外。既存の拒否理由の照合、新方式の有効化、実機、本番受理は別条件のまま。サンタは専用受付の部分受理が指定する待機が60秒で、端末も進展時に60秒へ戻る。今回の同種修正は不要とコードで確認。いずれも本番DB未変更。
+
+## 文字数魔法の部分受理（2026-12-09 16:26 JST）
+
+[文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) の `2a5953db7459f03239b508cb24ff817f018efcc9`。部分受理が進むと失敗回数をリセットし、60秒と受付指定待機の長い方を守る。進まないときは再送の間隔を延ばし、送信範囲より先の記録と失効した送信者の応答を受理扱いにしない。修正前の単体回帰試験は失敗し、固定修正版は3件とも成功。Chromiumの実IndexedDBと模擬受付で2タブ・再読み込み・JST日付またぎの35件を5→6→35まで各1回確定し、未送信なし。別タブの終了と名前付き結果から待機を飛ばさないことも確認。[固定版CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48252013726)は確認時実行中。Draft、未マージ、既定OFF、本番DB・公開未変更、iPhone実機未確認。
