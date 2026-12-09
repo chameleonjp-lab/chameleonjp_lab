@@ -794,3 +794,7 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 ### 2026-12-09 22:30 JST枠：チンチロの競合位置を使った保留と再送
 
 [チンチロ #16](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/16) の固定版 `df2411bd18ed8dcf166d5de387271d7637346661`。別ゲームとのID競合を位置付きで示した場合に限り、期間外と同じ個別保留処理を適用。先頭分が停止する旧版を再現し、修正後は先頭の受理を独立に確認、該当1件を保留したまま後続を再送する。位置のない応答、矛盾、過大範囲では受理・切替なし。単体16件成功。固定版の隔離Chromiumで、実IndexedDB・2タブ・日付またぎ・古い応答を組み合わせ、後続の元ID・JST日付、再送重複0、保留した記録の結果照合を解除しないことを確認。ゲーム側既定OFF、実験場 #166 のSQLは変更・適用なし。[最新CI](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48313918376) 確認中。
+
+### 2026-12-09 22:35 JST枠：チンチロの実SQLと実IndexedDBを隔離接続
+
+前節のチンチロ #16 固定版と、実験場 #166 の固定診断SQL `2d128915baffba7cbf912433296faf8f2cffe6a9`・前提SQL `9ef34f267db10b9ec048d9027b9cf70890b8c779` を使用。試験用の別ゲームが2件目のIDを先に所持。隔離PGliteの実受付が拒否位置2と受理位置0を返し、Chromiumの実IndexedDBに従って先頭を単独受理後、2件目だけ保留。別タブで末尾を送信・応答喪失・同じ内容を再送し、チンチロ側は元のJST日付12月8日／9日で2件だけ受理。競合は別ゲームのまま、結果照合不可。外部実トラフィックなし。[最終CI](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48313918376) のログで新規2テストの合格を確認、公開スキップ。マージ、実機、本番設定・SQL変更なし。
