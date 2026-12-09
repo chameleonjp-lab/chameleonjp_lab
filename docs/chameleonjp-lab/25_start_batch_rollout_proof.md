@@ -647,3 +647,13 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 同じ固定 Galaxy＋Lab #168＋隔離 Chromium を使用。匿名旧1回に続き、試験内だけ新方式を有効にして匿名1・名前付き1の2開始。名前付きは本物のゲーム側 `begin → finish` を呼び、試験スコア12,345（決着フェーズ5）を使用。ランキング受付は3つの模擬RPC、開始回数と通算プレイ数の読み取りは実PGlite SQL。名前付き開始・完了・結果を処理した後に結果応答を失わせ、開始側も実DBが受理した後に応答を失わせた。
 
 タブを閉じて新規試合なしで再訪。結果側は元の開始ID・プレイID・投稿IDを使い、開始・完了・結果を同じ内容で各2回照合した（新規登録は1件のみ）。次に開始側が元の送信元・日付・累計2を再送。保存した試験スコアは12,345のまま、ランキング登録者1、通算3、再送による増分0。全外部通信を遮断。本番の順位RPCとSafari実機の認証等は未確認。ゲームと本番DB、公開設定には変更なし。
+
+### 2026-12-09 18:55 JST枠：台帳照合待ち5作品の候補・戻し方
+
+静的一覧には載るが固定台帳に行がない5作品。現在の本番登録を推測しない。4作品の現行ゲームアダプターのソースとローカル受け渡しを照合し、環境内の保存と受付応答だけを模擬した。試験用UUID、同一JST開始時刻、非公開通信なし。
+
+- [サイスピ](https://github.com/chameleonjp-lab/saisupi/blob/523021207de7e1fb4b096b89a502e1a498048b49/js/start-handoff.mjs)、[カコマレ](https://github.com/chameleonjp-lab/kakomare/blob/31b5c9b723a64842684f74470ecec9dc315dab1d/src/app/start-handoff.mjs)、[マスメン](https://github.com/chameleonjp-lab/masumen/blob/2c4452a56bf2c14cfa32a9f77d5a1120d2c696c6/client/src/game/start-handoff.mjs)：アプリは端末保存を既定OFFとし、保存をONにしただけでは候補に `batchMode` を渡さない。試験で旧経路の受け渡し、次に `batchMode=default` の新経路をそれぞれ確認。新方式の1件を未受理のまま残し、端末保存を停止すると消えずに残るが送信もしない。端末保存は稼働させ、新規の経路指定だけを旧へ戻した版で再訪すると、同じID・時刻の旧方式へ変換せず `requireBatch` のまま送り、受領後だけ元の控えを取り除く。
+- [ハナビン](https://github.com/chameleonjp-lab/hanabin/blob/076e11589e37283d22f4527194c98ebf4c712656/src/game/start-handoff.mjs)：現行候補は旧経路の控えを保全する段階。候補に新経路の指定を与えても旧経路のままだった。3作品の設定手順は流用しない。
+- [タッケウ](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/ranking-manifest.json)：ゲームの公開契約は匿名と名前付きで専用の開始受付。共通切替は行わず、#41の候補・既存の公開ゲートは従来どおり保留。復旧後、共通／専用の正本・切替境界・名前付き結果IDを作品ごとに照合。
+
+この枠は候補ロジックの試験のみ。5作品の公開・DB登録・開始の有効化・iPhone実機を確認したわけではない。本番設定や既存の公開ゲートは変更しない。
