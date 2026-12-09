@@ -471,3 +471,9 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 |[夢を見たんだけどさ #10](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/10)|`a2565cac20f4df2468ca799859f1fa7e7f3a51d3`|実開始のみ・中止や重複除外・旧版互換を含むNode9件とChromium2タブ|
 
 旧版は各5件で回帰を再現。未受理・例外・共通側の通常保存拒否を分離し、正常な開始を後続処理。同じ元IDと時刻で、共通の耐久保存に引き渡す。別タブが変えた値や読めない旧控えを消さず、正常分だけを処理。最新版CIは別途確認中。各作品の旧版互換、開始境界、名前付き結果、新方式の既定状態を維持。本番受付・iPhone・公開は未確認。
+
+## 充電ｶﾞｯ・虎に優しく：別タブ引継ぎを保ち、後続の開始を分離（2026-12-09 17:39 JST）
+
+[充電ｶﾞｯ #13](https://github.com/chameleonjp-lab/juuden_ga/pull/13) `983b5400488fea13c6ac14ac6cc7a8bd09da296d`、[虎に優しく #15](https://github.com/chameleonjp-lab/toraniyasashiku/pull/15) `48bbf4202d1508ea34ae1b238b81283b31f94bfe`。旧版は先行未受理による後続の停止、別タブの更新消失、共通部品の再取得、追加コピーの保存拒否で5件失敗。修正版で開始ID・元日時・古い控えを維持し、正常な後続を独立処理。別タブが引き渡した控えを復帰時に再作成しない回帰検査を含むNode6件と隔離Chromium2タブにそれぞれ合格。既存のゲーム開始境界や名前付き結果、新方式の設定は変更なし。Draft・CI待ち・本番未変更。
+
+上手に描けるかな？ #10 [CI](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/48262560031)、水滴キャッチ #16 [CI](https://github.com/chameleonjp-lab/suitekicatch/actions/runs/48262563444)、夢を見たんだけどさ #10 [CI](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/48262567016)の固定版検証に合格。公開段階はいずれもスキップ。本番集計・実機は未検証。
