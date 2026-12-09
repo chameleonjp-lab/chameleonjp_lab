@@ -102,20 +102,22 @@ try{
     await page.goto(origin+'/fixture?blocked&online');
     return page;
    };
-   const [acknowledged]=await Promise.all([atDeadline(),atDeadline()]);
+   const [acknowledged, contender]=await Promise.all([atDeadline(),atDeadline()]);
    await acknowledged.waitForFunction(()=>window.record);
    await waitUntil(async()=>calls.length===4,'expected retry when persisted deadline passes');
    await waitUntil(async()=>await acknowledged.evaluate(async()=>(await journal()).length===0),'exact acknowledgement should clear the durable row');
    await new Promise(r=>setTimeout(r,200));
    assert.deepEqual(calls.slice(2),Array(2).fill({p_play_id:second,p_game_slug:'fixture_game'}));
+   await Promise.all([acknowledged.close(),contender.close()]);
    const healthy='12345678-1234-4123-8123-123456789abf';
    const seed=await open('?blocked');
    await seed.evaluate(async ({obsolete,healthy,original})=>{
     await record.durable('fixture_obsolete',{id:obsolete,startedAt:original-1,legacyOwned:true});
     await record.durable('fixture_healthy',{id:healthy,startedAt:original,legacyOwned:true});
    },{obsolete,healthy,original});
-   await seed.waitForFunction(async ({obsolete,healthy})=>
-    (await journal()).filter(row=>[obsolete,healthy].includes(row.id)).length===2,{obsolete,healthy});
+   await waitUntil(()=>seed.evaluate(async ({obsolete,healthy})=>
+    (await journal()).filter(row=>[obsolete,healthy].includes(row.id)).length===2,{obsolete,healthy}),
+    'both fixtures must be committed before the seed tab closes');
    await seed.close();
    const t=Date.now()+3_600_000;
    async function openAt(when){
@@ -124,13 +126,16 @@ try{
     return p;
    }
    const old=await openAt(t);
-   await old.waitForFunction(async id=>(await journal()).some(row=>row.id===id&&row.retryNotBefore>Date.now()+60_000),obsolete);
+   await waitUntil(()=>old.evaluate(async id=>
+    (await journal()).some(row=>row.id===id&&row.retryNotBefore>Date.now()+60_000),obsolete),
+    'the obsolete receipt has a committed per-item delay before the tab closes');
    assert.equal(calls.at(-1).p_play_id,obsolete);
    await old.close();
    const beforeHealthy=calls.length;
    const next=await openAt(t+60_000);
    await waitUntil(()=>calls.length>beforeHealthy,'healthy receipt should not wait for a parked receipt');
-   await next.waitForFunction(async id=>!(await journal()).some(row=>row.id===id),healthy);
+   await waitUntil(()=>next.evaluate(async id=>!(await journal()).some(row=>row.id===id),healthy),
+    'a confirmed response clears only the healthy receipt');
    assert.deepEqual(calls.slice(beforeHealthy),[{p_play_id:healthy,p_game_slug:'fixture_healthy'}]);
    assert.ok((await next.evaluate(()=>journal())).some(row=>row.id===obsolete&&row.time===original-1),
     'ambiguous receipt remains preserved with its original start date');
