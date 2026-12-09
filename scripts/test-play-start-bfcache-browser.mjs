@@ -77,6 +77,10 @@ try {
   assert.notEqual(found.marker,marker);
   assert.equal(found.events.at(-1),false);
   assert.equal(found.packet,undefined);
+  // The runner can replay the old serialized packet as a control. This
+  // exercises dedupe and the stale lease without claiming the old heap survived.
+  await deliver(a,stale,t+62000);
+  assert.deepEqual(requestLog.map(x=>x.delta),[1,0]);
  }
  assert.equal(await append(a,'started-before-navigation',t),false);
  assert.equal(await append(a,'fresh-after-back',t+63000),true);
@@ -86,7 +90,8 @@ try {
  assert.equal(next.day,'2026-12-10');
  await deliver(a,next,t+121002);
  assert.equal([...totals.values()].reduce((n,x)=>n+x,0),2);
- assert.deepEqual(requestLog.map(x=>[x.delta,x.day]),restored?[[1,'2026-12-09'],[0,'2026-12-09'],[1,'2026-12-10']]:[[1,'2026-12-09'],[1,'2026-12-10']]);
+ assert.deepEqual(requestLog.map(x=>[x.delta,x.day]),[[1,'2026-12-09'],[0,'2026-12-09'],[1,'2026-12-10']]);
+ assert.equal(await claim(a,t+500000,'after-confirmation'),null);
  if(restored)console.log('PASS: real BFCache restoration, stale total +0, subsequent new day +1.');
  else {
   const message='NOT VERIFIED: real BFCache restoration; cold navigation control passed. '+reasons.join(', ');
