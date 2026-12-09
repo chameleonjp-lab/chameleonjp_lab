@@ -146,7 +146,8 @@ async function browserCase(browser, mode, helpers) {
     const card = page.locator('#game-ironarabe');
     assert.equal(await card.locator('.accordion-title-text').textContent(), mode === 'catalog' ? fixtureTitle : target.title);
     if (mode === 'catalog') {
-      assert.equal(await page.locator('.game-card').count(), 2, 'active Supabase catalog replaces the fallback list');
+      assert.equal(await page.locator('.game-card:not(#game-rotation_reversi)').count(), 2, 'active Supabase rows replace the ranked fallback list');
+      assert.equal(await page.locator('#game-rotation_reversi').count(), 1, 'the play-only card stays listed');
       assert.equal(await page.locator('#game-inactive_fixture').count(), 0);
     }
     await card.locator('[data-accordion]').click();

@@ -1,6 +1,6 @@
 import catalog from '../lab-catalog.js';
 
-const { areas, areaByGame, buildGamesFromRows, detailUrlFor, isVisibleGame, withVerifiedPlayUrl } = catalog;
+const { areas, areaByGame, buildGamesFromRows, detailUrlFor, isVisibleGame, withVerifiedPlayUrl, withPlayOnlyGames } = catalog;
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
@@ -30,7 +30,7 @@ export function renderGuide(template, index, rows) {
   if (!Array.isArray(rows)) throw new Error('Expected active game rows');
   const fallback = JSON.parse(index.match(/let GAMES = (\[[\s\S]*?\n\]);/)[1]);
   const combined = fallback.find(game => game.slug === 'sabasaba');
-  const games = buildGamesFromRows(rows.filter(row => row.is_active === true), combined)
+  const games = withPlayOnlyGames(buildGamesFromRows(rows.filter(row => row.is_active === true), combined))
     .filter(game => isVisibleGame(game, true)).map(withVerifiedPlayUrl)
     .sort((a, b) => b.displayOrder - a.displayOrder);
   const groups = new Map(Object.entries(areas).map(([id, area]) => [id, { label: area.label, cards: [] }]));
@@ -45,6 +45,7 @@ export function renderGuide(template, index, rows) {
       ? reviewed.description : game.description;
     const coverUrl = { mojisu_mahou: 'https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg',
       liquid_reversi: 'https://chameleonjp-lab.github.io/liquid_reversi/assets/liquid-reversi-share.jpg?v=2',
+      rotation_reversi: 'https://chameleonjp-lab.github.io/rotation_reversi/assets/images/rotation-reversi-share-v1.jpg',
       otoshidama_chinchiro: 'https://chameleonjp-lab.github.io/otoshidama_chinchiro/assets/otoshidama-chinchiro-share.jpg',
       haken_no_santaclaus: 'https://chameleonjp-lab.github.io/haken_no_santaclaus/og-image.jpg?v=b8827dde3cc4',
       tsunawataru: 'https://chameleonjp-lab.github.io/tsunawataru/social/tsunawataru-home.jpg',
@@ -54,7 +55,7 @@ export function renderGuide(template, index, rows) {
       : '';
     group.cards.push(`        <li itemprop="mentions" itemscope itemtype="https://schema.org/VideoGame">
           <h3 id="title-${slug}"><a itemprop="url" href="${escape(url.href)}">${cover}<span itemprop="name">${escape(game.title)}</span></a></h3>
-          <p itemprop="description">${escape(description)}</p>${game.slug === 'liquid_reversi' ? '' : `
+          <p itemprop="description">${escape(description)}</p>${game.playOnly || game.slug === 'liquid_reversi' ? '' : `
           <a id="rank-${slug}" class="ranking-link" aria-labelledby="rank-${slug} title-${slug}" href="${escape(detailUrlFor(game))}">詳細ランキングを見る</a>`}
         </li>`);
   }
