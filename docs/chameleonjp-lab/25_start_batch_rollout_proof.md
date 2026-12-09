@@ -419,3 +419,9 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## 尊厳を賭けようか3：先頭に保留が偏ったとき（2026-12-09 17:00枠）
 
 [尊厳を賭けようか3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) を `a32366ae5bffd390bb4cc73f245d28a62cca3b2a` に更新。未受理の結果12件の後ろの開始が、繰り返し処理しても読まれない旧版を隔離で再現。候補フラグON時だけ、ローカルキューを最大13件読み、12件ずつ進める。別ページにある結果も自身の開始が未受理なら待つ。旧結果を削除せず、後続を一度だけ受理し、その結果も一度だけ登録する検査を追加して隔離9件成功。[固定版CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48256300921)待ち。既定OFF、本番での内部読み取り負荷や公開・受理は未検証。Cloudflareの[公式ストレージAPI](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)に従い、データ形・課金設定・本番は変更していない。
+
+## 共通のブラウザ履歴検査を既存CIに接続（2026-12-09 17:00枠）
+
+[共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) `3071af641473ff5bdd9c9764439d1adcde548098` の既存ブラウザ検査に追加。簡易Chromiumの未復元を合格扱いにせず、実際の復元なら文書の識別値と `pageshow.persisted` を確認し、復元されない場合は対照試験のみとログに明記する。どちらの分岐でも再送増分0・別日新規1・残件なしを要求。手元の簡易Chromiumは対照のみ合格。[固定版CI 48256503696](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48256503696)でフルChromiumの結果を別途確認。iPhone実機・本番への試験送信なし。
+
+尊厳3の固定 `a32366a` は、差分の輸送テストだけでなく既存の対戦ルーム・結果照合を合わせた18件を同じコードで隔離再実行し全件成功（リポジトリのVitest用宣言をローカルのNodeランナー用に変換した検査でありGitHub CIとは別）。
