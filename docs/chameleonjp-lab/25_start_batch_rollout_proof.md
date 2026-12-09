@@ -415,3 +415,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## 尊厳を賭けようか3：オンライン両席の開始（2026-12-09 16:54 JST）
 
 [尊厳を賭けようか3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) 固定 `b3f076d1f0896d5b9244e118c70c556d0b5411a9`。送信が続けて失敗したあと一部が受理された際、未受理の席まで過剰に待たせる挙動と、429の受付指定を無視する挙動を隔離再現。進展で失敗回数をリセットし、429/503の秒数・日時指定を守る。受理済みの席の名前付き結果だけは独立して処理し、もう一方は同じ開始IDで保留。修正前の回帰2件は失敗、固定修正版の隔離ワーカー試験7件は成功。GitHub検査待ち。Draft・既定OFF、本番Worker・SQL・公開・マージなし。
+
+## 尊厳を賭けようか3：先頭に保留が偏ったとき（2026-12-09 17:00枠）
+
+[尊厳を賭けようか3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) を `a32366ae5bffd390bb4cc73f245d28a62cca3b2a` に更新。未受理の結果12件の後ろの開始が、繰り返し処理しても読まれない旧版を隔離で再現。候補フラグON時だけ、ローカルキューを最大13件読み、12件ずつ進める。別ページにある結果も自身の開始が未受理なら待つ。旧結果を削除せず、後続を一度だけ受理し、その結果も一度だけ登録する検査を追加して隔離9件成功。[固定版CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48256300921)待ち。既定OFF、本番での内部読み取り負荷や公開・受理は未検証。Cloudflareの[公式ストレージAPI](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)に従い、データ形・課金設定・本番は変更していない。
