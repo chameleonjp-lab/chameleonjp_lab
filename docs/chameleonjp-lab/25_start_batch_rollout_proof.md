@@ -443,3 +443,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## リキッドリバーシの復帰時の再開（2026-12-09 17:11 JST）
 
 [リキッドリバーシ #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) 固定 `2babc3a13bfc7bf74c88c94bb0d122689f9a7d4a`。ホームが既に存在する状態で別タブに保存が増え、通信状態が変化せず復帰通知だけが来る場合に、旧版が保留を再発見しないことを隔離Chromiumで再現。通常の `pageshow` では何も追加実行せず、復元通知が真のときだけ保留1件を再開。閉じる直前の保存競合も回帰なし。ゲーム固有の検査はイベント注入であり、実際の履歴復元は別の実験場共通CIでのみ確認済み。[最新版CI 48258525728](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48258525728)待ち。公開・本番有効化・iPhone実機なし。
+
+## イロナラベ：共通部品の取得前に開始を保存（2026-12-09 17:18 JST）
+
+[イロナラベ #41](https://github.com/chameleonjp-lab/ironarabe/pull/41) 固定 `dd64bf21a85d31a760ede9e497e9d6c081e98461`。本体の既定ブランチ（`claude/ironarabe-new-game-wlys30`）を対象に、旧版では共通クライアントの初回取得に失敗すると開始の共通控えを保存しないことを確認。修正版は実開始時に旧経路のUUIDと元時刻を先に端末へ保存し、復帰・開き直しで同じUUIDを引き継ぐ。別タブが引き継いだ控えの作り直しや異なる日時の上書きはしない。Node6件と共通クライアント固定版を使った隔離Chromiumで、初回取得503、閉じる、翌日の開き直しで既存受付へ同じIDを1回だけ送ることを検証。旧受付に元時刻が渡るとはみなさない。localStorageと共通部品の両方が使用不能のときはメモリ保持で、閉じた場合の保全は未対応。[検査 48259630295](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48259630295)待ち。新方式・名前付き結果・専用匿名経路・本番設定未変更。
