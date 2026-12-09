@@ -776,3 +776,7 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 [メジェド #28](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/28) を `32619ad5d39e32c73a62eed5389abb856f182034` に更新。診断ONでv2を開いた端末をOFF用読取に切り替えると、以前のコードはVersionErrorになることを実ブラウザの隔離IndexedDBで確認。修正後は受理済みと未受理を区別し、元のJST日付・ID・送信列で保留分を再送できる。旧受付の再送間隔用データも読める。v1を明示する旧キャッシュそのものはv2を開けないので、切戻しでも互換読取版を使う。端末データ削除で対処しない。[最新CI](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48308569290) の検査成功・配備スキップ。
 
 ジャングルジム鬼ごっこの診断SQLは競合を受付前に検知し、競合位置までは返さない。メジェドの競合位置あり専用処理をそのまま適用しない。ブラウザ側では診断OFFがv1指定で同じ問題になり得るため、別の互換性回帰として検証する。
+
+### 2026-12-09 22:10 JST枠：ジャングルジム鬼ごっこの3モードを切戻し検証
+
+[ジャングルジム鬼ごっこ #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) を `edb7461f5d63b05e33081c085551bb40f0b1aaa0` に更新。同じ端末で診断ONからOFFへ戻した際、固定旧版はIndexedDBのVersionErrorで開始控えを読めないことを隔離Chromiumで再現。通常・ハード・鬼ハードの各モードで、修正版は同じブラウザの別タブから受理済みを保持し、保留分だけ元のID・JST日付・参加者・名前のまま再送。競合する別タブの送信を抑え、受理後は再送しない。従来の結果照合とv2への更新待ちも合格。旧v1専用キャッシュ自体は互換でないため、切戻しでも互換読取版を維持する。[最新CI](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48309031439) の公開用パッケージ検査成功・配備スキップ。本番設定、受付SQL、既定OFF、マージは変更なし。
