@@ -780,3 +780,7 @@ Node SQLiteの隔離試作で、待機の放棄0件、試合成立＋送信控�
 ### 2026-12-09 22:10 JST枠：ジャングルジム鬼ごっこの3モードを切戻し検証
 
 [ジャングルジム鬼ごっこ #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) を `edb7461f5d63b05e33081c085551bb40f0b1aaa0` に更新。同じ端末で診断ONからOFFへ戻した際、固定旧版はIndexedDBのVersionErrorで開始控えを読めないことを隔離Chromiumで再現。通常・ハード・鬼ハードの各モードで、修正版は同じブラウザの別タブから受理済みを保持し、保留分だけ元のID・JST日付・参加者・名前のまま再送。競合する別タブの送信を抑え、受理後は再送しない。従来の結果照合とv2への更新待ちも合格。旧v1専用キャッシュ自体は互換でないため、切戻しでも互換読取版を維持する。[最新CI](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48309031439) の公開用パッケージ検査成功・配備スキップ。本番設定、受付SQL、既定OFF、マージは変更なし。
+
+### 2026-12-09 22:20 JST枠：ツナワタルの匿名開始を切戻し後も引き継ぐ
+
+[ツナワタル #30](https://github.com/chameleonjp-lab/tsunawataru/pull/30) の固定版 `579ffa60bce90d2be36bace58a37fa304d6ef480`。診断ONの隔離Chromiumで端末DBをv2にし、日付をまたぐ匿名2件を保存して応答を切断。旧版はOFFで開き直した後に再送できずタイムアウト。修正後はデータベースをv2のまま読み、元と同じ送信列・ID・JST日付で2件を再送し、受理位置が2件で確定することを確認。その後の新たな匿名開始は旧受付だけを使い、確定済み2件は再送しない。名前付き開始・結果は従来の受付を使用。PR差分を読み戻して試験を追加し、同じPRを更新。[最新CI](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/48310571177) は確認時点で実行待ち。本番・iPhone実機・マージは未実施。
