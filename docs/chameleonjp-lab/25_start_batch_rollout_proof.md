@@ -293,3 +293,14 @@ Pagesジョブの成功は本番Supabaseでの受理を意味しない。新方�
 旧リキッドリバーシは[成功時にJSONの `true` を読む](https://github.com/chameleonjp-lab/liquid_reversi/blob/7ecf5c46a7ebd1632f242f919674579320d3b148/src/game/play-count.js#L126-L151)。新方式の[受理応答](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/d295a53d63bf808ce44dd20575d56b9464a3d658/docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql#L123-L133)は状態・累計・再試行間隔を返し、累計12・再試行なしを空白なしで表した例は68 B。仮に追加274件も同じ大きさなら391,272 Bだが、失敗時の実際の応答とは限らない。応答ヘッダー・圧縮・実測を含めていないため、この比較だけでは請求対象の通信量が増えるとも減るとも判断できない。
 
 [Supabase公式のEgress定義](https://supabase.com/docs/guides/platform/manage-your-usage/egress)はサービスからクライアントへ出る通信。前記の約76%減は送信本文に限り、無料枠に収まる根拠にはしない。復旧後に実際に上限に達した指標と期間を先に特定し、開始受付・一覧やランキングの読み取りを分けて比較する。リキッドリバーシの[部屋接続・対戦WebSocket](https://github.com/chameleonjp-lab/liquid_reversi/blob/7ecf5c46a7ebd1632f242f919674579320d3b148/src/ui/online-room.js#L288-L308)はCloudflare側なので、Supabase開始受付の試算には含めない。本番の照会・変更・試験送信は行っていない。
+
+### 2026-12-09：120開始の隔離SQL計測
+
+実験場の固定版 [d295a53](https://github.com/chameleonjp-lab/chameleonjp_lab/tree/d295a53d63bf808ce44dd20575d56b9464a3d658) の標準開始テストのfixtureと4本のSQLを、PGlite 0.3.14の空DBで使用。1ゲーム、8ブラウザ相当×15開始、JST同日、直列呼出しで各3回。DBを毎回作り直し、旧→新・新→旧・旧→新の順で測定。アプリやネットワークではなく、JSからローカルDBクエリの応答までを計測。全試行で集計は120、最初の要求を再送した後も120、時間切れ0。
+
+| 方式 | SQL受付の呼出数 | 合計実行時間（3回の値、ms） | 1回あたりのp95（3回の値、ms） |
+|---|---:|---|---|
+| 旧：開始ごとに1回 | 120 | 104.063 / 65.241 / 60.676 | 1.406 / 0.747 / 0.699 |
+| 新：1ブラウザ分をまとめて1回 | 8 | 13.722 / 9.416 / 11.517 | 6.144 / 3.358 / 3.748 |
+
+再現：同じ固定版の [scripts/test-lab-play-start-batch.mjs](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/d295a53d63bf808ce44dd20575d56b9464a3d658/scripts/test-lab-play-start-batch.mjs) のfixtureを初期化し、`lab-counted-starts-v1.sql` → `20261128_lab_monthly_game_plays_v1.sql` → `20261130_lab_play_summary_v1.sql` → `lab-play-start-batch-v1.sql` を適用する。架空モードを登録し旧・新を有効化、匿名ロールから、旧は異なる120 UUIDを順に、新は異なる8 producer UUIDから各累計15を送る。応答後は `get_game_play_stats` の `total_play_count` を確認。測定区間に初期化・再送・読み取りは含めない。PGliteの直列比較であり、同時接続下のDB処理、Supabase実測、Safari実機、無料枠の証明ではない。
