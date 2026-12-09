@@ -483,3 +483,15 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - 充電ｶﾞｯ #13（`983b5400488fea13c6ac14ac6cc7a8bd09da296d`）は[最新のPR検査](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/48262839920)成功。未マージ・未公開。
 - [虎に優しく #15](https://github.com/chameleonjp-lab/toraniyasashiku/pull/15)（`48bbf4202d1508ea34ae1b238b81283b31f94bfe`）の[CI](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48262835277/job/148160769349)は `test/public-stage.test.cjs` の固定ハッシュ照合で失敗。既存の正本 `f33b11da…` と修正候補 `1b100d22…` を区別。検査は確認済みの公開用バイトを固定する目的で、ハッシュ期待値は書き換えず、同PRをDraft維持。新しい公開用候補の明示的な確認・再固定と全検証が必要。
 - 暇をつぶそう（`a6684922c6df61a34986ae3227d7747e5b2525e5`）の現行関数で、1件の例外で後続停止、先頭30件の保留で31件目が届かないことを隔離再現。個別例外を分離して1回30件を循環するローカル修正版は3件合格（2件新規＋別タブの更新保持）。同タイトルにも固定公開バイトのゲートがあり未変更・未PR。実機・本番未確認。
+
+### 2026-12-09 17:45〜17:50 JST枠：共通開始記録の旧ゲーム追加検証
+
+- 暇をつぶそうのローカル修正版は隔離 Chromium の実ストレージ2タブで、1回30件の上限、31件目の受理、日付またぎ、別タブによる控え更新の保全に合格。外部通信なし。固定版検査は未変更。
+- [サンドイッチ #14](https://github.com/chameleonjp-lab/sandoicchi/pull/14)（`777a83baa9a4a760623f51425c6eff4d6465c4dc`）はローカル Chromium と[最新版CI](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/48264551035)に合格。現在のコードで不受理・例外による後続停止と旧控えの消失を再現し、隔離ブラウザでJST日付またぎ、別タブ修正保存、既存の端末保存の引継ぎを確認。
+
+以下4件も現行で後続停止を再現し、修正・PR・差分レビュー・ブラウザの実ロックを使う再試験・同PR更新・両ファイルの完全読み戻しまで確認済み。承認待ちで他の有効な開始を止めず、失敗記録の開始日時・IDを保持。各PRの最新CIはこの時点では未確認。未マージ、未公開。本番SupabaseとiPhone実機は未確認で変更なし。
+
+- [ゴリラ豪雨 #25](https://github.com/chameleonjp-lab/goriragouu/pull/25) `598308826b5f42052b423ae5972db2d87cbd231c`
+- [ビンカラビン #25](https://github.com/chameleonjp-lab/binkarabin/pull/25) `9824f677183c70ca4a48bd330f78afefd7dfa884`
+- [打ち返る #45](https://github.com/chameleonjp-lab/uchikaeru/pull/45) `214cad5f0b2c369e565c7529e4274c3ed10c9635`
+- [絵文字拾い #14](https://github.com/chameleonjp-lab/emojihiroi/pull/14) `ab89ab8ea1cd018ae7a27ca9150cd6f16734e3c9`
