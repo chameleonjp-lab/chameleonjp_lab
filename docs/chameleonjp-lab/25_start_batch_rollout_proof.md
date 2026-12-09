@@ -439,3 +439,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 ## フルChromiumで履歴から同じ文書を復元した検査（2026-12-09 17:10 JST）
 
 [共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) 固定 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` の [CI検証ログ](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48257968544/job/148144307137) に実際の履歴復元成功を確認。同じ文書識別値、ネイティブの `pageshow.persisted=true`、残っていた旧送信を用い、別タブ受理後の同一合計再送は加算0、翌JST日の新規開始は加算1、受理後の残件0。通常の開き直し対照とは別に成功。隔離フルChromiumと模擬RPCでの結果で、iPhone Safari実機や本番受理・配備を確認したものではない。
+
+## リキッドリバーシの復帰時の再開（2026-12-09 17:11 JST）
+
+[リキッドリバーシ #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) 固定 `2babc3a13bfc7bf74c88c94bb0d122689f9a7d4a`。ホームが既に存在する状態で別タブに保存が増え、通信状態が変化せず復帰通知だけが来る場合に、旧版が保留を再発見しないことを隔離Chromiumで再現。通常の `pageshow` では何も追加実行せず、復元通知が真のときだけ保留1件を再開。閉じる直前の保存競合も回帰なし。ゲーム固有の検査はイベント注入であり、実際の履歴復元は別の実験場共通CIでのみ確認済み。[最新版CI 48258525728](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48258525728)待ち。公開・本番有効化・iPhone実機なし。
