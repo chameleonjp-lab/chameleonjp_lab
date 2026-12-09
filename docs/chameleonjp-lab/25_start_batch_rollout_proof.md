@@ -431,3 +431,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 - [リキッドリバーシ #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) `8b64342c818b63768bf4afe0160acd2a8c6a35f7` は、[CI 48255724320](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48255724320)のビルドと対戦検査に合格。PRの公開・公開後確認は対象外。
 - [尊厳3 #46](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/46) `a32366ae5bffd390bb4cc73f245d28a62cca3b2a` は[CI 48256300921](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48256300921)合格。Workerの公開と稼働確認は未実施。
 - [共通 #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) の前版CIは対象URLへ戻っていたが `load` を再び待って時間切れ。 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` は履歴エントリを直接開き、ページの `pageshow` と識別値を確認する。判定を緩めず、簡易Chromiumの通常の戻る対照を再実行し成功。厳格モードは実復元未観測で停止することを確認。フルChromiumのCI再検査待ち。
+
+## タッケウの過去の公開検査との比較（2026-12-09 17:10枠）
+
+[結果画像 #40の既存ログ](https://github.com/chameleonjp-lab/takkeu/actions/runs/47662784902/job/146123875857)は「認証・通信・時間切れ・応答検証のいずれか」で、原因を一つに特定できない。[開始集計 #41の既存ログ](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595/job/148130216112)は `readonly_routines` の契約差で別の失敗区分。両PR頭（`796e721`／`278a16a`）でワークフロー、判定スクリプト、期待値、承認済み統計定義の差分、カタログSQL等9ファイルのGit blobが一致。#41で検査や期待値が変わった証拠はないが、#40当時も同じDB項目が違っていたとは判断できない。既存ログのみ比較し、公開ゲートの再実行・除外、本番SQLの変更なし。
