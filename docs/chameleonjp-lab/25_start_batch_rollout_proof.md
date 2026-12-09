@@ -397,3 +397,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 
 - [サイノメ #97](https://github.com/chameleonjp-lab/sainome/pull/97) `719573609d848c569cedd233962bd8599d6818ab`。固定ブラウザ試験で、期間外の行を元のID・日付のまま保持し、受理済みではないこと、続く開始を順に再送し、名前付き照合が正しいことを確認。90秒／60秒の待機、無進展時の間隔と旧版タブの待機も隔離Chromiumで確認。[固定版CI](https://github.com/chameleonjp-lab/sainome/actions/runs/48253284890)は実行中。
 - [文字数魔法 #16](https://github.com/chameleonjp-lab/mojisu_mahou/pull/16) `55c37f6cc0dc2a5d53f2a277d0f5f4f791ae7962`、[サバサバ #73](https://github.com/chameleonjp-lab/sabasaba/pull/73) `fe5e9e0c7fe33a0573bba309c7225916640c12b9` に旧タブ互換の追加修正。同じブラウザの旧版・新版を同時に開き、旧版の終了や名前付き結果で90秒の待機を飛ばさないことを確認。互換用の印を新側の失敗回数に含めない。文字数魔法の35件、サバサバの通常5件／エンドレス1件は隔離で再確認。サバサバ前版 `c2a3cac` はChromium・WebKitとビルドが成功、PRの配備は対象外。今回の[文字数魔法CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48253378452)と[サバサバCI](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48253378413)は別途確認。いずれも未マージ・未配備・本番設定未変更、iPhone実機未確認。
+
+## タッケウの閉じる時の送信と部分受理（2026-12-09 16:39 JST）
+
+[既存 #41](https://github.com/chameleonjp-lab/takkeu/pull/41) `278a16a3d2a1bd01649918f288c8203f7ae25c25`。試験用クライアントで受理後も次の待機を飛ばさない。送信時点ですでに溜まっていた続きは1秒、新しく発生した開始は60秒、受付の指定がある場合はその指定を維持。無効候補を分離する処理が手前の正常分の受付指定を飛ばす不具合も修正し、正常な手前だけ部分受理された場合に90秒の待機を確認。固定版の単体8件と隔離Chromium・PGlite統合4本（応答消失／再開・日付・本文タイムアウトを含む）合格。[GitHub検査](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595)は別扱い。公開エントリー未接続、本番受理・実機未確認。結果画像 #40 は対象外。
