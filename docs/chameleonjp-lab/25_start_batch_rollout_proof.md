@@ -461,3 +461,13 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 [あなたの1秒 #13](https://github.com/chameleonjp-lab/anatano_1byou/pull/13) `2da54cc6f3d10096f9c3167a6877bfdee6394303`。ベクトルと同じ現象を現物で確認し、先行を保持したまま後続を引き渡す。別タブで変わった控えを消さず、読込済み部品を使う。ゲーム控えがある一方で共通側の通常保存が拒否された場合は、同じUUID・日時で共通側の耐久保存に渡す。旧版で4件失敗、固定版は既存互換を含むNode7件と隔離Chromium2タブに合格。新方式の設定・本番・公開・名前付き結果は未変更、DraftでCI待ち。
 
 [イロナラベ #41の固定版](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48260233639)、[リキッドリバーシ #38の固定版](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48258525728)のCI成功を確認。PRの公開は対象外。本番の採択やiPhone実機は未検証。
+
+## 手前の開始の保留と別タブの控えを分離した3作品（2026-12-09 17:37 JST）
+
+|作品／Draft PR|固定コミット|隔離検証|
+|---|---|---|
+|[上手に描けるかな？ #10](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/10)|`0b6061a3044c6ed2cb026d29fa3812f1ecc7840c`|既存互換を含むNode8件とChromium2タブ|
+|[水滴キャッチ #16](https://github.com/chameleonjp-lab/suitekicatch/pull/16)|`8ff72f997b7d01053b47a9f3d1fcfdf02f9ff112`|既存の控え保存確認・旧版保護を含むNode8件とChromium2タブ|
+|[夢を見たんだけどさ #10](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/10)|`a2565cac20f4df2468ca799859f1fa7e7f3a51d3`|実開始のみ・中止や重複除外・旧版互換を含むNode9件とChromium2タブ|
+
+旧版は各5件で回帰を再現。未受理・例外・共通側の通常保存拒否を分離し、正常な開始を後続処理。同じ元IDと時刻で、共通の耐久保存に引き渡す。別タブが変えた値や読めない旧控えを消さず、正常分だけを処理。最新版CIは別途確認中。各作品の旧版互換、開始境界、名前付き結果、新方式の既定状態を維持。本番受付・iPhone・公開は未確認。
