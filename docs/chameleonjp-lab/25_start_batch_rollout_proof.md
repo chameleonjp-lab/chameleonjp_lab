@@ -660,7 +660,7 @@ GitHub上の [旧固定台帳](https://github.com/chameleonjp-lab/chameleonjp_la
 
 ### 2026-12-09 19:00 JST枠：ギャラクシーの隔離テスト手順を再実行可能に保存
 
-[同PRの検証スクリプト](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/cfb581ec03e0faf5633f1458c2a7ca4d1c0d55af/docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs)。実験場 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` のチェックアウトと、Galaxy `b63110098b6290e8e776ad4fe72e5a693545d87b` の `ranking-client.js` を引数に指定。既存の Node 24・Playwright・PGlite 依存を使用。実ファイルのSHA256を照合し、一つでも違えば試験を開始しない。試験用コピーのRPC宛先を `.invalid` に置換し、許可済みの固定ファイルと模擬RPC以外の通信もブラウザ側で遮断する。ランキングは模擬、開始受付と日別・月間・通算は実SQL。出荷・本番配備・自動CIの起動条件は変更しない。
+[同PRの検証スクリプト](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/cfb581ec03e0faf5633f1458c2a7ca4d1c0d55af/docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs)。実験場 `c96247dbce54b4f720b5fb2bda9b601f5c1e0a27` のチェックアウトと、Galaxy `b63110098b6290e8e776ad4fe72e5a693545d87b` の `ranking-client.js` を引数に指定。既存の Node 24・Playwright・PGlite 依存を使用。実ファイルのSHA256を照合し、一つでも違えばブラウザでの再現を開始しない。別の作業用コピーでゲームファイルを1バイト変え、ブラウザを開く前に照合で停止することも確認した。試験用コピーのRPC宛先を `.invalid` に置換し、許可済みの固定ファイルと模擬RPC以外の通信もブラウザ側で遮断する。ランキングは模擬、開始受付と日別・月間・通算は実SQL。出荷・本番配備・自動CIの起動条件は変更しない。
 
 ```sh
 node docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS
