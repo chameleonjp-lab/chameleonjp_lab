@@ -266,6 +266,17 @@
 
 [イロナラベ #42](https://github.com/chameleonjp-lab/ironarabe/pull/42) `98772c53ecabfa8e2704b96712dca1a6e5052625` と [イロアテ #19](https://github.com/chameleonjp-lab/iroate/pull/19) `c6586bcb88727cae4cbb170cbe769bbe083a8336` は未マージ。[イロナラベの検査](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48406619673/job/148670531727)・[イロアテの検査](https://github.com/chameleonjp-lab/iroate/actions/runs/48409918529/job/148682560855)で、新しい匿名開始1件が既存の専用・共通の両経路で同一IDを持つことと、端末ストレージ拒否時に同じ控えを永続化へ引き渡すことを確認。いずれも公開ジョブはスキップ。既存の異なるIDは書き換えず、両窓口も残すため、この段階は照合の準備であってDB側で重複排除が有効になった証拠ではない。切替前には片方のみ受理した新規・旧形式と、名前付きランキングを分けて照合する。
 
+### 尊厳2・コロシャイン・うちかえる・マロン飛行：端末保全の配備確認
+
+| 対象 | マージ版 | 検査・配備 | 検査ログで確認したこと |
+| --- | --- | --- | --- |
+| [尊厳を賭けようか2 #28](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/28) | `13fdea0f6f75` | [検査・Pages成功](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/48362806318) | 古い控えの拒否で後続を止めない。送信中に別タブで変わった控えは削除しない。追加開始を保全。単体50件、ブラウザ38件。 |
+| [コロシャイン #30](https://github.com/chameleonjp-lab/koroshine/pull/30) | `fc1fafde00c8` | [検査・Pages成功](https://github.com/chameleonjp-lab/koroshine/actions/runs/48362770257) | オフライン・保存拒否・タブ終了後に元の開始控えを復元し、永続化できてから1回だけ引き渡す。Chromium・WebKit、外部通信なし。 |
+| [うちかえる #45](https://github.com/chameleonjp-lab/uchikaeru/pull/45) | `f51fd4d002c0` | [検査・Pages成功](https://github.com/chameleonjp-lab/uchikaeru/actions/runs/48362910638) | 同じ隔離操作で開始控えを復元し1回だけ引き渡す。Chromium・WebKit、外部通信なし。 |
+| [マロン飛行 #18](https://github.com/chameleonjp-lab/maron_hikou/pull/18) | `0cc5653fc8d2` | [検査・Pages成功](https://github.com/chameleonjp-lab/maron_hikou/actions/runs/48362900893) | 同じ隔離操作で開始控えを復元し1回だけ引き渡す。Chromium・WebKit、外部通信なし。 |
+
+上記は復旧と公開工程の証拠。新方式の受付や本番の加算、iPhone実機は未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
