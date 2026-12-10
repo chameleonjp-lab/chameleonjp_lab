@@ -208,6 +208,12 @@
 
 静的一覧にあり旧台帳に作品行がないのは、タッケウ、カコマレ、マス目ん、ハナビン、サイスピ、回転リバーシの6件。前5件は既存の調査対象として保持。回転リバーシは[現行の一覧コード](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/7c3d05b96887a0050bf94dad076e2e12c0e26846/lab-catalog.js)上で明示の `playOnly` として扱われ、今回の集計対象に追加しない。比較はGitHubの固定ファイル間だけ。本番DBの公開・集計設定や、全モードの適用完了を意味しない。
 
+### マス目ん #82：旧控え・新控えに同じ開始IDを保存しない
+
+[PR #82](https://github.com/chameleonjp-lab/masumen/pull/82) は `7e96147210d97df826ea924a2b743fa5b2e12ef4` で公開。[同コミットの単体・Chromium／WebKit検査](https://github.com/chameleonjp-lab/masumen/actions/runs/48362692599) と [Pages配備](https://github.com/chameleonjp-lab/masumen/actions/runs/48362692568) は成功。単体は旧→新・新→旧の両方向で同じIDの2件目を作らず、元時刻と控えを残すことを検査。ブラウザはランキング通信を隔離した既存動作検査。
+
+マージ版のゲームはプレイセッションが戦闘に入った場合のみ、同じセッションから1回だけ通知。準備用の引き渡しは既定OFFで、公開フロントは直接共通部品へ渡す。本番の受理とiPhone実機は未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
