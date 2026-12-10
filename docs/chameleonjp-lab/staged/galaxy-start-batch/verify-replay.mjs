@@ -9,7 +9,7 @@ if(!labRoot||!gameFile) throw Error('Usage: node verify-replay.mjs LAB_ROOT GALA
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const files=['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql'];
-const expected={
+const originalHashes={
  'ranking-client.js':'d3ce35679756b1bea25529aab3a8691f938002c99f410f9d42a21f6b0fe8b1b8',
  'play-start.js':'987ae1e467983999223a622865c4a8c4d2b36fce11c7df3a9d7641ee6eac21de',
  'play-start-backup.mjs':'33bc11e5ea939270e989b6e961da596c5caf64ec70effa67534c1b01d56b9f9f',
@@ -19,6 +19,17 @@ const expected={
  'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql':'ed3e3ce9e5523f7cf03dda212d96e75899a50cd61fdc3ca7af4cb00c08522593',
  'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql':'ff9290659cc6752936eb081296b82a8bc1e44f0eb33e0732d032b73f2b2df25e',
  'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql':'95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095',
+};
+const profile=process.env.REPLAY_PROFILE||'original';
+assert.ok(['original','dec11-deployed','dec11-retry-candidates'].includes(profile),'unknown pinned replay profile');
+const current=profile!=='original';
+const retryCandidates=profile==='dec11-retry-candidates';
+const expected={...originalHashes,
+ ...(current?{'ranking-client.js':'8c464c4bfbfcf89c6f96ab736fc31e0ed20a9c37fcb5714f0cb278fe3e893732'}:{}),
+ ...(retryCandidates?{
+  'play-start.js':'059f82df9d42e280a839bc79b6b3f7759c35be9e64e81583a0e5c4fadc7c1939',
+  'play-start-batch.mjs':'fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa',
+ }:{})
 };
 async function pinned(name) {
  const p=name==='ranking-client.js'?resolve(gameFile):resolve(labRoot,name);
@@ -60,7 +71,10 @@ for(const f of ['ranking-client.js','play-start.js']){
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
 try{
  const ctx=await browser.newContext({serviceWorkers:'block'});
- await ctx.addInitScript(n=>{window.fixtureTime=n;Date.now=()=>window.fixtureTime;},t);
+ await ctx.addInitScript(({n,deterministic})=>{
+  window.fixtureTime=n;Date.now=()=>window.fixtureTime;
+  if(deterministic) Math.random=()=>0.5;
+ },{n:t,deterministic:retryCandidates});
  await ctx.route('**/*', async route=>{
   const request=route.request(), u=new URL(request.url());
   if(u.origin===tenant){
@@ -145,9 +159,11 @@ try{
  await until(async()=>!(await reopened.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId)),'same named result ack on reopen');
  assert.equal(rankStart.size,1);assert.equal(rankFinish.size,1);assert.equal(rankScore.size,1);
  assert.deepEqual(rankCalls,['start_game_play_v1','finish_game_play_v1','submit_score_idempotent_v1','start_game_play_v1','finish_game_play_v1','submit_score_idempotent_v1']);
- await expire(reopened,expose?147000:119000);
+ const beforeRetry=retryCandidates?(expose?153499:120999):(expose?147000:119000);
+ const atRetry=retryCandidates?(expose?153500:121000):(expose?155000:131000);
+ await expire(reopened,beforeRetry);
  await new Promise(r=>setTimeout(r,170));assert.equal(logs.filter(x=>x.mode==='batch').length,1,'server wait floor');
- await expire(reopened,expose?155000:131000);await until(()=>logs.filter(x=>x.mode==='batch').length===2,'reopened sends same total');
+ await expire(reopened,atRetry);await until(()=>logs.filter(x=>x.mode==='batch').length===2,'reopened sends same total');
  assert.deepEqual(logs.at(-1).p,logs.at(-2).p);assert.equal(await total(),3);
  assert.deepEqual(logs.map(v=>v.mode),['legacy','batch','batch']);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  const stat=await q("select total_play_count,player_count from public.get_game_play_stats('galaxy_shark')");
@@ -163,5 +179,5 @@ try{
    assert.deepEqual([await count(priorMonth,thisMonth),await count(thisMonth,nextMonth)],[2,1]);
   }
  }
- console.log(JSON.stringify({scenario,rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,expose,unexpected:unexpected.length}));
+ console.log(JSON.stringify({profile,scenario,rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
 }finally{await browser.close();await db.close();}
