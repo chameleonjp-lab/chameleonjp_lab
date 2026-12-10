@@ -333,6 +333,14 @@
 
 追加PRはいずれも未マージ、CI待ち。配布・本番DB・ゲーム側の差分なし。
 
+### 公開前の開始保全CI：検査実行の補完
+
+[子供デモ #15 最新CI](https://github.com/chameleonjp-lab/kodomodemo_toketyau/actions/runs/48500550081) と [上手に描けるかな？ #11 最新CI](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/48500555911) は、追加した単体・隔離Chromium検査の実行ログまで確認し成功。公開ジョブは未実行。
+
+追加で、[負けたらお前のせいだから #14](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/14)、[あなたの1秒って #14](https://github.com/chameleonjp-lab/anatano_1byou/pull/14)、[充電ｶﾞｯ #14](https://github.com/chameleonjp-lab/juuden_ga/pull/14)、[水滴キャッチ #17](https://github.com/chameleonjp-lab/suitekicatch/pull/17)、[虎に優しく #16](https://github.com/chameleonjp-lab/toraniyasashiku/pull/16) の既存回帰テストをCIに登録した。従来の公開ジョブ成功は、これら回帰の合格を意味しない。いずれもCI設定のみ・未マージで、最新実行結果を確認する。
+
+[取ればいいのよ #14](https://github.com/chameleonjp-lab/torebaiinoyo/actions/runs/48362943791) `0f2f04f074cf` と [目押しを制す #15](https://github.com/chameleonjp-lab/meoshi_wo_seisu/actions/runs/48362921143) `710c58644073` は、隔離Chromium・WebKitで保存拒否／通信切断／タブ終了から一度引き渡す試験とマージ版のPages公開がいずれも成功。本番DBの受理は未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
