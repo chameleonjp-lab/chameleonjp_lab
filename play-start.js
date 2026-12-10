@@ -241,11 +241,15 @@ async function sendOneV1(closing) {
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
   let retryAfter=0, ambiguousFalse=false, accepted=false;
+  // Keep the legacy slot available when older WebViews lack the static timeout helper.
+  const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
+  const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
+  const deadline=controller?setTimeout(()=>controller.abort(),8000):undefined;
   try {
     const response=await fetch(path+'lab_record_play_start_v1',{
       method:'POST',credentials:'omit',redirect:'error',keepalive:true,
       headers:{apikey:publishableKey,'content-type':'application/json'},
-      signal:globalThis.AbortSignal?.timeout?.(8000),
+      signal:nativeSignal??controller?.signal,
       body:JSON.stringify({p_play_id:next.id,p_game_slug:next.slug}),
     });
     const h=response.headers?.get('retry-after')??'';
@@ -255,7 +259,9 @@ async function sendOneV1(closing) {
     accepted=decision===true;
     // A legacy false conflates admission pressure and invalid inputs; never
     // discard a valid recorded start just because the server returned false.
-  } catch {}
+  } catch {} finally {
+    if(deadline!==undefined)clearTimeout(deadline);
+  }
   if(accepted){
     await settle(Date.now()+minute,0);
     journalLegacy.delete(next.id);

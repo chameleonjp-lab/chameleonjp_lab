@@ -10,7 +10,8 @@ const first='93f1e99b-1546-4a6f-8870-001123456789', next='93f1e99b-1546-4a6f-887
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});
 try{
- for(const denyStorage of [false,true]){
+ for(const {denyStorage, stalled} of [{denyStorage:false,stalled:false},{denyStorage:true,stalled:false},
+    {denyStorage:false,stalled:true},{denyStorage:true,stalled:true}]){
   const c=await browser.newContext({serviceWorkers:'block'});
   const old=[],batched=[],unexpected=[];
   let acceptOld=false;
@@ -19,6 +20,7 @@ try{
     if(u.origin!==origin){unexpected.push(u.origin);return route.abort();}
     if(u.pathname==='/fixture/lab_record_play_start_v1'&&r.method()==='POST'){
       old.push(r.postDataJSON());
+      if(stalled&&!acceptOld)return; // Isolate the POST and deliberately withhold its response.
       return route.fulfill({status:acceptOld?200:429,
         headers:{'content-type':'application/json','retry-after':'120'},body:acceptOld?'true':'{}'});
     }
@@ -37,17 +39,22 @@ try{
       '<script type=module>import {recordPlayStart} from "/play-start.js";window.starts=recordPlayStart;</script>'});
     return route.abort();
   });
-  await c.addInitScript(({now,denyStorage})=>{
+  await c.addInitScript(({now,denyStorage,stalled})=>{
     window.now=now;
     Date.now=()=>window.now;
     Math.random=()=>0.5;
+    if(stalled){
+      AbortSignal.timeout=undefined;
+      const nativeTimer=window.setTimeout;
+      window.setTimeout=(fn,ms,...args)=>nativeTimer(fn,ms===8000?150:ms,...args);
+    }
     if(denyStorage)Object.defineProperty(window,'localStorage',{
       get(){throw new DOMException('fixture denies localStorage','SecurityError');}
     });
-  },{now:original,denyStorage});
+  },{now:original,denyStorage,stalled});
   const open=async()=>{const p=await c.newPage();await p.goto(origin+'/fixture.html');await p.waitForFunction(()=>window.starts);return p;};
   const check=async(test,label)=>{
-    for(let i=0;i<100&&!test();i++)await new Promise(r=>setTimeout(r,30));
+    for(let i=0;i<260&&!test();i++)await new Promise(r=>setTimeout(r,30));
     assert.ok(test(),label);
   };
   const page=await open();
@@ -60,14 +67,14 @@ try{
   const storedRetry=async denied=>denied
     ? await (await import('/play-start-backup.mjs')).readLegacyRetry()
     : JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2')||'{}');
-  await page.waitForFunction(async denied=>{
+  await page.waitForFunction(async ({denied,expected})=>{
     const retry=denied
       ? await (await import('/play-start-backup.mjs')).readLegacyRetry()
       : JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2')||'{}');
-    return retry?.attempts>=1;
-  },denyStorage);
+    return retry?.attempts>=1 && retry.due===expected;
+  },{denied:denyStorage,expected:original+(stalled?125_000:185_000)},{timeout:5000});
   const due=(await page.evaluate(storedRetry,denyStorage)).due;
-  assert.equal(due-original,185_000);
+  assert.equal(due-original,stalled?125_000:185_000);
   await page.close();
   const again=await open();
   await again.evaluate(due=>{window.now=due-1;window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('pagehide'));},due);
@@ -80,7 +87,8 @@ try{
   assert.equal(batched.length,1);
   assert.deepEqual(unexpected,[]);
   console.log(engine.name()+(denyStorage?' IDB fallback':' standard storage')+
-    ': old 429 did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
+    (stalled ? ': old HTTP timeout' : ': old 429')+
+    ' did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
   await c.close();
  }
 }finally{await browser.close();}
