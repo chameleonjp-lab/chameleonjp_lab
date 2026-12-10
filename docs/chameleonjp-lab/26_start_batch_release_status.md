@@ -369,6 +369,10 @@
 
 [充電ｶﾞｯ #14 の配布版実画面CI](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/48504678902) は同一コミットで実行・成功。公開ジョブはスキップ。
 
+### 公開リンク54件の作品別一覧
+
+[作品別照合表](27_start_batch_title_inventory.md)に、公開一覧54作品とGitHubリポジトリ、旧台帳の登録キー（48作品・54モード行）を紐付けた。回転リバーシは集計対象外。残る53作品について、切替・本番受理は別判定。照合から漏れていた [暇つぶし #11](https://github.com/chameleonjp-lab/himatubushi/pull/11) は同じマージ版の[検査・Pages公開](https://github.com/chameleonjp-lab/himatubushi/actions/runs/48362791698)成功。専用の開始控え試験は対象外だったため [#12](https://github.com/chameleonjp-lab/himatubushi/pull/12) に追加、最新CI待ち。[虎に優しく #16 の配布版実画面CI](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48505609380) は一時停止・再開も含め同じコミットで成功、公開ジョブはスキップ。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
