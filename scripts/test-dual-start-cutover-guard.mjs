@@ -72,7 +72,7 @@ test('guard prevents new enrollment or reactivation for dual-route titles; other
  try {
   await db.exec(fixture);
   for(const n of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql']) await db.exec(await source(n));
-  await db.exec("insert into public.games values ('iroate',true),('ironarabe',true),('example_single_path',true)");
+  await db.exec("insert into public.games values ('iroate',true),('ironarabe',true),('paripari',true),('example_single_path',true)");
   const enable=async(slug)=>(await db.query('select private.enable_lab_counted_starts_v1($1) as ok',[slug])).rows[0].ok;
   const batch=async(slug,accepting)=>(await db.query('select private.set_lab_play_batch_v1($1,$2) as ok',[slug,accepting])).rows[0].ok;
   assert.equal(await enable('ironarabe'),true);
@@ -83,6 +83,9 @@ test('guard prevents new enrollment or reactivation for dual-route titles; other
   await db.exec(guard);
   await db.exec(guard);
   assert.deepEqual((await db.query(acl)).rows,rules);
+  assert.equal(await enable('paripari'),false,'confirmed overlap must block first activation');
+  assert.equal(await batch('paripari',true),false);
+  assert.equal((await db.query("select count(*)::int as n from private.lab_counted_start_modes_v1 where game_slug='paripari'")).rows[0].n,0);
   assert.equal(await enable('iroate'),false);
   assert.equal(await enable('ironarabe'),false);
   assert.equal(await batch('ironarabe',false),true);
