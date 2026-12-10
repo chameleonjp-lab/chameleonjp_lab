@@ -115,10 +115,10 @@ test('read-only audit matches receipts outside the window, counts conflicts and 
   await db.query("insert into private.iroate_guest_plays_v1(start_id,started_at) values ($1,'2026-12-09T14:59:59Z'),($2,'2026-12-09T15:00:01Z')",[A,C]);
   await db.query("insert into private.ironarabe_guest_plays_v1(start_id,started_at) values ($1,'2026-12-09T15:00:01Z'),($2,'2026-12-09T15:00:01Z')",[A,B]);
   await db.query("insert into private.lab_counted_starts_v1 values ($1,'iroate','2026-12-09T15:00:59Z'),($2,'iroate','2026-12-09T15:01:00Z'),($3,'iroate','2026-12-09T15:01:00Z'),($4,'ironarabe','2026-12-09T15:01:00Z')",[A,L,D,B]);
-  await db.query("insert into private.lab_start_receipt_jst_v1 values ($1,'iroate','2026-12-09')",[A]);
+  await db.query("insert into private.lab_start_receipt_jst_v1 values ($1,'iroate','2026-12-08')",[A]);
   await db.query("insert into private.game_play_sessions(game_slug,normalized_name,start_id) values ('iroate','fixture',$1),('ironarabe','conflict',$2)",[D,B]);
   const query=await read('../docs/chameleonjp-lab/staged/dual-start-cutover/overlap-audit.sql');
-  await db.exec('begin transaction read only');
+  await db.exec('begin transaction isolation level repeatable read read only');
   const result=(await db.query(query,['2026-12-10','2026-12-11'])).rows;
   assert.deepEqual(result.map(x=>[x.slug,x.category,x.exact_start_day_known,x.receipts,x.receipt_day_disagreements]).sort(),[
    ['iroate','matched_guest',true,1,1],['iroate','common_unclassified',false,1,0],
@@ -132,6 +132,19 @@ test('read-only audit matches receipts outside the window, counts conflicts and 
   assert.equal(await matchedGuest('2026-12-09','2026-12-11'),1,'adjacent intake windows are not additive');
   assert.deepEqual((await db.query(query,['2026-12-01','2026-12-30'])).rows,[]);
   assert.ok(result.every(x=>Object.keys(x).sort().join(',')==='category,exact_start_day_known,receipt_day_disagreements,receipts,slug'));
+  const anchored=await read('../docs/chameleonjp-lab/staged/dual-start-cutover/anchored-audit.sql');
+  const readAnchored=async(lo,hi)=>(await db.query(anchored,[lo,hi])).rows;
+  const countTagged=rows=>rows.reduce((sum,row)=>sum+row.receipts,0);
+  const early=await readAnchored('2026-12-09','2026-12-10');
+  const late=await readAnchored('2026-12-10','2026-12-11');
+  const whole=await readAnchored('2026-12-09','2026-12-11');
+  assert.equal(countTagged(early)+countTagged(late),countTagged(whole));
+  assert.equal(early.some(row=>row.slug==='iroate'&&row.category==='matched_guest'),false);
+  const exactOnly=await readAnchored('2026-12-08','2026-12-09');
+  assert.deepEqual(exactOnly,[{slug:'iroate',category:'matched_guest',basis:'exact_start_day',assigned_day:new Date('2026-12-08T00:00:00Z'),receipts:1}]);
+  assert.equal(countTagged(exactOnly)+countTagged(early)+countTagged(late),countTagged(await readAnchored('2026-12-08','2026-12-11')));
+  assert.equal(late.some(row=>row.slug==='iroate'&&row.category==='matched_guest'),false);
+  assert.equal(late.find(row=>row.slug==='ironarabe'&&row.category==='dedicated_only')?.basis,'earliest_receipt_day');
   await db.exec('commit');
  } finally { await db.close(); }
 });
