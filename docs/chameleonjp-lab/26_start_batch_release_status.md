@@ -242,6 +242,10 @@
 
 [PR #23](https://github.com/chameleonjp-lab/ikagetto/pull/23) のマージコミット `04d2eb34330d9c7b343927dcc4c2bfff018915ea` の[隔離CI](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363220567) は成功。実行ログで釣り・解体・調理各開始1件／結果1件・元JST日維持を確認。部分受理の試験では日付無効だけを除き、指定90秒より前には別タブからも再送せず、受付が進めば通常の1分間隔に戻る。別の[Pages配備](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363218529) は成功。検証付きの特殊配備ワークフローの配備ジョブはスキップで、こちらの成功とは別。専用まとめ受付は既定OFF。3モードを本番総計へどう含めるか、受理結果、iPhoneは未確認。
 
+### ファイトフライト #42：切替前後の匿名開始をノーマル・イージーで分離
+
+[PR #42](https://github.com/chameleonjp-lab/faitofuraito/pull/42) の `cc15db0dec97645f50aed208f0c6a8e0771afc2c` は[固定版CI](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48420641477)で3検査グループ合格、公開はスキップ。検査ログでノーマル・イージーとも、新方式へ切り替えた試験で旧未送信は元の受付とID、新規は新受付だけ。また新規積み込みを止めて送信だけ継続した場合は、既存控えを元JST日のまま送る。差分は試験2ファイルのみ、公開ゲームを切り替えない。PR未マージ、iPhoneと本番受理未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
