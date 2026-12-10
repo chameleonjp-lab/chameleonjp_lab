@@ -318,7 +318,20 @@
 
 #### ベク取る・尊厳無印のブラウザ回帰を公開前CIに追加
 
-マージ済み版の単体検査は成功していたが、後続のJST日付の開始と別タブで更新された控えを確かめる既存ブラウザ試験はCI未登録。[ベク取る #12](https://github.com/chameleonjp-lab/bekutoru/pull/12) `c1be382c3c492ad3ecaff9619b45091f131544f5` と [尊厳無印 #20](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/20) `c033b92d9912ac7257f06bba5ea6c736c4971558` で既存Playwrightに追加。Git blob一致のファイルで隔離Chromiumを再実行し両方合格。[ベク取るCI](https://github.com/chameleonjp-lab/bekutoru/actions/runs/48499044418)・[尊厳無印CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/actions/runs/48499054515) はこの記録時点で進行中。変更はワークフローのみで未マージ。
+マージ済み版の単体検査は成功していたが、後続のJST日付の開始と別タブで更新された控えを確かめる既存ブラウザ試験はCI未登録。[ベク取る #12](https://github.com/chameleonjp-lab/bekutoru/pull/12) `c1be382c3c492ad3ecaff9619b45091f131544f5` と [尊厳無印 #20](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/20) `c033b92d9912ac7257f06bba5ea6c736c4971558` で既存Playwrightに追加。Git blob一致のファイルで隔離Chromiumを再実行し両方合格。[ベク取るCI](https://github.com/chameleonjp-lab/bekutoru/actions/runs/48499044418)・[尊厳無印CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/actions/runs/48499054515) は両方とも成功し、実際に追加の隔離ブラウザ検査まで走った。変更はワークフローのみで未マージ。
+
+### 開始控えの公開後確認と追加CI整備
+
+| 対象 | マージ版 | 検査・Pages | 確認できた範囲 |
+| --- | --- | --- | --- |
+| [熊のFP探し #17](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/17) | `b0d1344c0ea5` | [成功](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/actions/runs/48362830024) | 隔離Chromium・WebKitで通信切断、保存拒否、終了から元の開始を一度引き渡す。 |
+| [間違いみっけ #12](https://github.com/chameleonjp-lab/matigaimikke/pull/12) | `48100fe23e47` | [成功](https://github.com/chameleonjp-lab/matigaimikke/actions/runs/48362861833) | 隔離Chromium・WebKitで端末の復元を確認。3難易度の名前付き開始ID照合は既存検査。 |
+| [絵文字拾い #14](https://github.com/chameleonjp-lab/emojihiroi/pull/14) | `58b7af264316` | [成功](https://github.com/chameleonjp-lab/emojihiroi/actions/runs/48362932908) | 隔離Chromium・WebKitの端末保全合格。 |
+| [仕分けざる #12](https://github.com/chameleonjp-lab/shiwakezaru/pull/12) | `bd0837e336c9` | [成功](https://github.com/chameleonjp-lab/shiwakezaru/actions/runs/48362873820) | 隔離Chromium・WebKitの端末保全合格。 |
+| [子供デモ解けちゃう #14](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/14) | `eca98f5216cc` | [成功](https://github.com/chameleonjp-lab/kodomodemo_toketyau/actions/runs/48362884961) | 開始記録の単体・ブラウザ回帰は未実行だったので[追加PR #15](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/15)で登録。 |
+| [上手に描けるかな？ #10](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/10) | `6f9401fd4635` | [成功](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/48363034891) | 同じCI対象漏れを[追加PR #11](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/11)で修正。 |
+
+追加PRはいずれも未マージ、CI待ち。配布・本番DB・ゲーム側の差分なし。
 
 ## 復旧の連絡を受けてから確認する順番
 
