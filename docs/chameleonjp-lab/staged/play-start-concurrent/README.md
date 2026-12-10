@@ -46,3 +46,5 @@ EMBEDDED_POSTGRES_MODULE="$tools/node_modules/embedded-postgres/dist/index.js" \
 
 - [観測値（6試行）](http-observation-20261211.jsonl)。SQLの往復時間はNodeからローカルPostgreSQLまでの時間で、DB CPU時間ではない。TCP接続後のHTTP/1.1バイトのみ。TLS、HTTP/2、CORSの事前通信、Supabaseのゲートウェイ・ログ・本番ヘッダーは含まない。試験用の識別ヘッダーは両方式に同じ条件で付けた。503と混雑時の再送を高速化しており、実運用の待機秒数はこの試験から推定しない。
 - 既存の任意再現と同じNode/埋め込みPostgreSQLを使い、同じ場所で `node verify-http.mjs`。本番のURLや認証情報を入力する引数はない。標準CIはこの任意の負荷試験を実行せず、通常の検査・ビルドのみ。
+
+PR後に同じ固定ファイルを取得し直して再実行した[別の6試行](http-repeat-20261211.jsonl)でも、計数は240件ずつで一致。旧は288 POST・128,364バイト、まとめ方式は166 POST・90,812バイト（追加再送70件）。2回分の観測ではHTTP送受信計が約29.3～29.7%減。競合の発生回数で変動するため単一値で本番を予測しない。
