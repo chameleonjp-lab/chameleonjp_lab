@@ -72,6 +72,26 @@ try {
   assert.deepEqual(closeRace.claims,[false,true,true],'overlapping close signals coalesce; manual second close keeps existing pacing');
   assert.deepEqual(closeRace.posted,[[1,'2026-12-07']],'exactly the original pending total and JST day are sent');
 
+  const spaced = await a.evaluate(async now=>{
+    const waitFrom=now+60_000;
+    const make=i=>m.createIndexedPlayOutbox({indexedDB,uuid,dbName:'independent-retry-sample-'+i});
+    const scenarios=[];
+    for (const [i,sample] of [0,1].entries()) {
+      const store=make(i);
+      await store.append('liquid_reversi','sample-start',now);
+      const first=await store.claim(waitFrom,uuid(),false);
+      await store.settle(first,waitFrom,{status:'retry',retryAfterSeconds:60},()=>sample);
+      // New outbox object / lease reads the already selected time from disk.
+      const reopened=make(i);
+      const before=await reopened.claim(waitFrom+59_999,uuid(),true);
+      const atFloor=await reopened.claim(waitFrom+60_000,uuid(),true);
+      const atEnd=atFloor??await reopened.claim(waitFrom+65_000,uuid(),true);
+      scenarios.push([before===null,atFloor!==null,atEnd?.producer===first.producer,atEnd?.total]);
+    }
+    return scenarios;
+  },now);
+  assert.deepEqual(spaced,[[true,true,true,1],[true,false,true,1]],
+    'independent clients persist distinct waits and preserve the original backlog');
   const progressStreak = await a.evaluate(async now=>{
     const outbox=m.createIndexedPlayOutbox({indexedDB,uuid,dbName:'partial-progress-cooldown'});
     for(let i=0;i<120;i++) await outbox.append('liquid_reversi','backlog-'+i,now);
