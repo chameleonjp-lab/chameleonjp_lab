@@ -97,3 +97,28 @@ test('guard prevents new enrollment or reactivation for dual-route titles; other
   assert.equal(await batch('example_single_path',true),false,'unknown helper was left unchanged');
  } finally {await db.close();}
 });
+
+test('read-only audit matches receipts outside the window, counts conflicts and masks IDs',async()=>{
+ const db=await PGlite.create();
+ try {
+  await db.exec(fixture);
+  await db.exec("alter table private.game_play_sessions add column start_id uuid; alter table private.iroate_guest_plays_v1 add column start_id uuid; alter table private.ironarabe_guest_plays_v1 add column start_id uuid");
+  await db.exec("create table private.lab_counted_starts_v1(play_id uuid primary key,game_slug text,started_at timestamptz); create table private.lab_start_receipt_jst_v1(play_id uuid primary key,game_slug text,play_day date)");
+  await db.query("insert into private.iroate_guest_plays_v1(start_id,started_at) values ($1,'2026-12-09T14:59:59Z'),($2,'2026-12-09T15:00:01Z')",[A,C]);
+  await db.query("insert into private.ironarabe_guest_plays_v1(start_id,started_at) values ($1,'2026-12-09T15:00:01Z'),($2,'2026-12-09T15:00:01Z')",[A,B]);
+  await db.query("insert into private.lab_counted_starts_v1 values ($1,'iroate','2026-12-09T15:00:59Z'),($2,'iroate','2026-12-09T15:01:00Z'),($3,'iroate','2026-12-09T15:01:00Z'),($4,'ironarabe','2026-12-09T15:01:00Z')",[A,L,D,B]);
+  await db.query("insert into private.lab_start_receipt_jst_v1 values ($1,'iroate','2026-12-09')",[A]);
+  await db.query("insert into private.game_play_sessions(game_slug,normalized_name,start_id) values ('iroate','fixture',$1),('ironarabe','conflict',$2)",[D,B]);
+  const query=await read('../docs/chameleonjp-lab/staged/dual-start-cutover/overlap-audit.sql');
+  await db.exec('begin transaction read only');
+  const result=(await db.query(query,['2026-12-10','2026-12-11'])).rows;
+  assert.deepEqual(result.map(x=>[x.slug,x.category,x.exact_start_day_known,x.receipts,x.receipt_day_disagreements]).sort(),[
+   ['iroate','matched_guest',true,1,1],['iroate','common_unclassified',false,1,0],
+   ['iroate','matched_named',false,1,0],['iroate','dedicated_only',false,1,0],
+   ['ironarabe','dedicated_only',false,1,0],['ironarabe','named_guest_conflict',false,1,0]
+  ].sort());
+  assert.deepEqual((await db.query(query,['2026-12-01','2026-12-30'])).rows,[]);
+  assert.ok(result.every(x=>Object.keys(x).sort().join(',')==='category,exact_start_day_known,receipt_day_disagreements,receipts,slug'));
+  await db.exec('commit');
+ } finally { await db.close(); }
+});
