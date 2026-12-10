@@ -69,3 +69,69 @@ test('rollout evidence covers the public portfolio without claiming a production
  }
  assert.equal(switched,0,'no live acceptance or rollout claim belongs in this snapshot');
 });
+
+const followup='docs/chameleonjp-lab/32_start_count_followup_20261211.json';
+const validatedScopes={
+ ikagetto:['釣り','解体','調理'],
+ liquid_reversi:['CPU戦（3テーマ）','同端末2人戦（3テーマ）','オンラインのホスト再戦'],
+ chameleol:['通常','タイムアタック'],
+ masumen:['戦闘開始'],
+ sainome:['300秒'],
+ sabasaba:['通常','エンドレス'],
+};
+const acceptableKinds={
+ ikagetto:'client-fixture',liquid_reversi:'client-fixture',chameleol:'package-rehearsal',
+ masumen:'client-fixture',sainome:'client-fixture',sabasaba:'client-fixture',chameleonjp_lab:'database-fixture',
+};
+function verifyFollowup(data, catalog){
+ assert.equal(data.revision,1);
+ assert.match(data.checkedAt,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/);
+ assert.equal(data.activation,'not-authorized','a fixture snapshot cannot approve activation');
+ assert.equal(data.acceptance,'not-verified','a fixture snapshot cannot attest to live acceptance');
+ const seen=new Set();
+ for(const entry of data.records){
+  assert.ok(Object.hasOwn(acceptableKinds,entry.repo),'title must be part of this followup');
+  assert.ok(entry.repo==='chameleonjp_lab'||catalog.has(entry.repo),'game must exist in baseline scope');
+  assert.ok(!seen.has(entry.repo),'duplicate followup title');
+  seen.add(entry.repo);
+  assert.equal(entry.kind,acceptableKinds[entry.repo]);
+  assert.deepEqual(entry.modes,validatedScopes[entry.repo],'mode evidence must match the fixture scope');
+  assert.equal(entry.liveDb,'not-contacted','live service check is not part of this followup');
+  assert.equal(entry.physicalPhone,'not-tested','browser engine is not a physical iPhone');
+  assert.equal(entry.publication,'not-from-this-head','publishing is not part of this followup');
+  assert.equal(entry.merged,false,'this followup refers to open PR heads');
+  assert.match(entry.head,/^[a-f0-9]{40}$/);
+  assert.equal(entry.runHead,entry.head,'workflow must refer to the exact head');
+  assert.equal(entry.conclusion,'success');
+  for(const key of ['pr','run','attempt'])assert.ok(Number.isSafeInteger(entry[key])&&entry[key]>0);
+  assert.ok(entry.checks.length>0);
+  assert.equal(new Set(entry.checks.map(j=>j.job)).size,entry.checks.length);
+  assert.ok(entry.checks.every(j=>Number.isSafeInteger(j.job)&&j.job>0&&typeof j.name==='string'&&j.name.length>0&&['success','skipped'].includes(j.outcome)));
+  const publishing=j=>/^(deploy|publish)\b/i.test(j.name);
+  assert.ok(entry.checks.filter(publishing).every(j=>j.outcome==='skipped'),'published job cannot appear in an unpublished record');
+  assert.ok(entry.checks.some(j=>!publishing(j)&&j.outcome==='success'),'at least one real test must be successful');
+ }
+ assert.deepEqual([...seen].sort(),Object.keys(acceptableKinds).sort(),'followup omitted a verified repository');
+}
+const scopeFrom=html=>new Set([...html.matchAll(/<h3 id="title-[^"]+"><a[^>]+href="https:\/\/chameleonjp-lab\.github\.io\/([^"/]+)\/"/g)].map(m=>m[1]));
+test('followup pins open PR checks to the correct source without certifying deployment',async()=>{
+ const [raw,html]=await Promise.all([read(followup),read('games.html')]);
+ verifyFollowup(JSON.parse(raw),scopeFrom(html));
+});
+test('followup rejects changed head, omitted mode, unsupported live claim and skipped checks',async()=>{
+ const [raw,html]=await Promise.all([read(followup),read('games.html')]);
+ const scope=scopeFrom(html);
+ const invalid=[
+  [r=>r.records[0].runHead='0'.repeat(40),/exact head/],
+  [r=>r.records[0].modes.pop(),/fixture scope/],
+  [r=>r.records[0].publication='published',/publishing is not part/],
+  [r=>r.records[0].checks[1].outcome='success',/published job/],
+  [r=>r.records[0].checks.forEach(j=>{j.outcome='skipped';}),/real test/],
+  [r=>r.records.pop(),/omitted/],
+  [r=>r.acceptance='verified',/cannot attest/],
+ ];
+ for(const [mutate,reason] of invalid){
+  const copy=JSON.parse(raw);mutate(copy);
+  assert.throws(()=>verifyFollowup(copy,scope),reason);
+ }
+});

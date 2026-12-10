@@ -1,0 +1,253 @@
+{
+  "revision": 1,
+  "checkedAt": "2026-12-11T05:00:00+09:00",
+  "acceptance": "not-verified",
+  "activation": "not-authorized",
+  "records": [
+    {
+      "repo": "ikagetto",
+      "pr": 24,
+      "head": "1d48daa4a3513262ac1a9ede22be353c0bf7c8cd",
+      "merged": false,
+      "run": 48622709273,
+      "attempt": 1,
+      "runHead": "1d48daa4a3513262ac1a9ede22be353c0bf7c8cd",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149425045752,
+          "name": "Game, ranking and mobile smoke tests",
+          "outcome": "success"
+        },
+        {
+          "job": 149425633468,
+          "name": "deploy",
+          "outcome": "skipped"
+        }
+      ],
+      "name": "イカゲット",
+      "kind": "client-fixture",
+      "modes": [
+        "釣り",
+        "解体",
+        "調理"
+      ],
+      "boundary": "隔離試験でだけ新経路を有効。429/503後の元ID・JST日を維持。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    },
+    {
+      "repo": "liquid_reversi",
+      "pr": 41,
+      "head": "b0d685735b8625cd03990530d1dedcc7f5e308ff",
+      "merged": false,
+      "run": 48624324479,
+      "attempt": 2,
+      "runHead": "b0d685735b8625cd03990530d1dedcc7f5e308ff",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149454067267,
+          "name": "room-tests",
+          "outcome": "success"
+        },
+        {
+          "job": 149454069811,
+          "name": "build",
+          "outcome": "success"
+        },
+        {
+          "job": 149454071323,
+          "name": "publish",
+          "outcome": "skipped"
+        },
+        {
+          "job": 149454075489,
+          "name": "verify",
+          "outcome": "skipped"
+        }
+      ],
+      "name": "リキッドリバーシ",
+      "kind": "client-fixture",
+      "modes": [
+        "CPU戦（3テーマ）",
+        "同端末2人戦（3テーマ）",
+        "オンラインのホスト再戦"
+      ],
+      "boundary": "オンラインは旧経路のまま。対戦通し検査の初回時間切れは再実行で解消。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    },
+    {
+      "repo": "chameleol",
+      "pr": 64,
+      "head": "1a0bf1d801a58157e9b2e9ef55699358569f17ab",
+      "merged": false,
+      "run": 48625965934,
+      "attempt": 1,
+      "runHead": "1a0bf1d801a58157e9b2e9ef55699358569f17ab",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149436858763,
+          "name": "checks",
+          "outcome": "success"
+        },
+        {
+          "job": 149436859371,
+          "name": "browser (3)",
+          "outcome": "success"
+        },
+        {
+          "job": 149436859610,
+          "name": "browser (4)",
+          "outcome": "success"
+        },
+        {
+          "job": 149436859747,
+          "name": "browser (5)",
+          "outcome": "success"
+        },
+        {
+          "job": 149436859775,
+          "name": "browser (2)",
+          "outcome": "success"
+        },
+        {
+          "job": 149436859991,
+          "name": "browser (1)",
+          "outcome": "success"
+        },
+        {
+          "job": 149443231790,
+          "name": "test",
+          "outcome": "success"
+        }
+      ],
+      "name": "カメレオる",
+      "kind": "package-rehearsal",
+      "modes": [
+        "通常",
+        "タイムアタック"
+      ],
+      "boundary": "架空受付付きの配備不可候補。公開ブランチは#63より13コミット前。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    },
+    {
+      "repo": "masumen",
+      "pr": 83,
+      "head": "335ff742344b5ce1f2a14c96e21c47c2f06ac163",
+      "merged": false,
+      "run": 48628084049,
+      "attempt": 1,
+      "runHead": "335ff742344b5ce1f2a14c96e21c47c2f06ac163",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149444194501,
+          "name": "validate",
+          "outcome": "success"
+        }
+      ],
+      "name": "マスメン",
+      "kind": "client-fixture",
+      "modes": [
+        "戦闘開始"
+      ],
+      "boundary": "ゲームの保全部品から既存受付へ渡す試験。最新CIのPages公開工程はスキップ。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    },
+    {
+      "repo": "sainome",
+      "pr": 99,
+      "head": "d3b477300da0da2768a6eb956d5ea8ba2b3ac774",
+      "merged": false,
+      "run": 48628494403,
+      "attempt": 1,
+      "runHead": "d3b477300da0da2768a6eb956d5ea8ba2b3ac774",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149445667580,
+          "name": "Node tests and release verification",
+          "outcome": "success"
+        }
+      ],
+      "name": "サイノメ",
+      "kind": "client-fixture",
+      "modes": [
+        "300秒"
+      ],
+      "boundary": "旧部品に控えを渡さず、同じタブで復旧。実対局と実機の証拠ではない。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    },
+    {
+      "repo": "sabasaba",
+      "pr": 76,
+      "head": "1749cad0599a1ffe9e50546ffe49fd0974c18204",
+      "merged": false,
+      "run": 48628746292,
+      "attempt": 1,
+      "runHead": "1749cad0599a1ffe9e50546ffe49fd0974c18204",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149446574733,
+          "name": "browser (webkit)",
+          "outcome": "success"
+        },
+        {
+          "job": 149446575213,
+          "name": "browser (chromium)",
+          "outcome": "success"
+        }
+      ],
+      "name": "サバサバ",
+      "kind": "client-fixture",
+      "modes": [
+        "通常",
+        "エンドレス"
+      ],
+      "boundary": "両エンジンの保全部品試験。実対局・本番受付の証拠ではない。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    },
+    {
+      "repo": "chameleonjp_lab",
+      "pr": 178,
+      "head": "dc6a84ec05bb32d07c98a6ddfd3d4032739bea4d",
+      "merged": false,
+      "run": 48633948875,
+      "attempt": 1,
+      "runHead": "dc6a84ec05bb32d07c98a6ddfd3d4032739bea4d",
+      "conclusion": "success",
+      "checks": [
+        {
+          "job": 149465124594,
+          "name": "validate",
+          "outcome": "success"
+        },
+        {
+          "job": 149467624679,
+          "name": "deploy",
+          "outcome": "skipped"
+        }
+      ],
+      "name": "実験場",
+      "kind": "database-fixture",
+      "boundary": "HTTP/SQLの実測は隔離のみ。36,384/275は別の合成条件。",
+      "publication": "not-from-this-head",
+      "liveDb": "not-contacted",
+      "physicalPhone": "not-tested"
+    }
+  ]
+}
