@@ -140,6 +140,12 @@
 
 チンチロの実験場 [#166](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/166) は `76e845e9a015cd59e84c5bd07d2f8a997598dc83` でマージ済み。直後の [実験場CI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48362749811) は取消。後続の成功版 `12edea942ae1` はこのコミットを含み、現行 `7c3d05b96887` にもマージ時と同じ `chinchiro-start-batch-v1.sql` の blob `b4b118f0aefe585f9416d6c994e109454b7c3805` がある。ファイルの存在とPagesの配備は、SupabaseのSQL適用・実受理の証拠ではない。どのゲームも本番の受付設定とiPhone実機は別途確認する。
 
+## リキッドリバーシ：公開後の端末保全の確認範囲
+
+[ゲームPR #38](https://github.com/chameleonjp-lab/liquid_reversi/pull/38) は `3d943a3ed5abebc0f9870d7d7b53bbf72c5f35a1` でマージ。固定版の [ビルド・公開・公開後検査](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48363197696) は成功。対戦サーバーの検査はこの実行では対象外。CPU・端末内2人対戦の新規まとめ振り分けは既定OFF、オンラインは既存の単体記録経路。#38の隔離試験は、別タブ保存・通信復帰・履歴復帰イベントの検証であり、iPhone実機や本番受理の証明ではない。
+
+手がかりとなるLocalStorageの記録が保存できず、IndexedDBにだけ未送信分があるとき、探索処理は `indexedDB.databases()` を利用する。このAPIがない環境では探索せず既存記録を残す。APIなしの条件での再開と、空ホームで新規DB・通信を作らないことを合わせて検証する。実際のiPhoneでこのAPIが使えないという意味ではない。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
