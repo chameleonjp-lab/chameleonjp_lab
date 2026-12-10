@@ -295,6 +295,17 @@
 
 [隔離モデル](../../scripts/fixtures/dual-start-readers/reconcile-model.test.mjs)で、作品と開始IDを組にして照合した。合成データで各作品につき確定6件、匿名・名前付き未分類の旧控え1件は保留、名前付き1件は既存経路に残る。元の開始日が証明できる場合は受付日より優先し、旧経路しかない場合には受付日と区別する。このモデルの分類値は合成のため、現行の集計SQLは変更していない。既存共通V1の単独控えは匿名／名前付きの証拠がなく、掛け合わせによる推定で本番に反映しない。切替候補には、未分類控えを解決できる書き込み経路、並行稼働時の両順序、集計期間ごとの照合が別途必要。
 
+### トマトオク・パリパリ・ビンカラビン・3度一致：マージ後の検査と配備
+
+| 対象 | マージ版 | 検査・配備 | 検査ログで確認したこと |
+| --- | --- | --- | --- |
+| [トマトオク #47](https://github.com/chameleonjp-lab/tomatooku/pull/47) | `c343398c5c88` | [検査・配備成功](https://github.com/chameleonjp-lab/tomatooku/actions/runs/47945567295) | 既定OFF。隔離単体4件：同一ID・日付またぎ・応答消失、永続保存失敗時に送らない、別タブを閉じても受理後1分以内に次の束を送らない。練習や準備は加えない。 |
+| [パリパリ #30](https://github.com/chameleonjp-lab/paripari/pull/30) | `28588a235d6d` | [検査・配備成功](https://github.com/chameleonjp-lab/paripari/actions/runs/48362853613) | Chromium・WebKitで通信切断・保存拒否・タブ終了から復元。ホーム再訪だけで未送信開始を回復し、空なら読み込まない。別タブのACKは後続控えを消さない。 |
+| [ビンカラビン #25](https://github.com/chameleonjp-lab/binkarabin/pull/25) | `085c6f1601ad` | [検査・配備成功](https://github.com/chameleonjp-lab/binkarabin/actions/runs/48362972394) | Chromium・WebKitで同条件の端末保全と一度の引き渡し。単体70件合格。 |
+| [3度一致 #14](https://github.com/chameleonjp-lab/sandoicchi/pull/14) | `d595fd78d80e` | [検査・配備成功](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/48363002701) | Chromium・WebKitで同条件の端末保全と一度の引き渡し。 |
+
+配備成功はまとめ送信の本番受理ではない。iPhone実機・本番の日別反映は未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
