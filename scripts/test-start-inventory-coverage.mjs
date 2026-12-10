@@ -31,7 +31,15 @@ test('every public catalog title maps to a repository and each archived counting
   kodomodemo_toketyau:'kodomo_demo_tokechau',toraniyasashiku:'torani_yasashiku'
  };
  for(const [repo,key] of Object.entries(aliases))assert.deepEqual(list.find(r=>r.repo===repo)?.keys,[key]);
- assert.ok(list.filter(r=>!r.keys.length && !r.note.includes('対象外：')).length>0,
-  'public cards without an archived key must not be confused with play-only cards');
+ const archivedGap=list.filter(r=>!r.keys.length && !r.note.includes('対象外：')).map(r=>r.repo);
+ assert.ok(archivedGap.length>0,'keep a nonempty control group apart from play-only games');
+ const supplemental=inventory.split('\n').flatMap(line=>{
+   const row=/^\| `([a-z0-9_]+)` \| `([a-z0-9_]+)` \| \[固定ソース\]\(https:\/\/github\.com\/chameleonjp-lab\/([a-z0-9_]+)\/blob\/([a-f0-9]{40})\/([^\s)]+)\) \| [^|]+ \|$/.exec(line);
+   return row?[{repo:row[1],key:row[2],sourceRepo:row[3]}]:[];
+ });
+ assert.deepEqual(supplemental.map(row=>row.repo),archivedGap,'every gap needs one fixed source, in publication order');
+ assert.equal(new Set(supplemental.map(row=>row.key)).size,supplemental.length,'duplicate active candidate key');
+ assert.ok(supplemental.every(row=>row.repo===row.sourceRepo && !expected.includes(row.key)),
+   'candidate evidence must refer to its own repository and must not be counted in the archived set');
  console.log(`inventory: ${list.length} public titles, ${list.length-only.length} tracked, ${expected.length} archived keys`);
 });
