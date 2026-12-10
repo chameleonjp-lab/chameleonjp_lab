@@ -254,6 +254,10 @@
 
 [PR #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) のマージ版 `12edea942ae1ca71b6de1d8d082217d500fb1d54` は [検査・Pages公開](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48364310317) 成功。検査ログでは実際のブラウザ履歴キャッシュからの復帰で古い累計は +0、次のJST日付の開始は +1。旧方式90件の復元、2タブでの部分受理・送信中の追加、応答消失時の同一ID再送、保存拒否時の旧控え復元も隔離環境で成功。マージ版の `BATCH_MODES` は空で、新規の本番振り分けは無効。Pages更新は本番RPC稼働・受理・iPhone実機を保証しない。
 
+### メジェド神は守ってる：拒否位置の診断SQLをマージ版から隔離再実行
+
+実験場 [#161](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/161) マージ版 `a29c3b1d605ee82039c32c7f1516c8088d461b32` の診断・受付SQLとテスト、SHA-256照合済みの従来版SQLを隔離PGliteで実行、1/1成功。切替より古い日や既存IDとの衝突では拒否位置を返し、衝突前に受理済みの控えは維持される。再試行・名前付き開始IDでの結果登録を含む隔離確認は最終集計3件、ランキング1件。SQLを再適用しても関数の権限は変わらず、受付中の適用は拒否する。[マージ時の検査・Pages公開](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48076240910) と本番DBでの適用は別。本番への適用・負荷試験・受理確認は未実施。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
