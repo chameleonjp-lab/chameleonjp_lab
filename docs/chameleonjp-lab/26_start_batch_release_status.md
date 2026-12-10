@@ -1,6 +1,6 @@
 # 開始回数のまとめ送信：公開工程の確認と再開時の確認順
 
-2026-12-10 13:15 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
+2026-12-10 13:25 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
 
 | 対象 | 確認した固定版 | 証拠 | 状態 |
 | --- | --- | --- | --- |
@@ -169,6 +169,10 @@
 ### お年玉チンチロ：公開中の旧方式で混雑後に再送
 
 [お年玉チンチロ #18](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/18) の `d16e28b295c8f3e634ce0f1002b949b69345515e` は、旧受付の503とHTTP 200 `false` を区別して検証。`false` は入場制限以外でも返るため、有効な開始記録を確定拒否として捨てない。画面が前面かつ通信できるときに待機期限後、同じIDを再送し、受理したタブだけが保留結果を送る。隔離試験では2タブで結果1件、同時に期限が来た3件の自動再送は同一タブ内で5秒ずつ、空になれば停止。単体20件合格、[現行版CI](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48469628928) の通常試験・公平性試験・ビルド合格、公開は対象外。全クライアントを跨ぐ制限や実環境のRetry-Afterヘッダー公開、本番受理、iPhone実機は未確認。まとめ送信の既定OFFと本番設定は変更なし。
+
+### メジェド神は守ってる：旧受付の混雑で開始・結果が保留された場合
+
+[PR #28](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/28) のマージ版 `ca1b7652d7d367326d824866512e3e381fa007b0` は[配備前検査・Pages配備成功](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48363234554)。配備版 `ranking-client.js` の blob `9352ab70d606d16597d70dcb51cac2d4f8332aab` を、実IndexedDBを共有する隔離Chromiumの2タブで実行した。名前付き1件と匿名1件の最初の開始を `limited` にし、同時に再送処理を起こしても最初の窓は1件。失敗後の2分の待機を守り、復旧時に名前付き開始と結果を各1件、その次の窓で匿名開始1件を元IDで送信。試験の時刻と通信は模擬で、ブラウザの自動タイマー実測・iPhone・本番受理は未確認。まとめ送信の既定OFFおよび本番の設定は未変更。
 
 ## 復旧の連絡を受けてから確認する順番
 
