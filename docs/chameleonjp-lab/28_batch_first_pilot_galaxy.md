@@ -51,7 +51,7 @@
 | `dec11-deployed` | [Lab main `2d3771f`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/2d3771f667c2fe9d4b95240501de18c0d4adbf8c) | マージ後のゲームアダプターと、候補を足す前のLabソースの組み合わせ。 |
 | `dec11-retry-candidates` | 上記に #179 `40a56eb5`、#180 `49a175c1`、#181 `28ba7f3a` の変更を合わせた検証用コピーのみ | 新旧の再送・無応答対応をまとめた影響確認。本番配備ではない。 |
 
-[再実行スクリプト](staged/galaxy-start-batch/verify-replay.mjs)は、指定されたプロファイルと9入力のSHA-256が合わなければブラウザ起動前に停止する。候補用コピーでは `play-start.js` を #180 の固定版から、`play-start-batch.mjs` を #179と#181の固定版の3方向マージで取得（共通祖先は上記Labの固定版）。他の入力、SQLは上記Lab固定版のまま。ゲーム側の `ranking-client.js` は配備対象コミットのファイル。Node 24・Playwright Chromium・PGliteを既存の隔離テストと同じように用意し、必要なら依存の絶対パスを `PLAYWRIGHT_MODULE`、`PGLITE_MODULE`、`CHROMIUM_PATH` で渡す。
+[再実行スクリプト](staged/galaxy-start-batch/verify-replay.mjs)は、指定されたプロファイルと9入力のSHA-256が合わなければDBの初期化・ブラウザ起動前に停止する。候補用コピーでは `play-start.js` を #180 の固定版から、`play-start-batch.mjs` を #179と#181の固定版の3方向マージで取得（共通祖先は上記Labの固定版）。他の入力、SQLは上記Lab固定版のまま。ゲーム側の `ranking-client.js` は配備対象コミットのファイル。Node 24・Playwright Chromium・PGliteを既存の隔離テストと同じように用意し、必要なら依存の絶対パスを `PLAYWRIGHT_MODULE`、`PGLITE_MODULE`、`CHROMIUM_PATH` で渡す。
 
 ```sh
 REPLAY_PROFILE=dec11-deployed CASE=same-day EXPOSE=1 node verify-replay.mjs LAB_COPY GALAXY_RANKING_CLIENT_JS
@@ -59,6 +59,6 @@ REPLAY_PROFILE=dec11-retry-candidates CASE=late-day EXPOSE=0 node verify-replay.
 REPLAY_PROFILE=dec11-retry-candidates CASE=late-month EXPOSE=1 node verify-replay.mjs CANDIDATE_LAB_COPY GALAXY_RANKING_CLIENT_JS
 ```
 
-- 隔離Chromium・PGliteで各組み合わせを確認。通算は旧1＋新2＝3。新2件は初回1 POST、応答喪失後に同じ累計2を再送しても通算は3。元のJST日・月にだけ計上した。名前付き結果の受付は模擬で、旧リトライを含めても結果1件・登録者1人。
+- 隔離Chromium・PGliteで各組み合わせを確認。通算は旧1＋新2＝3。新2件は初回1 POST、応答喪失後に同じ累計2を再送しても通算は3。日付をまたぐ例では新方式2件は元のJST日・月、旧方式1件は受付日に計上した。名前付き結果の受付は模擬で、旧リトライを含めても結果1件・登録者1人。
 - 503の `Retry-After: 90` がブラウザから読める場合、候補版の固定サンプルでは仮想時刻で92.499秒は再送なし、92.500秒で再送。ヘッダーが読めない対照は59.999秒なし、60.000秒で再送。一切の本番通信なし。実時間計測や無料枠内での運用を示す値ではない。
 - 現物のブラウザ公開配信バイト、ランキング本番受付、iPhone実機は未確認。ゲーム画面自体の隔離確認は #25 の別検査で、この試験はアダプター→実受付SQL→集計読取を対象とする。この変更は有効化や切替の承認を意味しない。
