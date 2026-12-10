@@ -234,6 +234,10 @@
 
 公開 #23 では、最初の共通部品読み込みに失敗すると、別タブへの移動などをしない限り控えが残ることを隔離再現。[PR #24](https://github.com/chameleonjp-lab/galaxy_shark/pull/24) の `67d9856fe8d39fd502da3b29e71c4a0907e6a950` では、ゲーム側や共通部品側に保留の根拠がある場合だけ、1分から最大15分まで間隔を延ばして再試行。別経路の重複を排除したうえで元の開始ID・時刻を引き継ぐ。隔離試験の対象は、読み込み失敗、保存先の一時読取失敗、共通側だけにある控え、空のページ。[固定版CI](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48485264813) は共有を含む19件成功。公開対象外・未マージ。iPhoneと本番受理は未確認。
 
+### ジャングルジム鬼ごっこ #19：3モードの部分受理と旧版混在
+
+[PR #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) の公開版 `3fb7e903052bf8fedf635a434ec1ca31a78cf9cb` は[通常Pages配備](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48363182306)成功。[別の配布用ワークフロー](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48363184420) は検査成功・配布ジョブスキップ。固定版の試験と対象2ファイルのblobを照合し隔離Chromiumで実行。通常・ハード・鬼ハードの各モードで部分受理後の90秒指定、進捗がない場合の間隔延長、再読み込み後の残件、旧版と新版が混じるタブ、名前付きの開始・結果の順を検証。保留のIDは結果に使わず受理したIDだけ通す。ゲーム全編・iPhone・本番受理は未検証。まとめ送信と診断保存の既定OFFは変えていない。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
