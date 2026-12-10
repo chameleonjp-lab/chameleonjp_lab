@@ -7,8 +7,8 @@ const [core,backup,batch]=await Promise.all(['../play-start.js','../play-start-b
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
 const id='12345678-1234-4123-8123-123456789abc', startedAt=Date.parse('2026-12-07T14:59:59Z');
 try{
-for(const variant of ["transient","early-return","late-return"]){
- const transient=variant==="transient", early=variant==="early-return";
+for(const variant of ["transient","early-return","late-return","early-foreground","early-online"]){
+ const transient=variant==="transient", early=variant.startsWith("early-");
  const ctx=await browser.newContext({serviceWorkers:'block'});
  await ctx.routeWebSocket("**/*", ws=>ws.close());
  let seed=true, restored=false;const calls=[],assets=[],unexpected=[];
@@ -68,13 +68,16 @@ for(const variant of ["transient","early-return","late-return"]){
    await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false})));
    await new Promise(resolve=>setTimeout(resolve,100));
    assert.equal(assets.length,4,'a simulated ordinary pageshow is not a cached return');
-   await p.evaluate(()=>{
-     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
-     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
-   });
+   await p.evaluate(signal=>{
+     for(let i=0;i<2;i++){
+       if(signal==="early-foreground")document.dispatchEvent(new Event("visibilitychange"));
+       else if(signal==="early-online")window.dispatchEvent(new Event("online"));
+       else window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+     }
+   },variant);
    if(early){
      await new Promise(resolve=>setTimeout(resolve,200));
-     assert.equal(assets.length,4,'cached return must not shorten the outstanding backoff');
+     assert.equal(assets.length,4,'explicit wake must not shorten the outstanding backoff');
      assert.deepEqual(calls,[]);
    }
    for(let i=0;i<65&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
