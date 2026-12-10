@@ -70,3 +70,10 @@ REPLAY_PROFILE=dec11-retry-candidates CASE=late-month EXPOSE=1 node verify-repla
 - 隔離Chromium・PGliteの3条件すべてで旧1＋新2＝通算3、受理後に返答を落としてからの再送は同一累計2で加算0。模擬ランキングは1人・1件（12,345点）。隔離外への通信は0件。
 - 日・月またぎでは、新経路の2回を元のJST日に保持し、旧経路1回は受理日に集計した。名前付き結果は通信を再送しても一件で、実ランキングRPCは模擬。
 - 90秒の再送待ちを下回らないことを試験時計で観測。カナリア側はブラウザを閉じて開き直すケースであり、BFCacheそのものは別の [#184のCI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48669741782) 参照。公開配備、受理設定、本番Supabase、iPhone実機は変更・検証していない。
+
+### 配備ファイルの開始ボタンから隔離DBまで
+
+[配備ジョブ](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48566930534)の `github-pages` ZIP（artifact 16415586407、SHA-256 `bd5ff207263d346cb2af846c72cc6f97d0f718f6a892dca968cc387fad412e6a`）を照合し、展開フォルダを第3引数、その中の `ranking-client.js` を第2引数に指定。`REPLAY_PROFILE=dec11-resume-candidate CASE=same-day node docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs LAB_ROOT PAGES_ROOT/ranking-client.js PAGES_ROOT`。同様に `late-day` と `late-month`。主要配布ファイルのハッシュが違えば停止する。第3引数を省くと従来のアダプター単体比較。
+
+- 隔離 Chromium 402×700。タイトル表示だけでは0。旧方式タブと試行タブそれぞれで実際の「ゲーム開始」を押し、HUDが出るまで待った。名前付き開始と結果登録はアダプターを直接呼ぶ模擬試験。試験タブ内だけ切替ONを模擬し、既定のOFFや配備ファイルは変更していない。
+- 3条件とも、実UIからの旧1・新1と模擬の名前付き新1で通算3。新経路の受理後に応答を失っても、閉じて開き直した再送で増えない。試験DBで日付を照合し、本番への通信なし。名前付きゲームの終局操作、WebKitとiPhone実機、本番受付は今回未確認。

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
-import {resolve} from 'node:path';
+import {extname,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 
-const [labRoot,gameFile]=process.argv.slice(2);
-if(!labRoot||!gameFile) throw Error('Usage: node verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS');
+const [labRoot,gameFile,assetsRoot]=process.argv.slice(2);
+if(!labRoot||!gameFile) throw Error('Usage: node verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS [PAGES_ARTIFACT_ROOT]');
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const files=['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql'];
@@ -37,6 +37,15 @@ async function pinned(name) {
  const bytes=await readFile(p);
  assert.equal(createHash('sha256').update(bytes).digest('hex'),expected[name],name+' must match the tested revision');
  return bytes.toString('utf8');
+}
+if(assetsRoot){
+ assert.equal(resolve(gameFile),resolve(assetsRoot,'ranking-client.js'),'ranking and UI must come from the same extracted artifact');
+ for(const [file,digest] of Object.entries({
+  'index.html':'d71831a3fd831f180bfc4c1657de0b39e6e8486be38febb84f06e0167393b61b',
+  'vendor/three.min.js':'9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2',
+ })){
+  assert.equal(createHash('sha256').update(await readFile(resolve(assetsRoot,file))).digest('hex'),digest,file+' must match the tested Pages artifact');
+ }
 }
 const bench=await pinned('scripts/test-lab-play-start-batch.mjs');
 const fixtureMatch=bench.match(/^const fixture = (".*");$/m);
@@ -70,9 +79,9 @@ for(const f of ['ranking-client.js','play-start.js']){
  assert.ok(!sanitized.includes('.supabase.co'),f+' may not retain live RPC origins');
  local[f]=sanitized;
 }
-const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 try{
- const ctx=await browser.newContext({serviceWorkers:'block'});
+ const ctx=await browser.newContext({serviceWorkers:'block',locale:'ja-JP',viewport:{width:402,height:700}});
  await ctx.addInitScript(({n,deterministic})=>{
   window.fixtureTime=n;Date.now=()=>window.fixtureTime;
   if(deterministic) Math.random=()=>0.5;
@@ -81,10 +90,18 @@ try{
   const request=route.request(), u=new URL(request.url());
   if(u.origin===tenant){
    const file=u.pathname.split('/').at(-1);
-   if(u.pathname==='/galaxy_shark/') return route.fulfill({contentType:'text/html',body:'<script src="ranking-client.js"></script>'});
+   if(!assetsRoot&&u.pathname==='/galaxy_shark/') return route.fulfill({contentType:'text/html',body:'<script src="ranking-client.js"></script>'});
    if(u.pathname==='/favicon.ico')return route.fulfill({status:204});
    if('/galaxy_shark/ranking-client.js'===u.pathname)
-    return route.fulfill({contentType:'text/javascript',body:request.headers().referer.includes('pilot')?local[file].replace('const GALAXY_BATCH_CANDIDATE = false','const GALAXY_BATCH_CANDIDATE = true'):local[file]});
+    return route.fulfill({contentType:'text/javascript',body:request.headers().referer&&new URL(request.headers().referer).search==='?pilot'?local[file].replace('const GALAXY_BATCH_CANDIDATE = false','const GALAXY_BATCH_CANDIDATE = true'):local[file]});
+   if(assetsRoot&&u.pathname.startsWith('/galaxy_shark/')){
+    const root=resolve(assetsRoot);
+    const abs=resolve(root,decodeURIComponent(u.pathname.slice('/galaxy_shark/'.length))||'index.html');
+    if(!abs.startsWith(root+'/'))return route.abort();
+    const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.json':'application/json'};
+    try{return await route.fulfill({body:await readFile(abs),contentType:mime[extname(abs)]||'application/octet-stream'});}
+    catch(e){if(e.code!=='ENOENT')throw e;return route.fulfill({status:404});}
+   }
    if(u.pathname.startsWith('/chameleonjp_lab/')&&Object.hasOwn(local,file)){
     const body=file==='play-start.js'?local[file].replace('Object.freeze({});','Object.freeze({galaxy_shark:["default"]});'):local[file];
     return route.fulfill({contentType:'text/javascript',body});
@@ -134,17 +151,27 @@ try{
    if(drop){drop=false;return route.fulfill({status:503,headers:{...headers,'retry-after':'90'},body:'isolated lost ack'});}
    return route.fulfill({headers,json:r.v});
   }
+  if(assetsRoot&&u.hostname==='fixture-rpc.invalid'&&u.pathname==='/rest/v1/rpc/get_game_play_stats'&&['POST','OPTIONS'].includes(request.method())){
+    const headers={'access-control-allow-origin':tenant,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,content-type'};
+    if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    return route.fulfill({headers,json:[{total_play_count:await total()}]});
+  }
   unexpected.push(u.pathname);return route.abort();
  });
  const open=async query=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(tenant+'/galaxy_shark/'+query);await p.waitForFunction(()=>window.GalaxyRanking);return p;};
  const until=async (f,label)=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,30));}throw Error(label+': '+JSON.stringify({logs,errors,unexpected}));};
  const expire=async(p,offset)=>p.evaluate(([t,offset])=>{window.fixtureTime=t+offset;window.dispatchEvent(new Event('online'));window.dispatchEvent(new PageTransitionEvent('pageshow'));},[t,offset]);
- const old=await open('?old');await old.evaluate(()=>GalaxyRanking.begin(''));await new Promise(r=>setTimeout(r,250));await expire(old,61000);
+ const startGuest=async p=>{
+  if(!assetsRoot)return p.evaluate(()=>GalaxyRanking.begin(''));
+  assert.equal(await p.evaluate(()=>document.querySelector('#hud').classList.contains('active')),false,'opening the title screen alone must not start the game');
+  await p.locator('#play-btn').click();
+  await p.locator('#hud.active').waitFor();
+ };
+ const old=await open('?old');assert.equal(await total(),0);await startGuest(old);await new Promise(r=>setTimeout(r,250));await expire(old,61000);
  await until(()=>logs.some(v=>v.mode==='legacy'),'old begin');
  assert.equal(await total(),1);await old.close();
- const page=await open('?pilot');
+ const page=await open('?pilot');await startGuest(page);
  const rankRunId=await page.evaluate(async()=>{
-   GalaxyRanking.begin('');
    const named=GalaxyRanking.begin('fixture-name');
    await GalaxyRanking.finish(named,'clear',5,12345)().catch(()=>{});
    return named.id;
@@ -181,5 +208,5 @@ try{
    assert.deepEqual([await count(priorMonth,thisMonth),await count(thisMonth,nextMonth)],[2,1]);
   }
  }
- console.log(JSON.stringify({profile,scenario,rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
+ console.log(JSON.stringify({profile,scenario,source:assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
 }finally{await browser.close();await db.close();}
