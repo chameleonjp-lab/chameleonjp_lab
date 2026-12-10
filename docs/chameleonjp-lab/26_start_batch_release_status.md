@@ -146,6 +146,8 @@
 
 手がかりとなるLocalStorageの記録が保存できず、IndexedDBにだけ未送信分があるとき、探索処理は `indexedDB.databases()` を利用する。このAPIがない環境では探索せず既存記録を残す。APIなしの条件での再開と、空ホームで新規DB・通信を作らないことを合わせて検証する。実際のiPhoneでこのAPIが使えないという意味ではない。
 
+**一覧APIの代替探索。** [リキッドリバーシ #40](https://github.com/chameleonjp-lab/liquid_reversi/pull/40) の `2e981022b43bce0d9d38bbca2b15e7718b84d45f` で、一覧がない／拒否される場合だけ既知のDB名を確認し、未作成なら作成を中止する。隔離Chromiumで両ケースとも元JST日の1件を再送、空ホームのDB作成・通信なし。標準テストで探索失敗やブロックも確認。[最終CI](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48454112993) は成功、PR上の公開は対象外。iPhone実機・本番DBは未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
