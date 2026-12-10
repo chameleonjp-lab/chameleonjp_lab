@@ -25,7 +25,11 @@ const browser = await (browserName === 'webkit' ? webkit : chromium).launch(brow
 const now = Date.parse('2026-12-07T14:59:45.000Z');
 assert.equal(tokyoPlayDay(now), '2026-12-07');
 assert.equal(tokyoPlayDay(now + 20_000), '2026-12-08');
-assert.equal(nextRetryAt(1000,1,60,()=>0.5),61000);
+assert.deepEqual([0,0.5,1].map(r=>nextRetryAt(1000,1,60,()=>r)),[61_000,63_500,66_000]);
+assert.equal(new Set(Array.from({length:16},(_,i)=>nextRetryAt(1000,1,60,()=>i/15))).size,16,
+  'same server floor must not synchronize different client samples');
+assert.equal(nextRetryAt(1000,1,2,()=>0.5),31_000);
+assert.equal(nextRetryAt(1000,1,3600,()=>1),3_601_000);
 const context = await browser.newContext({serviceWorkers:'block'});
 await context.route('**/*', route => route.request().url().startsWith(base + '/') ? route.continue() : route.abort('blockedbyclient'));
 let a,b;
@@ -78,16 +82,16 @@ try {
     const watermark=[];
     for(const ack of [30,60,90]) {
       const row=await claim(at);
-      if (!row) return {watermark,missing:'positive progress exceeded one minute'};
+      if (!row) return {watermark,missing:'positive progress exceeded the server floor plus spread'};
       watermark.push(row.ack);
       await settle(row,ack,60);
       if (await claim(at+59_999,true)) return {watermark,missing:'close bypassed pacing'};
-      at+=60_000;
+      at+=62_500;
     }
     const firstStall=await claim(at);
     if (!firstStall) return {watermark,missing:'third partial did not keep cadence'};
     watermark.push(firstStall.ack);
-    await settle(firstStall,90,60); at+=60_000;
+    await settle(firstStall,90,60); at+=62_500;
     const secondStall=await claim(at);
     if (!secondStall) return {watermark,missing:'first no-progress response delayed unexpectedly'};
     await settle(secondStall,90,60);
@@ -99,7 +103,7 @@ try {
     return {watermark,tailAccepted:!(await claim(at+300_000))};
   },now);
   assert.deepEqual(progressStreak,{watermark:[0,30,60,90],tailAccepted:true},
-    'positive partial acknowledgements keep pacing while repeated stalls back off');
+    'positive partial acknowledgements keep bounded pacing while repeated stalls back off');
 
   const first = await Promise.all([append(a,'same-match'),append(b,'same-match'),append(a,'solo-2')]);
   assert.equal(first.filter(Boolean).length,2,'cross-tab same start increments once');
@@ -122,24 +126,26 @@ try {
 
   // Reloaded tab inherits producer and unconfirmed cumulative state.
   await b.close();b=await page();await setup(b);
-  const retry = await claim(b,now+181_100,'new-tab');
+  const retryAt=nextRetryAt(now+120_100,1,61,()=>0.5);
+  assert.equal(await claim(b,retryAt-1,'pre-jitter-bound',true),null);
+  const retry = await claim(b,retryAt,'new-tab');
   assert.equal(retry.producer,firstSend.producer);
   assert.equal(retry.total,3);
   assert.equal(retry.ack,2);
   // An old transport completes after this lease expires. It cannot settle a newer lease.
-  const retry2 = await claim(a,now+202_000,'next-owner');
+  const retry2 = await claim(a,retryAt+20_001,'next-owner');
   assert.equal(retry2.total,3);
-  await settle(b,retry,now+202_100,{status:'invalid',reason:'invalid_input'});
-  await settle(a,retry2,now+202_200,{status:'accepted',acceptedTotal:3});
+  await settle(b,retry,retryAt+20_002,{status:'invalid',reason:'invalid_input'});
+  await settle(a,retry2,retryAt+20_003,{status:'accepted',acceptedTotal:3});
   assert.equal(await claim(b,now+230_000,'no-repeat',true),null);
 
   const one = await append(b,'same-match',now+20_000);
   assert.equal(one,false,'same existing start crossing JST midnight is not recounted');
   assert.equal(await append(b,'next-day',now+20_000),true);
-  const day2=await claim(a,now+262_200,'day2-owner');
+  const day2=await claim(a,retryAt+80_003,'day2-owner');
   assert.equal(day2.day,'2026-12-08');
   assert.equal(day2.total,1);
-  await settle(a,day2,now+262_300,{status:'retry',retryAfterSeconds:61});
+  await settle(a,day2,retryAt+80_004,{status:'retry',retryAfterSeconds:61});
   await b.close();b=await page();await setup(b);
   const old = await claim(b,now+365*86400000,'long-offline');
   assert.equal(old.key, day2.key, 'no expiry or capacity trimming of unsent records');
@@ -176,14 +182,16 @@ try {
   assert.equal(await stalled(b,'retry-after-midnight',now+20_000),true);
   await b.close();b=await page();await setup(b);
   assert.equal(await claim(b,now+122_999,'reopen-retry',true),null,'reopening on another day cannot bypass server backoff');
-  const next=await claim(b,now+123_000,'retry-at-boundary',true);
+  const midnightRetry=nextRetryAt(now,1,123,()=>0.5);
+  assert.equal(await claim(b,midnightRetry-1,'reopen-before-spread',true),null);
+  const next=await claim(b,midnightRetry,'retry-at-boundary',true);
   assert.equal(next.day,'2026-12-08');
   assert.equal(next.producer,backoff.producer);
-  await settle(b,next,now+123_001,{status:'accepted',acceptedTotal:1});
-  const retained=await claim(b,now+183_001,'older-day-retained',true);
+  await settle(b,next,midnightRetry+1,{status:'accepted',acceptedTotal:1});
+  const retained=await claim(b,midnightRetry+60_001,'older-day-retained',true);
   assert.equal(retained.key,backoff.key);
   assert.equal(retained.total,1);
-  await settle(b,retained,now+183_002,{status:'accepted',acceptedTotal:1});
+  await settle(b,retained,midnightRetry+60_002,{status:'accepted',acceptedTotal:1});
   const diagnosis = await a.evaluate(async () => {
     const reqs=[];
     const mock = (status, body, retryAfter) => async (_url,options) => {

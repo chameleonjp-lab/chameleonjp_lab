@@ -13,8 +13,15 @@ export function tokyoPlayDay(ms) {
 }
 export function nextRetryAt(now, attempts, seconds = 0, random = Math.random) {
   const backoff = Math.min(15 * MINUTE, 15_000 * 2 ** Math.min(6, attempts));
-  return now + Math.max(backoff * (0.75 + Math.max(0, Math.min(1, random())) * 0.5),
-    Math.min(3600, Math.max(0, Number(seconds) || 0)) * 1000);
+  const sample = Math.max(0, Math.min(1, random()));
+  const localWait = backoff * (0.75 + sample * 0.5);
+  const maxServerWait = 3600_000;
+  const serverFloor = Math.min(maxServerWait, Math.max(0, (Number(seconds) || 0) * 1000));
+  if (localWait > serverFloor) return now + localWait;
+  // A server-imposed floor must not synchronize every waiting browser.
+  // Jitter only after that floor and keep the existing one-hour bound.
+  const spread = Math.min(5_000, serverFloor / 10, maxServerWait - serverFloor);
+  return now + serverFloor + Math.floor(spread * sample);
 }
 const req = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
