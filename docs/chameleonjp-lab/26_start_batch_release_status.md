@@ -1,6 +1,6 @@
 # 開始回数のまとめ送信：公開工程の確認と再開時の確認順
 
-2026-12-10 13:25 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
+2026-12-10 13:35 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
 
 | 対象 | 確認した固定版 | 証拠 | 状態 |
 | --- | --- | --- | --- |
@@ -173,6 +173,12 @@
 ### メジェド神は守ってる：旧受付の混雑で開始・結果が保留された場合
 
 [PR #28](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/28) のマージ版 `ca1b7652d7d367326d824866512e3e381fa007b0` は[配備前検査・Pages配備成功](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48363234554)。配備版 `ranking-client.js` の blob `9352ab70d606d16597d70dcb51cac2d4f8332aab` を、実IndexedDBを共有する隔離Chromiumの2タブで実行した。名前付き1件と匿名1件の最初の開始を `limited` にし、同時に再送処理を起こしても最初の窓は1件。失敗後の2分の待機を守り、復旧時に名前付き開始と結果を各1件、その次の窓で匿名開始1件を元IDで送信。試験の時刻と通信は模擬で、ブラウザの自動タイマー実測・iPhone・本番受理は未確認。まとめ送信の既定OFFおよび本番の設定は未変更。
+
+### カコマレ：ランキングの開始登録と表示用の累計は別
+
+[PR #52](https://github.com/chameleonjp-lab/kakomare/pull/52) のマージ版 `140805b88637d5425bea3882be416f8af0822760` は[検査・Pages配備成功](https://github.com/chameleonjp-lab/kakomare/actions/runs/48362720169)。エンドレス1モード。現行のアプリで、名前付きはカウントダウン前に `start_game_play_v1`（ランキング用 `game_play_sessions`）を呼び、名前なしはランキング登録なし。新規の共通開始通知はいずれもカウントダウン後で `lab_record_play_start_v1`（`lab_counted_starts_v1`）への別経路。途中復帰には新規の共通通知がなく、名前付きで保存済みランキングセッションがない場合は別途ランキング開始処理へ進む。新しい端末控えの設定は既定OFF。
+
+保存先が分かれていることだけでは二重計上を証明しない。[公開ソースの集計SQL](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/main/docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql) は共通受付の登録ありなら従来の確定値＋共通開始、登録なしなら名前付きの従来集計。どちらも両経路を単純には足さない。本番の現登録、旧日付の復元、名前付き途中復帰で表示が加算されるかは未確認。移行前に、隔離環境で開始前中断0、新規匿名／名前付き各1、途中復帰0、同じID再送0、ランキングIDで結果照合を満たすことを確認する。設定や本番データは未変更。
 
 ## 復旧の連絡を受けてから確認する順番
 
