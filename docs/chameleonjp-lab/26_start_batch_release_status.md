@@ -306,6 +306,16 @@
 
 配備成功はまとめ送信の本番受理ではない。iPhone実機・本番の日別反映は未確認。
 
+### ヒトを許すな！・尊厳無印・ベク取る・トレメシ・夢を見たんだけどさ
+
+| 対象 | マージ版 | 検査・公開 | 結果 |
+| --- | --- | --- | --- |
+| [ヒトを許すな！ #14](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/14) | `e919920fcbe3` | [成功](https://github.com/chameleonjp-lab/hito_wo_yurusuna/actions/runs/48362842006) | 単体88件と隔離Chromium・WebKit。保存拒否・通信切断・終了から復元し一度引き渡す。 |
+| [尊厳を賭けようか無印 #19](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/19) | `96cfbe5d0af4` | [成功](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/actions/runs/48362815984) | 単体73件。古い控えの明示拒否・例外で後続を止めない。 |
+| [ベク取る #11](https://github.com/chameleonjp-lab/bekutoru/pull/11) | `46c2a1ed36a1` | [成功](https://github.com/chameleonjp-lab/bekutoru/actions/runs/48363077712) | 単体62件。同じ後続保全の確認。 |
+| [トレメシ #26](https://github.com/chameleonjp-lab/toremeshi/pull/26) | `150f5d9f2986` | [成功](https://github.com/chameleonjp-lab/toremeshi/actions/runs/48362952913) | 単体67件と隔離Chromium・WebKit。同じ端末保全の確認。 |
+| [夢を見たんだけどさ #10](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/10) | `95f8237d23f2` | [公開成功](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/48363045058) | 公開前CIが `tests/*.cjs` だけ実行し追加の2つの `.mjs` は対象外だった。[#11](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/11)でCI対象に追加。固定版から取り出した単体6件・隔離Chromium合格、最新CI待ち。 |
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
