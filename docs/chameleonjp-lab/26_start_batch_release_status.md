@@ -130,6 +130,16 @@
 
 2席の開始が一緒に届く単一試合なら、開始のPOSTは2→1。両席の結果POSTが各1件成功する例では、開始＋結果の合計は4→3。健全性確認・再試行を含まない経路上の試算であり、本番予測ではない。[最新CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48363098196) と [GitHub Pages](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48363098127) は成功。Workerの本番設定と実受理は別であり確認していない。共通クライアントを重ねて送信しない。
 
+## お年玉チンチロ・サンタ・エレベータージャンプ：マージ版の公開
+
+| ゲーム | マージ版 | 同じ版の公開 |
+| --- | --- | --- |
+| お年玉チンチロ [#16](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/16) | `ce1ab1297fd5474f2e49074eb0d3b4fd5f477d9e` | [build・deploy](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48362811261) 成功 |
+| 派遣のサンタクロース [#42](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/42) | `5362e74d46752a20b555af1bc173552d9d4a93e1` | [Chromium・WebKit・publish](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/48363209902) 成功 |
+| エレベータージャンプ [#37](https://github.com/chameleonjp-lab/elevator_jump/pull/37) | `2526e6a5c9076b5c6f923259fd0210b6d2f56cb0` | [検査・deploy・公開後の練習モード起動](https://github.com/chameleonjp-lab/elevator_jump/actions/runs/48363152485) 成功 |
+
+チンチロの実験場 [#166](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/166) は `76e845e9a015cd59e84c5bd07d2f8a997598dc83` でマージ済み。直後の [実験場CI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48362749811) は取消。後続の成功版 `12edea942ae1` はこのコミットを含み、現行 `7c3d05b96887` にもマージ時と同じ `chinchiro-start-batch-v1.sql` の blob `b4b118f0aefe585f9416d6c994e109454b7c3805` がある。ファイルの存在とPagesの配備は、SupabaseのSQL適用・実受理の証拠ではない。どのゲームも本番の受付設定とiPhone実機は別途確認する。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
