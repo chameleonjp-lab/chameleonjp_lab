@@ -22,3 +22,5 @@ node docs/chameleonjp-lab/staged/play-start-concurrent/verify-hot-window.mjs
 ```sh
 node docs/chameleonjp-lab/staged/play-start-concurrent/verify-hot-window.mjs --compare-locks
 ```
+
+PR後に固定ソースで再実行した証拠に更新した。前提SQLを差し替えた場合はDB起動前に停止、待機を1ミリ秒に縮めた対照も実時間の待機条件で失敗することを確認した。
