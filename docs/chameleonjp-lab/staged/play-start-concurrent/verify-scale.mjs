@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {mkdtemp,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import http from 'node:http';
 import {createServer} from 'node:net';
 
+// Pin only the exact SQL and fixture used for this historical comparison.
+const pinned={
+  'fixture.sql':'5418b087eff5fa59404dc84ebcb3595a11a26399',
+  '../../sql/lab-counted-starts-v1.sql':'fe85d382d7966a848dfd9dfa3b53445f1d87c7f2',
+  '../../sql/20261128_lab_monthly_game_plays_v1.sql':'30fa5e6411e8e71c6b71be2d46d0cde249f26b52',
+  '../../sql/20261130_lab_play_summary_v1.sql':'755db9b6a46ef605f496c1f012c26dd0a685e0a6',
+  '../../sql/lab-play-start-batch-v1.sql':'f00dc3739314720fd798890154aa315ec813fdf9',
+};
+for(const [path,sha] of Object.entries(pinned)){
+  const bytes=await readFile(new URL(path,import.meta.url));
+  const digest=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+  assert.equal(digest,sha,'benchmark fixture changed: '+path);
+}
 const {default:EmbeddedPostgres}=await import(process.env.EMBEDDED_POSTGRES_MODULE??'embedded-postgres');
 const dir=await mkdtemp(join(tmpdir(),'lab-http-measurement-'));
 const reserved=createServer();
@@ -45,7 +58,7 @@ function post(agent,path,body,sender,httpPort){
     });
     let socket,sentBefore,readBefore;
     req.on('socket',s=>{socket=s;sentBefore=s.bytesWritten;readBefore=s.bytesRead;});
-    req.on('timeout',()=>req.destroy(new Error('loopback deadline')));
+    req.on('timeout',()=>{stat(body.p_game_slug).httpTimeouts++;req.destroy(new Error('loopback deadline'));});
     req.on('error',reject);
     req.end(bytes);
   });
@@ -64,6 +77,7 @@ try{
     agents.push(new http.Agent({keepAlive:true,maxSockets:1}));
   }
   web=http.createServer(async (req,res)=>{
+    let metric;
     try{
       const chunks=[];
       for await(const chunk of req)chunks.push(chunk);
@@ -72,7 +86,7 @@ try{
       assert.ok(batch||req.url==='/rpc/lab_record_play_start_v1');
       const slug=body.p_game_slug;
       const client=clients[Number(req.headers['x-fixture-client'])];
-      const metric=stat(slug);
+      metric=stat(slug);
       const startedAt=performance.now();
       const {rows:[answer]}=batch
         ? await client.query('select public.lab_record_play_start_batch_v1($1,$2,$3,$4) as v',[body.p_producer_id,slug,body.p_play_day,body.p_total])
@@ -81,6 +95,7 @@ try{
       const output=JSON.stringify(answer.v);
       res.writeHead(200,{'content-type':'application/json','content-length':Buffer.byteLength(output)}).end(output);
     }catch(error){
+      if(error.code==='57014'&&metric)metric.dbTimeouts++;
       const output=JSON.stringify({fixtureError:error.code??error.message});
       res.writeHead(500,{'content-type':'application/json','content-length':Buffer.byteLength(output)}).end(output);
     }
@@ -102,7 +117,7 @@ try{
     for(const slug of names){
       assert.ok((await admin.query('select private.enable_lab_counted_starts_v1($1) ok',[slug])).rows[0].ok);
       assert.ok((await admin.query('select private.set_lab_play_batch_v1($1,true) ok',[slug])).rows[0].ok);
-      metrics.set(slug,{requests:0,admissionRetries:0,sentWire:0,receivedWire:0,sentBody:0,receivedBody:0,dbRoundtrips:[]});
+      metrics.set(slug,{requests:0,admissionRetries:0,sentWire:0,receivedWire:0,sentBody:0,receivedBody:0,httpTimeouts:0,dbTimeouts:0,dbRoundtrips:[]});
     }
     const path=batch?'/rpc/lab_record_play_start_batch_v1':'/rpc/lab_record_play_start_v1';
     const wall=performance.now();
@@ -131,7 +146,7 @@ try{
     const resulting=await admin.query(
       'select g.game_slug,s.total_play_count from public.games g cross join lateral public.get_game_play_stats(g.game_slug) s where g.game_slug = any($1::text[]) order by g.game_slug',[names]);
     assert.deepEqual(resulting.rows.map(row=>Number(row.total_play_count)),expected);
-    const sum={requests:0,admissionRetries:0,sentWire:0,receivedWire:0,sentBody:0,receivedBody:0};
+    const sum={requests:0,admissionRetries:0,sentWire:0,receivedWire:0,sentBody:0,receivedBody:0,httpTimeouts:0,dbTimeouts:0};
     const all=[];
     for(const slug of names){
       const m=stat(slug);
@@ -141,7 +156,7 @@ try{
     assert.equal(sum.requests,(batch?streamCount:startCount)+sum.admissionRetries);
     assert.equal(all.length,sum.requests);
     assert.ok(sum.sentWire>sum.sentBody && sum.receivedWire>sum.receivedBody);
-    console.log(JSON.stringify({batch,streams:streamCount,windows,starts:startCount,maxStartsPerWindow:Math.max(...expected),...sum,timeouts:0,
+    console.log(JSON.stringify({batch,streams:streamCount,windows,starts:startCount,maxStartsPerWindow:Math.max(...expected),...sum,
       wallMs:+elapsed.toFixed(3),dbRoundtripP95Ms:+percentile(all).toFixed(3),dbRoundtripSumMs:+average(all).toFixed(3)}));
   }
 }finally{
