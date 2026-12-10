@@ -98,6 +98,10 @@
 
 差分のコールバックを隔離した8件で、離脱、再戦、一時停止からの復帰、別モードの古い状態、受付応答待ちでの結果送信、再戦後の古い応答無視、匿名側の専用経路を確認。GitHubの [Chromium／WebKit](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48433957344) と [ビルド](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48433957352) は合格。PRは未マージ。本番DBでの開始・結果受理とiPhone実機は未確認。
 
+### サバサバ：別タブで後から保存された匿名開始
+
+[ゲームPR #75](https://github.com/chameleonjp-lab/sabasaba/pull/75) の `b8a0b5ef75b5743964cd42bce4c93fb97cd4b961`。停止版を開いた時点ではDBなし、後から旧設定のタブが保存、LocalStorageの控えと目印を拒否する設定で比較。旧版は通信復帰後も0件、修正版は通常を12月9日JST、エンドレスを12月10日JSTに各1件だけ模擬受付へ送った。同時の復帰通知・再通知でも重複なし。空ホームで定期処理・送信なし。標準テストは探索中の通知の集約と終了時の解除を確認。[Chromium／WebKit](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48457877933)、[型・契約テスト・ビルド](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48457878042) は成功。PRの配備は対象外。本番DB・iPhone実機未検証、既定OFFと名前付き経路は変更なし。
+
 ## サイノメ：専用公開経路の梱包と配備を分離
 
 [ゲームPR #98](https://github.com/chameleonjp-lab/sainome/pull/98) は未マージ。最終差分 `d01185eadb6d529c76e6782fbac01d816c533ce6` を読み戻し、公開設定と梱包スクリプトの2ファイルのみを確認した。公開用ファイルの生成・確認・アップロードを専用ジョブにまとめ、配備側はアップロード側が返した正確な名前を使う。既存の出力ディレクトリは消さず、失敗として停止する。既存ディレクトリに置いた検証ファイルが残ることを隔離環境で確認した。
