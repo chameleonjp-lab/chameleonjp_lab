@@ -224,6 +224,12 @@
 
 #16公開版 `ba539f273012bed65420830423c88d6c6d4d48c4` で、端末に登録状態の控えがなく、初回の照会に失敗すると開始・結果を保存せず終わることを隔離で再現。[PR #17](https://github.com/chameleonjp-lab/mojisu_mahou/pull/17) の `a60ba9fca32676e51f36a9fcab3e2e8413f56396` は照会前に保存、成功後だけ送る。同じタブへの復帰でも再試行し、非アクティブ確認済みでは送らない。一次保存を拒否した隔離ChromiumでもIndexedDBの3件を別タブで復元し、元IDで匿名・名前付き開始を各1件、名前付き結果を1件送信。外部通信は遮断。[最新CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48481665129) は単体とChromium・WebKit成功、PRの公開対象外。未マージ。既定OFF、本番・iPhoneは未確認。
 
+### Galaxy Shark #23：保存先照合に失敗したときは控えを保留
+
+[PR #23](https://github.com/chameleonjp-lab/galaxy_shark/pull/23) の公開版 `5a91b882757e0abddebc32a89c532172a497f289` は[固定版の検査・配備](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48362705099)成功。実行ログの16テストには、IndexedDB読み取り失敗時に旧・新経路を選ばず保留し、復旧後に元の開始IDで引き渡すテストを含む。文字数魔法と違い、この版の共通開始控えは登録照会より先に端末保存を試みる。まとめ用の候補は既定OFF、名前付き専用の開始証明IDは共通計数IDと別。
+
+初回の引き渡しに失敗し、そのまま画面を開き続けるときの自動再送は未確認。固定ソースで再開イベントは `online`、`pageshow`、前面復帰。集計側の受理・iPhone実機は確認していない。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
