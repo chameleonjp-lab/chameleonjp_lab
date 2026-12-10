@@ -414,7 +414,18 @@ if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('pageshow',event=>{
     // A BFCache restoration can be the only wake after the bounded asset
     // retries finish. A sender with just a persisted outbox also needs a pump.
-    if(event.persisted)pump();
+    if(event.persisted){
+      pump();
+      const remaining=ingressRetryAt-Date.now();
+      if(remaining>0&&!batchInstance&&!batchBusy&&(alreadyUsed||ingress.size)&&navigator.onLine!==false){
+        // An early return must respect the deadline, but must not require
+        // a second lifecycle event after that deadline.
+        clearTimeout(batchImportTimer);
+        batchImportTimer=setTimeout(()=>{
+          if(navigator.onLine!==false)void drainBatch(false);
+        },remaining);
+      }
+    }
     void recoverFallback();
   });
   window.addEventListener('pagehide',()=>pump(true));

@@ -7,7 +7,8 @@ const [core,backup,batch]=await Promise.all(['../play-start.js','../play-start-b
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
 const id='12345678-1234-4123-8123-123456789abc', startedAt=Date.parse('2026-12-07T14:59:59Z');
 try{
-for(const transient of [true,false]){
+for(const variant of ["transient","early-return","late-return"]){
+ const transient=variant==="transient", early=variant==="early-return";
  const ctx=await browser.newContext({serviceWorkers:'block'});
  await ctx.routeWebSocket("**/*", ws=>ws.close());
  let seed=true, restored=false;const calls=[],assets=[],unexpected=[];
@@ -62,12 +63,20 @@ for(const transient of [true,false]){
    assert.deepEqual(unexpected,[]);
    // The backoff has expired, but the capped asset load must remain idle
    // until a real page lifecycle signal, without creating a new start.
-   await new Promise(resolve=>setTimeout(resolve,1600));
+   if(!early)await new Promise(resolve=>setTimeout(resolve,1600));
    restored=true;
    await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false})));
    await new Promise(resolve=>setTimeout(resolve,100));
    assert.equal(assets.length,4,'a simulated ordinary pageshow is not a cached return');
-   await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+   await p.evaluate(()=>{
+     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+   });
+   if(early){
+     await new Promise(resolve=>setTimeout(resolve,200));
+     assert.equal(assets.length,4,'cached return must not shorten the outstanding backoff');
+     assert.deepEqual(calls,[]);
+   }
    for(let i=0;i<65&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
    assert.deepEqual(assets,['','?retry=1','?retry=2','?retry=3','?retry=4']);
    assert.deepEqual(calls.map(x=>[x.p_producer_id,x.p_game_slug,x.p_play_day,x.p_total]),
@@ -82,7 +91,7 @@ for(const transient of [true,false]){
    assert.equal(calls.length,1,'a subsequent cached return must not re-credit an acknowledged receipt');
    assert.deepEqual(unexpected,[]);
    await ctx.close();
-   console.log('PASS: capped failures leave durable work; cached-return event recovers it once without a new start');
+   console.log('PASS: '+variant+' recovers the original count once without starting again or bypassing backoff');
    continue;
  }
  for(let i=0;i<65&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
