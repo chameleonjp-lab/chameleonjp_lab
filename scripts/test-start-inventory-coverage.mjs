@@ -83,7 +83,7 @@ const acceptableKinds={
  ikagetto:'client-fixture',liquid_reversi:'client-fixture',chameleol:'package-rehearsal',
  masumen:'client-fixture',sainome:'client-fixture',sabasaba:'client-fixture',chameleonjp_lab:'database-fixture',
 };
-function verifyFollowup(data, catalog){
+function verifyFollowup(data, catalog, visible){
  assert.equal(data.revision,1);
  assert.match(data.checkedAt,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/);
  assert.equal(data.activation,'not-authorized','a fixture snapshot cannot approve activation');
@@ -112,14 +112,23 @@ function verifyFollowup(data, catalog){
   assert.ok(entry.checks.some(j=>!publishing(j)&&j.outcome==='success'),'at least one real test must be successful');
  }
  assert.deepEqual([...seen].sort(),Object.keys(acceptableKinds).sort(),'followup omitted a verified repository');
+ assert.doesNotMatch(visible,/本番切替済み|本番受理済み|実機合格/,'visible report claims production or a physical device');
+ const visibleEvidence=visible.split('\n').filter(line=>line.startsWith('| ')&&line.includes('/pull/'));
+ const wantRows=data.records.map(entry=>{
+  const repoUrl='https://github.com/chameleonjp-lab/'+entry.repo;
+  const title=entry.name+(entry.modes?'：'+entry.modes.join('・'):'');
+  const runUrl=repoUrl+'/actions/runs/'+entry.run+(entry.attempt>1?'/attempts/'+entry.attempt:'');
+  return '| '+title+' | [#'+entry.pr+']('+repoUrl+'/pull/'+entry.pr+') · `'+entry.head.slice(0,12)+'` | [成功]('+runUrl+') | '+entry.boundary+' |';
+ });
+ assert.deepEqual(visibleEvidence,wantRows,'visible evidence mismatch');
 }
 const scopeFrom=html=>new Set([...html.matchAll(/<h3 id="title-[^"]+"><a[^>]+href="https:\/\/chameleonjp-lab\.github\.io\/([^"/]+)\/"/g)].map(m=>m[1]));
 test('followup pins open PR checks to the correct source without certifying deployment',async()=>{
- const [raw,html]=await Promise.all([read(followup),read('games.html')]);
- verifyFollowup(JSON.parse(raw),scopeFrom(html));
+ const [raw,html,visible]=await Promise.all([read(followup),read('games.html'),read(followup.replace(/\.json$/,'.md'))]);
+ verifyFollowup(JSON.parse(raw),scopeFrom(html),visible);
 });
 test('followup rejects changed head, omitted mode, unsupported live claim and skipped checks',async()=>{
- const [raw,html]=await Promise.all([read(followup),read('games.html')]);
+ const [raw,html,visible]=await Promise.all([read(followup),read('games.html'),read(followup.replace(/\.json$/,'.md'))]);
  const scope=scopeFrom(html);
  const invalid=[
   [r=>r.records[0].runHead='0'.repeat(40),/exact head/],
@@ -132,6 +141,14 @@ test('followup rejects changed head, omitted mode, unsupported live claim and sk
  ];
  for(const [mutate,reason] of invalid){
   const copy=JSON.parse(raw);mutate(copy);
-  assert.throws(()=>verifyFollowup(copy,scope),reason);
+  assert.throws(()=>verifyFollowup(copy,scope,visible),reason);
  }
+});
+test('a visible report cannot link to a different run or mark a fixture as published',async()=>{
+ const [raw,html,visible]=await Promise.all([read(followup),read('games.html'),read(followup.replace(/\.json$/,'.md'))]);
+ const data=JSON.parse(raw), scope=scopeFrom(html);
+ verifyFollowup(data,scope,visible);
+ const run=String(data.records[0].run);
+ assert.throws(()=>verifyFollowup(data,scope,visible.replace('/actions/runs/'+run,'/actions/runs/1')),/visible evidence mismatch/);
+ assert.throws(()=>verifyFollowup(data,scope,visible.replace('本番切替なし','本番切替済み')),/visible report claims production/);
 });
