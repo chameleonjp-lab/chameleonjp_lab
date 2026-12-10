@@ -76,3 +76,5 @@
 | `saisupi` | `saisupi` | [固定ソース](https://github.com/chameleonjp-lab/saisupi/blob/0ad28daaf7cd6d983f7b833d5d9c507bc2f39827/js/saisupi-config.js) | ランキング側は `saisupi`。予備経路は既定OFF。名前付きと匿名の受理元を個別に確認。 |
 
 回転リバーシは上表の5作品とは別扱い。実験場側の[プレイ専用設定](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/2d3771f667c2fe9d4b95240501de18c0d4adbf8c/lab-catalog.js)に従い、今回の計測対象にしない。
+
+追補：[全作品の固定版・検査・配備の照合](31_start_count_evidence_snapshot_20261211.md)。個別の切替と本番受理は別判定。

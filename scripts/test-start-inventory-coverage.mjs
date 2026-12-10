@@ -43,3 +43,29 @@ test('every public catalog title maps to a repository and each archived counting
    'candidate evidence must refer to its own repository and must not be counted in the archived set');
  console.log(`inventory: ${list.length} public titles, ${list.length-only.length} tracked, ${expected.length} archived keys`);
 });
+
+test('rollout evidence covers the public portfolio without claiming a production cutover',async()=>{
+ const [inventory,snapshot]=await Promise.all([
+   read('docs/chameleonjp-lab/27_start_batch_title_inventory.md'),
+   read('docs/chameleonjp-lab/31_start_count_evidence_snapshot_20261211.md')
+ ]);
+ const repos=inventory.split('\n').flatMap(line=>{
+    const row=/^\| (.+?) \| \[([^\]]+)\]\(https:\/\/github\.com\/chameleonjp-lab\/([^/)]+)\) \| ([^|]+) \|([^|]+)\|$/.exec(line);
+    return row?[{repo:row[3],playOnly:row[5].includes('対象外：')}]:[];
+ });
+ const evidence=snapshot.split('\n').filter(l=>/^\| `[a-z0-9_]+` \|/.test(l)).map(x=>x.split('|').slice(1,-1).map(s=>s.trim()));
+ assert.deepEqual(evidence.map(x=>x[0].slice(1,-1)),repos.map(x=>x.repo),'portfolio order drift');
+ let switched=0;
+ for(const [i,row] of evidence.entries()){
+   const {repo,playOnly}=repos[i];
+   if(playOnly){
+     assert.deepEqual(row.slice(2,6),['対象外','—','—','—']);
+     continue;
+   }
+   assert.match(row[3],new RegExp('^\\[#\\d+\\]\\(https://github\\.com/chameleonjp-lab/'+repo+'/pull/\\d+\\) (?:未マージ|マージ済み) · `[a-f0-9]{12}`$'));
+   assert.ok(row[3].split(`/${repo}/pull/`)[1].startsWith(row[3].match(/\[#(\d+)\]/)[1]+')'),'PR label and URL must agree');
+   if(row[3].includes('未マージ'))assert.equal(row[5],'未配備','no published receipt for a non-merged PR');
+   if(/本番受理済み|本番切替済み/.test(row.slice(3).join(' ')))switched++;
+ }
+ assert.equal(switched,0,'no live acceptance or rollout claim belongs in this snapshot');
+});
