@@ -246,6 +246,10 @@
 
 [PR #42](https://github.com/chameleonjp-lab/faitofuraito/pull/42) の `cc15db0dec97645f50aed208f0c6a8e0771afc2c` は[固定版CI](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48420641477)で3検査グループ合格、公開はスキップ。検査ログでノーマル・イージーとも、新方式へ切り替えた試験で旧未送信は元の受付とID、新規は新受付だけ。また新規積み込みを止めて送信だけ継続した場合は、既存控えを元JST日のまま送る。差分は試験2ファイルのみ、公開ゲームを切り替えない。PR未マージ、iPhoneと本番受理未確認。
 
+### goriragouu #25：同じマージ版の端末保全と公開経路を確認
+
+マージ版 `3c5e9a5e5d86351c39021ed7f0bcb6bfa3921cef` の [Chromium・WebKit実行ログ](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983758/job/148514284213) で、通信切断・保存拒否・タブ終了を挟んで元の開始ID・日時を保全し、永続化確認後だけ控えを消すことを確認。滞った古い控えは後続の引き渡しを止めず、同時に別タブが差し替えた控えは削除しない。通信先は隔離用で、本番受理の証拠ではない。[専用公開ジョブ](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983696/job/148520102038) の失敗理由は `Pages gate: legacy publishing source.`。[標準Pages](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362981438) は同じコミットでデプロイ成功。公開設定変更・再実行は不要。本番Supabase・iPhone未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
