@@ -26,6 +26,10 @@ try{
   assert.equal(await old(g),true); assert.equal(await old(p),true);
   assert.deepEqual(await next([g,p]),{items:{1:'accepted',2:'accepted'}});
   assert.deepEqual(await stat(),[2,1]);
+  const changedTime={...p,startedAt:p.startedAt+1};
+  await assert.rejects(old(changedTime),{code:'PT409'});
+  assert.deepEqual(await next([changedTime]),{items:{1:'rejected'}});
+  assert.deepEqual(await stat(),[2,1]);
   assert.equal(await old(result),true); assert.equal(await old(result),true);
   const score=await q("select display_name,best_score,match_count from public.songen3_online_board_v1('best',0,10)");
   assert.deepEqual([score.display_name,Number(score.best_score),Number(score.match_count)],['Fixture',444,1]);
@@ -37,9 +41,11 @@ try{
   await db.exec('reset role'); // Historical range helper remains private; inspect it as the fixture owner.
   const rawRolling=await q("select count(*) as n from songen3_online_ranking.events where kind='start' and to_timestamp(started_at_ms/1000.0)>=((now() at time zone 'Asia/Tokyo') - interval '1 month') at time zone 'Asia/Tokyo' and to_timestamp(started_at_ms/1000.0)<now()");
   assert.equal(Number(currentMonth?.play_count??0),Number(rawRolling.n));
+  const originalTime=await q('select started_at_ms from songen3_online_ranking.events where match_id=$1 and seat=$2 and kind=$3',[p.matchId,p.seat,'start']);
+  assert.equal(Number(originalTime.started_at_ms),p.startedAt);
   const separate=[await period('2026-11-30','2026-12-01'),await period('2026-12-01','2026-12-02')];
   assert.deepEqual(separate,[2,2]);
   assert.equal(await period('2026-11-01','2026-12-01'),2);
   assert.equal(await period('2026-12-01','2027-01-01'),2);
-  console.log(JSON.stringify({mixedBatchLegacyStarts:4,uniqueRankedNames:1,uniqueMatchResults:1,separate,rollingMonth:Number(currentMonth?.play_count??0),wrongRows:0}));
+  console.log(JSON.stringify({mixedBatchLegacyStarts:4,uniqueRankedNames:1,uniqueMatchResults:1,separate,rollingMonth:Number(currentMonth?.play_count??0),wrongRows:0,conflictingReplayRejected:true}));
 }finally{await db.close();}
