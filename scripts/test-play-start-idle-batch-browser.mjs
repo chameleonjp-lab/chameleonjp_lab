@@ -9,7 +9,8 @@ const id='12345678-1234-4123-8123-123456789abc', startedAt=Date.parse('2026-12-0
 try{
 for(const transient of [true,false]){
  const ctx=await browser.newContext({serviceWorkers:'block'});
- let seed=true;const calls=[],assets=[],unexpected=[];
+ await ctx.routeWebSocket("**/*", ws=>ws.close());
+ let seed=true, restored=false;const calls=[],assets=[],unexpected=[];
  await ctx.route('**/*',async route=>{
    const request=route.request(),u=new URL(request.url());
    if(u.origin!==origin){
@@ -22,7 +23,7 @@ for(const transient of [true,false]){
    if(u.pathname==='/play-start-backup.mjs')return route.fulfill({contentType:'text/javascript',body:backup});
    if(u.pathname==='/play-start-batch.mjs'){
      if(!seed)assets.push(u.search);
-     return !seed&&(!transient||assets.length===1)?route.fulfill({status:503,body:'unavailable'}):route.fulfill({contentType:'text/javascript',body:batch});
+     return !seed&&(!transient&&!restored||transient&&assets.length===1)?route.fulfill({status:503,body:'unavailable'}):route.fulfill({contentType:'text/javascript',body:batch});
    }
    return route.abort();
  });
@@ -59,8 +60,29 @@ for(const transient of [true,false]){
    assert.deepEqual(calls,[]);
    assert.deepEqual(await readBuckets(),[original]);
    assert.deepEqual(unexpected,[]);
+   // The backoff has expired, but the capped asset load must remain idle
+   // until a real page lifecycle signal, without creating a new start.
+   await new Promise(resolve=>setTimeout(resolve,1600));
+   restored=true;
+   await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false})));
+   await new Promise(resolve=>setTimeout(resolve,100));
+   assert.equal(assets.length,4,'a simulated ordinary pageshow is not a cached return');
+   await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+   for(let i=0;i<65&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
+   assert.deepEqual(assets,['','?retry=1','?retry=2','?retry=3','?retry=4']);
+   assert.deepEqual(calls.map(x=>[x.p_producer_id,x.p_game_slug,x.p_play_day,x.p_total]),
+     [[original.producer,'fixture_game','2026-12-07',1]]);
+   await p.waitForFunction(async()=>{
+     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('chameleonjp-lab-play-start-batch-v2');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+     try{return await new Promise(resolve=>{const r=db.transaction('buckets').objectStore('buckets').getAll();r.onsuccess=()=>resolve(r.result.some(row=>row.ack===1));r.onerror=()=>resolve(false);});}
+     finally{db.close();}
+   });
+   await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+   await new Promise(resolve=>setTimeout(resolve,200));
+   assert.equal(calls.length,1,'a subsequent cached return must not re-credit an acknowledged receipt');
+   assert.deepEqual(unexpected,[]);
    await ctx.close();
-   console.log('PASS: repeated sender load failure preserves the same outbox and stops asset retries');
+   console.log('PASS: capped failures leave durable work; cached-return event recovers it once without a new start');
    continue;
  }
  for(let i=0;i<65&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));

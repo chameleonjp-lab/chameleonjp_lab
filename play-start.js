@@ -411,7 +411,12 @@ Object.defineProperties(recordPlayStart,{
 });
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   window.addEventListener('online',()=>{pump();void recoverFallback();});
-  window.addEventListener('pageshow',()=>void recoverFallback());
+  window.addEventListener('pageshow',event=>{
+    // A BFCache restoration can be the only wake after the bounded asset
+    // retries finish. A sender with just a persisted outbox also needs a pump.
+    if(event.persisted)pump();
+    void recoverFallback();
+  });
   window.addEventListener('pagehide',()=>pump(true));
   document.addEventListener('visibilitychange',()=>{pump(document.visibilityState==='hidden');if(document.visibilityState==='visible')void recoverFallback();});
   pump();void recoverFallback();
