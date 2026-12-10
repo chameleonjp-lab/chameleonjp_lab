@@ -194,3 +194,62 @@ test('cumulative receipts cannot distinguish a delayed baseline start from a new
  assert.equal(outcomes[1][0].counts[0],correctUniqueCounts[1],'a genuine new play must still be added');
  console.log('iroate/ironarabe: same cumulative packet yields lifetime/month 2/2; correct ground truth is 1 for delayed overlap, 2 for new play.');
 });
+
+test('identity-first transition model separates covered, proven-new and unknown receipts',async()=>{
+ const db=await PGlite.create();
+ try{
+  // These authorities are synthetic facts, NOT client claims or a production
+  // adoption rule. In particular, no absence of a prior row proves newness.
+  await db.exec(`
+   create temporary table migration_authority (
+    id uuid primary key, slug text not null, day date not null,
+    disposition text not null check(disposition in ('baseline','new','waiting'))
+   );
+   create temporary table migration_credits (id uuid primary key, slug text not null, day date not null);
+  `);
+  await db.query(`insert into migration_authority values
+    ($1,'iroate','2026-12-10','baseline'),($2,'iroate','2026-12-11','new'),
+    ($3,'iroate','2026-12-10','waiting'),($4,'ironarabe','2026-12-11','new')`,[A,B,D,L]);
+  const submit=async entries=>(await db.query(`
+    with input as (
+     select id, slug, day from jsonb_to_recordset($1::jsonb) as p(id uuid, slug text, day date)
+    ), one_per_id as (
+     select id, min(slug) as slug, min(day) as day,
+       bool_or(id is null or slug is null or day is null or not isfinite(day)) as malformed,
+       count(distinct (slug,day)) > 1 as contradictory
+     from input group by id
+    ), classified as (
+     select q.id,q.slug,q.day,case
+      when q.malformed then 'invalid'
+      when q.contradictory or (a.id is not null and (q.slug<>a.slug or q.day<>a.day)) then 'conflict'
+      when a.disposition='baseline' then 'already-covered'
+      when a.disposition='new' then 'eligible'
+      else 'hold'
+     end as state
+     from one_per_id q left join migration_authority a on a.id=q.id
+    ), applied as (
+     insert into migration_credits
+     select id,slug,day from classified where state='eligible'
+     on conflict(id) do nothing returning id
+    )
+    select c.id,case when a.id is not null then 'added'
+      when c.state='eligible' then 'already-credited' else c.state end as outcome
+    from classified c left join applied a on a.id=c.id order by c.id
+   `,[JSON.stringify(entries)])).rows.map(r=>[r.id,r.outcome]);
+  const row=(id,day,slug='iroate')=>({id,slug,day});
+  assert.deepEqual(await submit([row(B,null)]),[[B,'invalid']]);
+  const entries=[row(A,'2026-12-10'),row(B,'2026-12-11'),row(B,'2026-12-11'),
+    row(C,'2026-12-11'),row(D,'2026-12-10'),row(L,'2026-12-10','ironarabe'),row(L,'2026-12-11','ironarabe')];
+  assert.deepEqual(await submit(entries),[[A,'already-covered'],[B,'added'],[C,'hold'],[D,'hold'],[L,'conflict']]);
+  assert.deepEqual(await submit([...entries].reverse()),[[A,'already-covered'],[B,'already-credited'],[C,'hold'],[D,'hold'],[L,'conflict']]);
+  // A late authoritative classification resolves D without altering the
+  // start day or submitting a second row for any other identity.
+  await db.query("update migration_authority set disposition='new' where id=$1",[D]);
+  assert.deepEqual(await submit([row(D,'2026-12-10','ironarabe'),row(C,'2026-12-11')]),[[C,'hold'],[D,'conflict']]);
+  assert.deepEqual(await submit([row(D,'2026-12-10')]),[[D,'added']]);
+  assert.deepEqual(await submit([row(D,'2026-12-10')]),[[D,'already-credited']]);
+  const counts=(await db.query("select slug,day::text,count(*)::int as n from migration_credits group by slug,day order by day")).rows;
+  assert.deepEqual(counts,[{slug:'iroate',day:'2026-12-10',n:1},{slug:'iroate',day:'2026-12-11',n:1}]);
+  console.log('transition fixture: never add covered, unknown or conflicting receipts; accepted IDs and original days remain fixed on replay.');
+ }finally{await db.close();}
+});
