@@ -180,6 +180,14 @@
 
 保存先が分かれていることだけでは二重計上を証明しない。[公開ソースの集計SQL](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/main/docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql) は共通受付の登録ありなら従来の確定値＋共通開始、登録なしなら名前付きの従来集計。どちらも両経路を単純には足さない。本番の現登録、旧日付の復元、名前付き途中復帰で表示が加算されるかは未確認。移行前に、隔離環境で開始前中断0、新規匿名／名前付き各1、途中復帰0、同じID再送0、ランキングIDで結果照合を満たすことを確認する。設定や本番データは未変更。
 
+### カコマレ #53：カウントダウン中の中断を開始に数えない
+
+[ゲームPR #53](https://github.com/chameleonjp-lab/kakomare/pull/53) の `311eddb4bcd40fe84403a92659467b0deaf1ae21` では、端末の回数加算と名前付きランキングの開始を、カウントダウン開始時から対戦開始時へ移した。隔離試験で、対戦前の再読み込みは端末回数・ランキング開始控えとも0、連打して対戦が始まっても各1。既存の途中復帰処理は未変更。[同コミットのCI](https://github.com/chameleonjp-lab/kakomare/actions/runs/48474394805) で静的・単体、Chromium、WebKitとV7対戦検査が成功。PRは未マージ。本番の集計・iPhone実機は未確認。
+
+### カニジャン #20：公開時の未送信控えを確認
+
+[ゲームPR #20](https://github.com/chameleonjp-lab/kanijan/pull/20) のマージコミット `1d8a8d4ae3d2ca5dd30edd6ecf61971e35d5ede6` は[検査・Pages配備](https://github.com/chameleonjp-lab/kanijan/actions/runs/48362758722)成功。固定ソースでは名前付きの提出IDはREADYで用意するが、開始通知はPLAYINGへ移った後に1回呼ぶ。隔離Chromium・WebKitで、共通部品へ未送信控えを移せない間は保持し、保存が確認できた時だけ元の控えを消すことと、混雑時の再送待ちを検証した。iPhone実機、本番受理、タブを隠したままのカウントダウン経過は未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
