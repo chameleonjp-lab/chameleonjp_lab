@@ -357,6 +357,12 @@
 
 夢を見たんだけどさ #11 の [実画面検査CI](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/48503532669) は同一コミットで実行・成功、公開ジョブはスキップ。
 
+#### 充電ｶﾞｯ：カードを操作できる初手で1回だけ記録
+
+[#14](https://github.com/chameleonjp-lab/juuden_ga/pull/14) `7154ff2e93d8a0c18bda32527938a9c9c6464972` は梱包版の画面を使う。開始前のリロード0、カードを選べる初手で1、実際にカードを出して2ターン目でも1、リタイアでは増えず、再戦は別IDで1。開始記録を呼ぶ1行を外した対照では不合格。隔離Chromium・模擬受付で確認し、最新CI待ち。
+
+子供デモ解けちゃう #15 の [配布版実画面CI](https://github.com/chameleonjp-lab/kodomodemo_toketyau/actions/runs/48504227336) は同一コミットで実行・成功、公開ジョブはスキップ。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
