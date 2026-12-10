@@ -194,6 +194,12 @@
 
 [PR #15](https://github.com/chameleonjp-lab/johba/pull/15) の公開コミット `d7f682cb141dc7bf5901aa1f6e983813190a0ad2` は、[同コミットの検査・Pages配備](https://github.com/chameleonjp-lab/johba/actions/runs/48362779826) に成功。Chromium・WebKitの隔離試験で、先行記録の引き渡しが失敗しても開始時刻を保って保留し、後続だけ受理することを確認。受理待ちに別タブが控えを書き換えた場合は、古い確認通知でその控えを消さない。匿名の実ゲーム起動検査も成功。本番の受理、iPhone実機、累計切替は未確認。
 
+### タッケウ #41：隔離試験と本番公開判定を分ける
+
+[タッケウ #41](https://github.com/chameleonjp-lab/takkeu/pull/41) は未マージ。現行PRヘッド `278a16a3d2a1bd01649918f288c8203f7ae25c25` は[通常CI](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737582) が取消し。同時点の[本番公開用検査ログ](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595/job/148130216112) は `DB contract mismatch: readonly_routines`。検証コード上、読み取り関数の指紋が期待値と異なった段階で停止する。どの関数が変わったか、無料枠と同一原因かは、この履歴だけでは特定できない。[以前のCI](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253680563) は隔離PostgreSQL・Chromium・WebKit成功だが別コミット。
+
+現行差分には段階導入のSQL・試験用部品に加え、匿名開始の差し替え口がある。サービスを指定しない公開エントリーは従来経路のまま。Supabase復旧までは本番側を照会・再実行せず、最新コミットの隔離検証と本番判定を区別する。本番設定・期待値・検査は変更していない。結果画像 #40 とは別件。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
