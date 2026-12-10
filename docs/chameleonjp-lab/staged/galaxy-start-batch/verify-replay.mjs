@@ -21,11 +21,12 @@ const originalHashes={
  'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql':'95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095',
 };
 const profile=process.env.REPLAY_PROFILE||'original';
-assert.ok(['original','dec11-deployed','dec11-retry-candidates'].includes(profile),'unknown pinned replay profile');
+assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate'].includes(profile),'unknown pinned replay profile');
 const current=profile!=='original';
 const retryCandidates=profile==='dec11-retry-candidates';
 const expected={...originalHashes,
  ...(current?{'ranking-client.js':'8c464c4bfbfcf89c6f96ab736fc31e0ed20a9c37fcb5714f0cb278fe3e893732'}:{}),
+ ...(profile==='dec11-resume-candidate'?{'play-start.js':'692f62a8dce946da285da71b9f67fb7948719ab709d638a67874e1cc01770ee1'}:{}),
  ...(retryCandidates?{
   'play-start.js':'059f82df9d42e280a839bc79b6b3f7759c35be9e64e81583a0e5c4fadc7c1939',
   'play-start-batch.mjs':'fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa',
