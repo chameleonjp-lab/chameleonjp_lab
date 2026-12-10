@@ -204,6 +204,25 @@ try {
   assert.equal(retained.key,backoff.key);
   assert.equal(retained.total,1);
   await settle(b,retained,now+183_002,{status:'accepted',acceptedTotal:1});
+  const diagnosis = await a.evaluate(async () => {
+    const reqs=[];
+    const mock = (status, body, retryAfter) => async (_url,options) => {
+      reqs.push({body:JSON.parse(options.body),keepalive:options.keepalive,redirect:options.redirect});
+      return new Response(JSON.stringify(body),{status,headers:retryAfter?{'Retry-After':retryAfter}:{}});
+    };
+    const row={producer:uuid(),slug:'liquid_reversi',day:'2026-12-07',total:22};
+    const tx=mock=>m.sendCumulativePlay({fetch:mock,endpoint:'/never-network',publishableKey:'mock'},row);
+    return {
+      results:await Promise.all([tx(mock(200,{status:'accepted',accepted_total:18})),tx(mock(200,{status:'disabled'})),
+        tx(mock(429,{},'123')),tx(mock(400,{status:'invalid',reason:'invalid_input'})),
+        tx(mock(200,{status:'invalid',reason:'invalid_input'}))]),reqs
+    };
+  });
+  assert.deepEqual(diagnosis.results,[
+    {status:'accepted',acceptedTotal:18,retryAfterSeconds:0},{status:'retry',retryAfterSeconds:300},
+    {status:'retry',retryAfterSeconds:123},{status:'retry',retryAfterSeconds:0},{status:'invalid',reason:'invalid_input'}
+  ]);
+  assert.ok(diagnosis.reqs.every(r=>r.keepalive&&r.redirect==='error'&&r.body.p_total===22));
   const deadline = await a.evaluate(async at => {
     const nativeTimeout=AbortSignal.timeout, nativeTimer=window.setTimeout;
     AbortSignal.timeout=undefined;
@@ -254,25 +273,6 @@ try {
   assert.equal(replayed.length,2,'backoff allowed one retry, then accepted total stopped further posts');
   assert.deepEqual(replayed[1],replayed[0],'fresh page reuses the original producer, cumulative total and JST day');
   console.log(`${browserName}: fallback deadline cancelled stalled HTTP response headers and body; reopen replayed the same wire record after backoff.`);
-  const diagnosis = await a.evaluate(async () => {
-    const reqs=[];
-    const mock = (status, body, retryAfter) => async (_url,options) => {
-      reqs.push({body:JSON.parse(options.body),keepalive:options.keepalive,redirect:options.redirect});
-      return new Response(JSON.stringify(body),{status,headers:retryAfter?{'Retry-After':retryAfter}:{}});
-    };
-    const row={producer:uuid(),slug:'liquid_reversi',day:'2026-12-07',total:22};
-    const tx=mock=>m.sendCumulativePlay({fetch:mock,endpoint:'/never-network',publishableKey:'mock'},row);
-    return {
-      results:await Promise.all([tx(mock(200,{status:'accepted',accepted_total:18})),tx(mock(200,{status:'disabled'})),
-        tx(mock(429,{},'123')),tx(mock(400,{status:'invalid',reason:'invalid_input'})),
-        tx(mock(200,{status:'invalid',reason:'invalid_input'}))]),reqs
-    };
-  });
-  assert.deepEqual(diagnosis.results,[
-    {status:'accepted',acceptedTotal:18,retryAfterSeconds:0},{status:'retry',retryAfterSeconds:300},
-    {status:'retry',retryAfterSeconds:123},{status:'retry',retryAfterSeconds:0},{status:'invalid',reason:'invalid_input'}
-  ]);
-  assert.ok(diagnosis.reqs.every(r=>r.keepalive&&r.redirect==='error'&&r.body.p_total===22));
   console.log(`${browserName}: duplicate tabs, cumulative snapshots, JST boundaries, network backoff, reload, lease race, valid long-offline backlog and mock RPC all pass; no external traffic.`);
 } finally {await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
 
