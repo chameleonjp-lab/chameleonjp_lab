@@ -14,6 +14,11 @@ import * as m from "/play-start-batch.mjs";
 Object.assign(window,{m});
 </script>`;
 const server = http.createServer((request,response) => {
+  if (request.url === '/stall-headers') return;
+  if (request.url === '/stall-body') {
+    response.writeHead(200,{'Content-Type':'application/json'}).write('{');
+    return;
+  }
   if (request.url === '/play-start-batch.mjs') {
     response.writeHead(200,{'Content-Type':'text/javascript'}).end(source);
   } else response.writeHead(200,{'Content-Type':'text/html'}).end(html);
@@ -184,6 +189,27 @@ try {
   assert.equal(retained.key,backoff.key);
   assert.equal(retained.total,1);
   await settle(b,retained,now+183_002,{status:'accepted',acceptedTotal:1});
+  const deadline = await a.evaluate(async () => {
+    const nativeTimeout=AbortSignal.timeout, nativeTimer=window.setTimeout;
+    AbortSignal.timeout=undefined;
+    const budgets=[];
+    window.setTimeout=(callback,ms,...args)=>{
+      if(ms===8000){budgets.push(ms); ms=150;}
+      return nativeTimer(callback,ms,...args);
+    };
+    try {
+      const send=endpoint=>m.sendCumulativePlay({fetch:(url,options)=>{
+        if (!options.signal) throw new Error('missing fallback signal');
+        return window.fetch(url,options);
+      },endpoint,publishableKey:'mock'},{producer:uuid(),slug:'fixture',day:'2026-12-07',total:1});
+      return {errors:await Promise.all(['/stall-headers','/stall-body'].map(path=>send(path)
+        .then(()=> 'unexpected success',error=>error.name+':'+(error.name==='AbortError'?'deadline':error.message)))),budgets};
+    } finally {
+      AbortSignal.timeout=nativeTimeout;window.setTimeout=nativeTimer;
+    }
+  });
+  assert.deepEqual(deadline,{errors:['AbortError:deadline','AbortError:deadline'],budgets:[8000,8000]});
+  console.log(`${browserName}: fallback deadline cancelled stalled HTTP response headers and body.`);
   const diagnosis = await a.evaluate(async () => {
     const reqs=[];
     const mock = (status, body, retryAfter) => async (_url,options) => {
