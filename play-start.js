@@ -197,8 +197,18 @@ function delayLegacy(due,attempts,initial=false) {
   legacyCooldown=initial?{due,attempts,initial:true}:{due,attempts};
   try {localStorage.setItem(retryKey,JSON.stringify(legacyCooldown));} catch {}
 }
-function backoff(attempts,base) {
-  return Math.min(15*minute,base*2**Math.min(6,attempts-1))+Math.floor(Math.random()*10_000);
+function backoff(attempts,base,sample=Math.random()) {
+  return Math.min(15*minute,base*2**Math.min(6,attempts-1))+Math.floor(sample*10_000);
+}
+function legacyRetryDelay(attempt,retryAfter) {
+  const sample=Math.random();
+  const local=backoff(attempt,minute,sample);
+  const bound=3600_000;
+  const floor=Math.min(retryAfter*1000,bound);
+  if(local>floor)return local;
+  // Preserve the server's minimum without synchronizing waiting clients.
+  const spread=Math.min(10_000,floor/10,bound-floor);
+  return floor+Math.floor(sample*spread);
 }
 function canSendLegacy(now,closing) {
   return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
@@ -267,7 +277,7 @@ async function sendOneV1(closing) {
     return;
   }
   const attempt=Math.min(8,tries+1);
-  await settle(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
+  await settle(Date.now()+legacyRetryDelay(attempt,retryAfter),attempt);
 }
 async function drainLegacy(closing) {
   if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing))return;
