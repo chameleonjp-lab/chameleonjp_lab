@@ -363,6 +363,12 @@
 
 子供デモ解けちゃう #15 の [配布版実画面CI](https://github.com/chameleonjp-lab/kodomodemo_toketyau/actions/runs/48504227336) は同一コミットで実行・成功、公開ジョブはスキップ。
 
+#### 虎に優しく：一時停止と再開もプレイ開始とは別
+
+[#16](https://github.com/chameleonjp-lab/toraniyasashiku/pull/16) `18b9b178e995da31116bab025aa6fdc96475d06d` は実際の配布一式の隔離Chromium試験を追加。ホーム・カウントダウン・開始前リロード0、本編開始1、一時停止・再開・リタイアで増えず、再戦は新IDで1。開始記録の呼び出しだけを外した対照は不合格。PR時も一時ディレクトリにだけ梱包し、アップロード／配備の条件は従来のmain限定のまま。最新CI待ち。
+
+[充電ｶﾞｯ #14 の配布版実画面CI](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/48504678902) は同一コミットで実行・成功。公開ジョブはスキップ。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
