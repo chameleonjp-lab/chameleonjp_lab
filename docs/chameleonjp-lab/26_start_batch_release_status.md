@@ -1,6 +1,6 @@
 # 開始回数のまとめ送信：公開工程の確認と再開時の確認順
 
-2026-12-10 09:00 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
+2026-12-10 12:45 JST 更新。GitHub上の固定コミットとActionsジョブを照合。実装・隔離検証の経緯は [既存の台帳](25_start_batch_rollout_proof.md) を参照。ここでは「検査」「Pages公開処理」「Supabaseでの実受理」を区別する。この表は差分確認であり、実験場の全作品・全モードの完全な照合ではない。
 
 | 対象 | 確認した固定版 | 証拠 | 状態 |
 | --- | --- | --- | --- |
@@ -150,7 +150,13 @@
 
 手がかりとなるLocalStorageの記録が保存できず、IndexedDBにだけ未送信分があるとき、探索処理は `indexedDB.databases()` を利用する。このAPIがない環境では探索せず既存記録を残す。APIなしの条件での再開と、空ホームで新規DB・通信を作らないことを合わせて検証する。実際のiPhoneでこのAPIが使えないという意味ではない。
 
-**一覧APIの代替探索。** [リキッドリバーシ #40](https://github.com/chameleonjp-lab/liquid_reversi/pull/40) の `2e981022b43bce0d9d38bbca2b15e7718b84d45f` で、一覧がない／拒否される場合だけ既知のDB名を確認し、未作成なら作成を中止する。隔離Chromiumで両ケースとも元JST日の1件を再送、空ホームのDB作成・通信なし。標準テストで探索失敗やブロックも確認。[最終CI](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48454112993) は成功、PR上の公開は対象外。iPhone実機・本番DBは未確認。
+**一覧APIの代替探索（初版の証拠）。** [リキッドリバーシ #40](https://github.com/chameleonjp-lab/liquid_reversi/pull/40) の `2e981022b43bce0d9d38bbca2b15e7718b84d45f` で、一覧がない／拒否される場合だけ既知のDB名を確認し、未作成なら作成を中止する。隔離Chromiumで両ケースとも元JST日の1件を再送、空ホームのDB作成・通信なし。標準テストで探索失敗やブロックも確認。[初版CI](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48454112993) は成功、PR上の公開は対象外。iPhone実機・本番DBは未確認。
+
+**#40の現行版。** `4d8b0b18b188cd564c3e5f5bdab6f41189d00238` で、リキッド／カフェオレ／抹茶ラテのCPU戦と端末内2人対戦を隔離Chromiumで確認。各組合せで開始とやり直し各1件、計12件。ホーム滞在・失敗した開始・オンライン側のローカル経路では0件。[現行版CI](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48463579895) はビルドと対戦サーバー試験が成功、公開は対象外。iPhone実機・本番受理は未確認。
+
+### ツナワタル：補助目印がないときの未送信記録の復元
+
+[ゲームPR #31](https://github.com/chameleonjp-lab/tsunawataru/pull/31) の `0ad430124ca304f9e513d65dc8121175969ffcad` で、LocalStorageへの補助目印の書込みを拒否し、記録がIndexedDBだけにある条件を隔離Chromeで検証。旧版は再送0件、修正版は一覧取得不可／拒否など3条件でそれぞれ元JST日の1件を再送。二重送信、空ホームでの新規DB・通信はなし。[現行版CI](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/48465815811) は当該Chrome試験とChromium・WebKit配布物試験が成功、公開は対象外。iPhone実機・本番受理は未確認。
 
 ### サンタ：最初の端末保存を拒否した場合
 
