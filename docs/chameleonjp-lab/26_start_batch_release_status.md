@@ -188,6 +188,8 @@
 
 [ゲームPR #20](https://github.com/chameleonjp-lab/kanijan/pull/20) のマージコミット `1d8a8d4ae3d2ca5dd30edd6ecf61971e35d5ede6` は[検査・Pages配備](https://github.com/chameleonjp-lab/kanijan/actions/runs/48362758722)成功。固定ソースでは名前付きの提出IDはREADYで用意するが、開始通知はPLAYINGへ移った後に1回呼ぶ。隔離Chromium・WebKitで、共通部品へ未送信控えを移せない間は保持し、保存が確認できた時だけ元の控えを消すことと、混雑時の再送待ちを検証した。iPhone実機、本番受理、タブを隠したままのカウントダウン経過は未確認。
 
+公開コミットの `index.html`（blob `e76e742e4970b968fbc2daf6bfb5074ea1c663c8`）全体を隔離Chromiumで動かした追加試験では、開始前再読み込み0、連打を含む名前付き開始1、終了で開始追加0、次の匿名プレイで新しいIDの開始1。名前付き開始と `submit_score_once_shared_v1` の `p_submission_id` は同一だった。共有部品とSupabase応答は差し替え、結果の本番受理までは確認していない。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
