@@ -1,0 +1,99 @@
+/** Local WASM PostgreSQL only. No network or production DB target. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+
+const read = p => readFile(new URL(p, import.meta.url), 'utf8');
+const source = async name => {
+  try { return await read('../docs/chameleonjp-lab/sql/' + name); }
+  catch (e) { if (e.code !== 'ENOENT') throw e; return read('./' + name); }
+};
+const fixture = "create role anon; create role authenticated; create role service_role;\n    create schema private; create schema ikagetto_ranking_private; create schema inubo_ranking_private;\n    create schema jungle_gym_ranking; create schema medjed_ranking_private; create schema songen3_online_ranking;\n    create table public.games(game_slug text primary key,is_active boolean);\n    create table private.game_play_sessions(game_slug text, normalized_name text, play_id uuid, started_at timestamptz);\n    create table public.score_runs(game_slug text, normalized_name text, play_id uuid, created_at timestamptz);\n    create table public.game_play_events(game_slug text, normalized_name text, play_id text, result_type text, created_at timestamptz);\n    create table ikagetto_ranking_private.runs(mode text, started_at timestamptz);\n    create table inubo_ranking_private.runs(run_id integer, started_at timestamptz);\n    create table inubo_ranking_private.guest_starts(like inubo_ranking_private.runs);\n    create table private.kamereoru_launches(received_at timestamptz);\n    create table jungle_gym_ranking.runs(started_at timestamptz);\n    create table medjed_ranking_private.runs(started_at timestamptz);\n    create table songen3_online_ranking.events(kind text, started_at_ms bigint);\n    create table private.sabasaba_run_sessions(game_slug text, started_at timestamptz);\n    create table private.tomatoku_runs_v1(like private.sabasaba_run_sessions);\n    create table private.faitofuraito_guest_plays_v1(like private.sabasaba_run_sessions);\n    create table private.iroate_guest_plays_v1(started_at timestamptz);\n    create table private.ironarabe_guest_plays_v1(started_at timestamptz);\n    create table private.takkeu_guest_plays_v1(started_at timestamptz);\n  \n-- The dated-play tables come from the monthly-games fixture. Stand in for\n-- game-owned leaderboards and lifetime counters, which have separate contracts.\ncreate schema lab_ranking_private;\ngrant usage on schema lab_ranking_private to anon, authenticated;\ncreate table private.kamereoru_ta_launches(started_at timestamptz);\ncreate table private.kamereoru_bests(display_name text);\ncreate table private.kamereoru_ta_bests(display_name text);\ncreate table ikagetto_ranking_private.best_scores(display_name text);\ncreate table inubo_ranking_private.best(display_name text);\ncreate table jungle_gym_ranking.bests(display_name text);\ncreate table medjed_ranking_private.bests(display_name text);\nalter table songen3_online_ranking.events add column display_name text;\ncreate table private.named_fixture(game_slug text,display_name text,play_count integer);\ncreate function private.get_game_player_counts_v1(text) returns table(display_name text,play_count integer) language sql as $fixture$ select display_name,play_count from private.named_fixture where game_slug = $1 $fixture$;\n\ncreate function public.get_faitofuraito_play_stats_v1(text) returns table(total_play_count bigint)\nlanguage sql as $$ select 0::bigint $$;\ncreate function public.get_inubo_play_stats_v1() returns table(total_play_count bigint)\nlanguage sql as $$ select 3::bigint $$;\ncreate function public.junglegym_stats_v1() returns table(total_play_count bigint)\nlanguage sql as $$ select 0::bigint $$;\ncreate function public.medjed_stats_v1() returns table(total_play_count bigint)\nlanguage sql as $$ select 0::bigint $$;\ncreate function public.songen3_online_stats_v1() returns table(total_play_count bigint)\nlanguage sql as $$ select 0::bigint $$;\ncreate function public.ikagetto_stats_v1() returns table(total_play_count bigint)\nlanguage sql as $$ select 9::bigint $$;\n";
+const A='11111111-1111-4111-8111-111111111111', B='22222222-2222-4222-8222-222222222222';
+const C='33333333-3333-4333-8333-333333333333', D='44444444-4444-4444-8444-444444444444';
+const L='55555555-5555-4555-8555-555555555555';
+const M='fixture_normal', H='fixture_hard';
+const f='public.lab_record_play_start_batch_v1';
+const todayExpr="(statement_timestamp() at time zone 'Asia/Tokyo')::date";
+
+
+test('isolated Ironarabe legacy attribution around enrollment', async () => {
+ const db = await PGlite.create();
+ try {
+   await db.exec(fixture);
+   for (const n of ["lab-counted-starts-v1.sql","20261128_lab_monthly_game_plays_v1.sql","20261130_lab_play_summary_v1.sql","lab-play-start-batch-v1.sql"]) await db.exec(await source(n));
+   await db.exec("insert into public.games values ('ironarabe',true); insert into private.ironarabe_guest_plays_v1 values (now() - interval '1 hour')");
+   const sql="select total_play_count from public.get_game_play_stats('ironarabe')";
+   const total=async()=>Number((await db.query(sql)).rows[0].total_play_count);
+   const period=async()=>Number((await db.query("select play_count from lab_ranking_private.game_plays_between(now()-interval '2 hours',now()+interval '1 second') where game_slug='ironarabe'")).rows[0]?.play_count||0);
+   const y=[];
+   const record=async(tag,count)=>{const a=[await total(),await period()]; assert.deepEqual(a,[count,count]); y.push([tag,...a]);};
+   await record('existing guest receipt',1);
+   assert.equal((await db.query("select public.lab_record_play_start_v1($1,'ironarabe') as ok",[A])).rows[0].ok,false);
+   assert.equal((await db.query("select private.enable_lab_counted_starts_v1('ironarabe') as ok")).rows[0].ok,true);
+   await record('snapshot',1);
+   // Model a dedicated receipt being persisted before its companion common receipt arrives.
+   await db.exec("insert into private.ironarabe_guest_plays_v1 values(clock_timestamp())");
+   await record('dedicated only after enrollment',1);
+   assert.equal((await db.query("select public.lab_record_play_start_v1($1,'ironarabe') as ok",[B])).rows[0].ok,true);
+   await record('matching common received',2);
+   assert.equal((await db.query("select public.lab_record_play_start_v1($1,'ironarabe') as ok",[B])).rows[0].ok,true);
+   await record('common retry unchanged',2);
+   console.log(JSON.stringify(y));
+ } finally {await db.close();}
+});
+test('isolated: late common companion after dedicated play was captured in the baseline', async () => {
+ const db=await PGlite.create();
+ try {
+   await db.exec(fixture);
+   for(const slug of ['iroate','ironarabe']) {
+     await db.query('insert into public.games values ($1,true)',[slug]);
+     await db.exec('alter table private.'+slug+'_guest_plays_v1 add column start_id uuid');
+   }
+   for(const n of ["lab-counted-starts-v1.sql","20261128_lab_monthly_game_plays_v1.sql","20261130_lab_play_summary_v1.sql","lab-play-start-batch-v1.sql"]) await db.exec(await source(n));
+   for(const [slug,id] of [['iroate',A],['ironarabe',B]]) {
+     await db.query('insert into private.'+slug+'_guest_plays_v1(started_at,start_id) values (now()-interval \'25 hours\',$1)',[id]);
+     const n=async()=>Number((await db.query('select total_play_count from public.get_game_play_stats($1)',[slug])).rows[0].total_play_count);
+     assert.equal(await n(),1);
+     assert.equal((await db.query('select private.enable_lab_counted_starts_v1($1) as ok',[slug])).rows[0].ok,true);
+     assert.equal(await n(),1);
+     for(let i=0;i<2;i++) assert.equal((await db.query('select public.lab_record_play_start_v1($1,$2) as ok',[id,slug])).rows[0].ok,true);
+     assert.equal(await n(),2);
+     const r=(await db.query("select d.start_id=c.play_id as same_id, (d.started_at at time zone 'Asia/Tokyo')::date < (c.started_at at time zone 'Asia/Tokyo')::date as older_day from private."+slug+"_guest_plays_v1 d join private.lab_counted_starts_v1 c on c.play_id=d.start_id where c.game_slug=$1",[slug])).rows;
+     assert.deepEqual(r,[{same_id:true,older_day:true}]);
+     console.log(slug+': baseline 1 + same-ID late common 1 = 2; JST receipt days diverge');
+   }
+ } finally {await db.close();}
+});
+
+test('guard prevents new enrollment or reactivation for dual-route titles; other modes and stop still work', async () => {
+ const db=await PGlite.create();
+ try {
+  await db.exec(fixture);
+  for(const n of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql']) await db.exec(await source(n));
+  await db.exec("insert into public.games values ('iroate',true),('ironarabe',true),('example_single_path',true)");
+  const enable=async(slug)=>(await db.query('select private.enable_lab_counted_starts_v1($1) as ok',[slug])).rows[0].ok;
+  const batch=async(slug,accepting)=>(await db.query('select private.set_lab_play_batch_v1($1,$2) as ok',[slug,accepting])).rows[0].ok;
+  assert.equal(await enable('ironarabe'),true);
+  assert.equal(await batch('ironarabe',true),true);
+  const acl="select oid::regprocedure::text as fn, proowner, proacl, prosecdef, proconfig from pg_proc where proname in ('enable_lab_counted_starts_v1','set_lab_play_batch_v1') order by fn";
+  const rules=(await db.query(acl)).rows;
+  const guard=await read('../docs/chameleonjp-lab/staged/dual-start-cutover/hold-unsafe-enrollment.sql');
+  await db.exec(guard);
+  await db.exec(guard);
+  assert.deepEqual((await db.query(acl)).rows,rules);
+  assert.equal(await enable('iroate'),false);
+  assert.equal(await enable('ironarabe'),false);
+  assert.equal(await batch('ironarabe',false),true);
+  assert.equal(await batch('ironarabe',true),false);
+  assert.equal(await enable('example_single_path'),true);
+  assert.equal(await batch('example_single_path',true),true);
+  const active=(await db.query('select game_slug, accepting from private.lab_play_batch_modes_v1 order by game_slug')).rows;
+  assert.deepEqual(active,[{game_slug:'example_single_path',accepting:true},{game_slug:'ironarabe',accepting:false}]);
+  await db.exec("create or replace function private.set_lab_play_batch_v1(p_game_slug text,p_accepting boolean) returns boolean language sql as 'select false'");
+  await assert.rejects(db.exec(guard),/Unknown definition or owner/);
+  await db.exec('rollback');
+  assert.equal(await batch('example_single_path',true),false,'unknown helper was left unchanged');
+ } finally {await db.close();}
+});
