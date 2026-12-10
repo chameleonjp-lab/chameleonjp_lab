@@ -110,6 +110,7 @@ try{
   for(const stream of streams)expected[stream.bucket]+=stream.count;
   assert.equal(average(expected),startCount);
   if(process.env.BATCH_FIRST!==undefined)assert.ok(['0','1'].includes(process.env.BATCH_FIRST));
+  let testedWays=0;
   for(const batch of process.env.BATCH_FIRST==='1'?[true,false]:[false,true]){
     const prefix=batch?'scale_new_':'scale_old_';
     const names=expected.map((_,i)=>prefix+String(i).padStart(3,'0'));
@@ -146,6 +147,17 @@ try{
     const resulting=await admin.query(
       'select g.game_slug,s.total_play_count from public.games g cross join lateral public.get_game_play_stats(g.game_slug) s where g.game_slug = any($1::text[]) order by g.game_slug',[names]);
     assert.deepEqual(resulting.rows.map(row=>Number(row.total_play_count)),expected);
+    const byDay=await admin.query(
+      "select game_slug,play_count from lab_ranking_private.game_plays_between($1::date::timestamp at time zone 'Asia/Tokyo',($1::date+1)::timestamp at time zone 'Asia/Tokyo') where game_slug=any($2::text[]) order by game_slug",
+      [today,names]);
+    assert.deepEqual(byDay.rows.map(row=>Number(row.play_count)),expected,'JST day reader must keep every start');
+    const byMonth=await admin.query(
+      'select game_slug,play_count from public.lab_monthly_game_plays_v1() where game_slug=any($1::text[]) order by game_slug',[names]);
+    assert.deepEqual(byMonth.rows.map(row=>Number(row.play_count)),expected,'monthly reader must keep every start');
+    const {rows:[summary]}=await admin.query('select * from public.lab_play_summary_v1()');
+    const shouldBe=++testedWays*startCount;
+    for(const key of ['total_plays','today_plays','last_7_plays','last_30_plays'])assert.equal(Number(summary[key]),shouldBe,key);
+    assert.equal(Number(summary.ranked_players),0,'anonymous starts are not ranked players');
     const sum={requests:0,admissionRetries:0,sentWire:0,receivedWire:0,sentBody:0,receivedBody:0,httpTimeouts:0,dbTimeouts:0};
     const all=[];
     for(const slug of names){
@@ -156,7 +168,7 @@ try{
     assert.equal(sum.requests,(batch?streamCount:startCount)+sum.admissionRetries);
     assert.equal(all.length,sum.requests);
     assert.ok(sum.sentWire>sum.sentBody && sum.receivedWire>sum.receivedBody);
-    console.log(JSON.stringify({batch,streams:streamCount,windows,starts:startCount,maxStartsPerWindow:Math.max(...expected),...sum,
+    console.log(JSON.stringify({batch,streams:streamCount,windows,starts:startCount,maxStartsPerWindow:Math.max(...expected),...sum,jstDayTotal:startCount,monthlyTotal:startCount,aggregateIncludesAll:shouldBe,
       wallMs:+elapsed.toFixed(3),dbRoundtripP95Ms:+percentile(all).toFixed(3),dbRoundtripSumMs:+average(all).toFixed(3)}));
   }
 }finally{
