@@ -10,6 +10,7 @@ const first='93f1e99b-1546-4a6f-8870-001123456789', next='93f1e99b-1546-4a6f-887
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});
 try{
+ for(const denyStorage of [false,true]){
   const c=await browser.newContext({serviceWorkers:'block'});
   const old=[],batched=[],unexpected=[];
   let acceptOld=false;
@@ -36,11 +37,14 @@ try{
       '<script type=module>import {recordPlayStart} from "/play-start.js";window.starts=recordPlayStart;</script>'});
     return route.abort();
   });
-  await c.addInitScript(now=>{
+  await c.addInitScript(({now,denyStorage})=>{
     window.now=now;
     Date.now=()=>window.now;
     Math.random=()=>0.5;
-  },original);
+    if(denyStorage)Object.defineProperty(window,'localStorage',{
+      get(){throw new DOMException('fixture denies localStorage','SecurityError');}
+    });
+  },{now:original,denyStorage});
   const open=async()=>{const p=await c.newPage();await p.goto(origin+'/fixture.html');await p.waitForFunction(()=>window.starts);return p;};
   const check=async(test,label)=>{
     for(let i=0;i<100&&!test();i++)await new Promise(r=>setTimeout(r,30));
@@ -53,9 +57,16 @@ try{
   await check(()=>old.length>=1&&batched.length>=1,'both accepted routes can reach the isolated receiver');
   assert.deepEqual(old,[{p_play_id:first,p_game_slug:'fixture_retry'}]);
   assert.deepEqual(batched.map(r=>[r.p_game_slug,r.p_play_day,r.p_total]),[['fixture_retry','2026-12-10',1]]);
-  const legacyRetry='chameleonjp-lab:play-start-legacy-retry:v2';
-  await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'{}').attempts>=1,legacyRetry);
-  const due=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).due,legacyRetry);
+  const storedRetry=async denied=>denied
+    ? await (await import('/play-start-backup.mjs')).readLegacyRetry()
+    : JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2')||'{}');
+  await page.waitForFunction(async denied=>{
+    const retry=denied
+      ? await (await import('/play-start-backup.mjs')).readLegacyRetry()
+      : JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2')||'{}');
+    return retry?.attempts>=1;
+  },denyStorage);
+  const due=(await page.evaluate(storedRetry,denyStorage)).due;
   assert.equal(due-original,185_000);
   await page.close();
   const again=await open();
@@ -68,5 +79,8 @@ try{
   assert.deepEqual(old,[{p_play_id:first,p_game_slug:'fixture_retry'},{p_play_id:first,p_game_slug:'fixture_retry'}]);
   assert.equal(batched.length,1);
   assert.deepEqual(unexpected,[]);
-  console.log(engine.name()+': old 429 did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
+  console.log(engine.name()+(denyStorage?' IDB fallback':' standard storage')+
+    ': old 429 did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
+  await c.close();
+ }
 }finally{await browser.close();}
