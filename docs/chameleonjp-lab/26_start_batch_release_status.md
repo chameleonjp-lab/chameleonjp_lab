@@ -316,6 +316,10 @@
 | [トレメシ #26](https://github.com/chameleonjp-lab/toremeshi/pull/26) | `150f5d9f2986` | [成功](https://github.com/chameleonjp-lab/toremeshi/actions/runs/48362952913) | 単体67件と隔離Chromium・WebKit。同じ端末保全の確認。 |
 | [夢を見たんだけどさ #10](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/10) | `95f8237d23f2` | [公開成功](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/48363045058) | 公開前CIが `tests/*.cjs` だけ実行し追加の2つの `.mjs` は対象外だった。[#11](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/11)でCI対象に追加。固定版から取り出した単体6件・隔離Chromium合格。[#11 の最新CI](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/48498740063)でも両テストが実行され、JSTをまたぐ後続開始と別タブで更新した控えの保全を確認。ゲーム側の差分はなく、公開ジョブはスキップ。 |
 
+#### ベク取る・尊厳無印のブラウザ回帰を公開前CIに追加
+
+マージ済み版の単体検査は成功していたが、後続のJST日付の開始と別タブで更新された控えを確かめる既存ブラウザ試験はCI未登録。[ベク取る #12](https://github.com/chameleonjp-lab/bekutoru/pull/12) `c1be382c3c492ad3ecaff9619b45091f131544f5` と [尊厳無印 #20](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/pull/20) `c033b92d9912ac7257f06bba5ea6c736c4971558` で既存Playwrightに追加。Git blob一致のファイルで隔離Chromiumを再実行し両方合格。[ベク取るCI](https://github.com/chameleonjp-lab/bekutoru/actions/runs/48499044418)・[尊厳無印CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka/actions/runs/48499054515) はこの記録時点で進行中。変更はワークフローのみで未マージ。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
