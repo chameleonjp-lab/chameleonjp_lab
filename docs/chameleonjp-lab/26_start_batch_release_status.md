@@ -238,6 +238,10 @@
 
 [PR #19](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/19) の公開版 `3fb7e903052bf8fedf635a434ec1ca31a78cf9cb` は[通常Pages配備](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48363182306)成功。[別の配布用ワークフロー](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48363184420) は検査成功・配布ジョブスキップ。固定版の試験と対象2ファイルのblobを照合し隔離Chromiumで実行。通常・ハード・鬼ハードの各モードで部分受理後の90秒指定、進捗がない場合の間隔延長、再読み込み後の残件、旧版と新版が混じるタブ、名前付きの開始・結果の順を検証。保留のIDは結果に使わず受理したIDだけ通す。ゲーム全編・iPhone・本番受理は未検証。まとめ送信と診断保存の既定OFFは変えていない。
 
+### イカゲット #23：釣り・解体・調理の回復と部分受理
+
+[PR #23](https://github.com/chameleonjp-lab/ikagetto/pull/23) のマージコミット `04d2eb34330d9c7b343927dcc4c2bfff018915ea` の[隔離CI](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363220567) は成功。実行ログで釣り・解体・調理各開始1件／結果1件・元JST日維持を確認。部分受理の試験では日付無効だけを除き、指定90秒より前には別タブからも再送せず、受付が進めば通常の1分間隔に戻る。別の[Pages配備](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363218529) は成功。検証付きの特殊配備ワークフローの配備ジョブはスキップで、こちらの成功とは別。専用まとめ受付は既定OFF。3モードを本番総計へどう含めるか、受理結果、iPhoneは未確認。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
