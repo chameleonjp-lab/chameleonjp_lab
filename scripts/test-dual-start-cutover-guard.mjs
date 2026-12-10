@@ -151,3 +151,46 @@ test('read-only audit matches receipts outside the window, counts conflicts and 
   await db.exec('commit');
  } finally { await db.close(); }
 });
+
+test('cumulative receipts cannot distinguish a delayed baseline start from a new one',async()=>{
+ const outcomes=[];
+ for(const delayedWasAlreadyCounted of [true,false]){
+  const db=await PGlite.create();
+  try{
+   await db.exec(fixture);
+   for(const slug of ['iroate','ironarabe']){
+    await db.query('insert into public.games values ($1,true)',[slug]);
+    await db.exec('alter table private.'+slug+'_guest_plays_v1 add column start_id uuid');
+   }
+   for(const n of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql',
+     '20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql'])await db.exec(await source(n));
+   const rows=[];
+   for(const slug of ['iroate','ironarabe']){
+    // Ground truth tells the fixture whether A was already represented. Neither A nor
+    // the identity of any single play is present in the cumulative request.
+    await db.query('insert into private.'+slug+'_guest_plays_v1 values (clock_timestamp()-interval \'1 second\',$1)',
+      [delayedWasAlreadyCounted?A:L]);
+    const snapshot=async()=> [
+      Number((await db.query('select total_play_count from public.get_game_play_stats($1)',[slug])).rows[0].total_play_count),
+      Number((await db.query('select play_count from public.lab_monthly_game_plays_v1() where game_slug=$1',[slug])).rows[0]?.play_count??0)
+    ];
+    assert.deepEqual(await snapshot(),[1,1]);
+    assert.equal((await db.query('select private.enable_lab_counted_starts_v1($1) as ok',[slug])).rows[0].ok,true);
+    assert.equal((await db.query('select private.set_lab_play_batch_v1($1,true) as ok',[slug])).rows[0].ok,true);
+    const body=[C,slug,1];
+    const submit=async()=>(await db.query(`select ${f}($1,$2,${todayExpr},$3) as response`,body)).rows[0].response;
+    const one=await submit(),replay=await submit(),counts=await snapshot();
+    assert.equal(one.status,'accepted');assert.equal(one.accepted_total,1);
+    assert.deepEqual(replay,one,'a byte-for-byte aggregate retry is idempotent');
+    assert.deepEqual(counts,[2,2]);
+    rows.push({body,one,replay,counts});
+   }
+   outcomes.push(rows);
+  }finally{await db.close();}
+ }
+ assert.deepEqual(outcomes[0],outcomes[1],'identical aggregate inputs give identical reader results despite different underlying play identity');
+ const correctUniqueCounts=[1,2]; // Already covered in the old ledger vs new play.
+ assert.notEqual(outcomes[0][0].counts[0],correctUniqueCounts[0],'late old play is added twice');
+ assert.equal(outcomes[1][0].counts[0],correctUniqueCounts[1],'a genuine new play must still be added');
+ console.log('iroate/ironarabe: same cumulative packet yields lifetime/month 2/2; correct ground truth is 1 for delayed overlap, 2 for new play.');
+});
