@@ -103,7 +103,15 @@ test('read-only audit matches receipts outside the window, counts conflicts and 
  try {
   await db.exec(fixture);
   await db.exec("alter table private.game_play_sessions add column start_id uuid; alter table private.iroate_guest_plays_v1 add column start_id uuid; alter table private.ironarabe_guest_plays_v1 add column start_id uuid");
+  const preflight=await read('../docs/chameleonjp-lab/staged/dual-start-cutover/audit-preflight.sql');
+  const missing=(await db.query(preflight)).rows;
+  assert.equal(missing.find(x=>x.relation==='private.lab_start_receipt_jst_v1').status,'missing');
   await db.exec("create table private.lab_counted_starts_v1(play_id uuid primary key,game_slug text,started_at timestamptz); create table private.lab_start_receipt_jst_v1(play_id uuid primary key,game_slug text,play_day date)");
+  assert.ok((await db.query(preflight)).rows.every(x=>x.status==='ready'));
+  await db.exec('grant usage on schema private to anon; set role anon');
+  assert.ok((await db.query(preflight)).rows.every(x=>x.status==='unreadable'));
+  await db.exec('reset role');
+
   await db.query("insert into private.iroate_guest_plays_v1(start_id,started_at) values ($1,'2026-12-09T14:59:59Z'),($2,'2026-12-09T15:00:01Z')",[A,C]);
   await db.query("insert into private.ironarabe_guest_plays_v1(start_id,started_at) values ($1,'2026-12-09T15:00:01Z'),($2,'2026-12-09T15:00:01Z')",[A,B]);
   await db.query("insert into private.lab_counted_starts_v1 values ($1,'iroate','2026-12-09T15:00:59Z'),($2,'iroate','2026-12-09T15:01:00Z'),($3,'iroate','2026-12-09T15:01:00Z'),($4,'ironarabe','2026-12-09T15:01:00Z')",[A,L,D,B]);
@@ -117,6 +125,11 @@ test('read-only audit matches receipts outside the window, counts conflicts and 
    ['iroate','matched_named',false,1,0],['iroate','dedicated_only',false,1,0],
    ['ironarabe','dedicated_only',false,1,0],['ironarabe','named_guest_conflict',false,1,0]
   ].sort());
+  const matchedGuest=async(lo,hi)=>(await db.query(query,[lo,hi])).rows.find(
+   x=>x.slug==='iroate'&&x.category==='matched_guest')?.receipts??0;
+  assert.equal(await matchedGuest('2026-12-09','2026-12-10'),1);
+  assert.equal(await matchedGuest('2026-12-10','2026-12-11'),1);
+  assert.equal(await matchedGuest('2026-12-09','2026-12-11'),1,'adjacent intake windows are not additive');
   assert.deepEqual((await db.query(query,['2026-12-01','2026-12-30'])).rows,[]);
   assert.ok(result.every(x=>Object.keys(x).sort().join(',')==='category,exact_start_day_known,receipt_day_disagreements,receipts,slug'));
   await db.exec('commit');

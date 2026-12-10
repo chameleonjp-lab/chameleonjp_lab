@@ -1,6 +1,8 @@
 -- Staged, read-only diagnostic. Not a migration, not a display total.
 -- Bind $1 inclusive and $2 exclusive to dates in JST; limit each audit to 7 days.
+-- Run audit-preflight.sql first. Do not run if any prerequisite is not ready.
 -- Select IDs observed in the window, then match partners outside it as well.
+-- NOT ADDITIVE: the same ID may be in two disjoint windows via opposite intake days.
 with audit_window as (
   select $1::date as lo, $2::date as hi
   where $2::date > $1::date and ($2::date - $1::date) <= 7
