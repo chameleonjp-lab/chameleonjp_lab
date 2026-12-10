@@ -258,6 +258,10 @@
 
 実験場 [#161](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/161) マージ版 `a29c3b1d605ee82039c32c7f1516c8088d461b32` の診断・受付SQLとテスト、SHA-256照合済みの従来版SQLを隔離PGliteで実行、1/1成功。切替より古い日や既存IDとの衝突では拒否位置を返し、衝突前に受理済みの控えは維持される。再試行・名前付き開始IDでの結果登録を含む隔離確認は最終集計3件、ランキング1件。SQLを再適用しても関数の権限は変わらず、受付中の適用は拒否する。[マージ時の検査・Pages公開](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48076240910) と本番DBでの適用は別。本番への適用・負荷試験・受理確認は未実施。
 
+### カメレオる #63：通常CIの成果物をPagesに流用しない
+
+[#63のマージ版CI](https://github.com/chameleonjp-lab/chameleol/actions/runs/48137160797) は成功したが、[CI定義](https://github.com/chameleonjp-lab/chameleol/blob/96449baa92b940783df63dee32df687ced3a6959/.github/workflows/ci.yml) の公開候補ビルドは別のChatGPT Sites向け単独版で、ランキングAPIを含むGitHub Pagesへの配備ジョブはない。現行の[配布ブランチ](https://github.com/chameleonjp-lab/chameleol/tree/eb57e33eca485647b09b0d06d4811b2cefd73fff/v)には版別のリリース記録が31件。公開許可後は [切り戻し手順](https://github.com/chameleonjp-lab/chameleol/blob/96449baa92b940783df63dee32df687ced3a6959/docs/release/release-and-rollback.md) に沿って、旧31版の資源を残したPages用配布を別途生成し、通常・タイムアタックの旧保存復帰、接続先、開始の再送、ランキング表示を照合する。CI成果物の単純な置き換え、公開設定変更、本番衝突テストは行わない。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
