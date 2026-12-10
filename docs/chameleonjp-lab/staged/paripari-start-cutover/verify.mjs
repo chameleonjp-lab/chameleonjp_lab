@@ -74,6 +74,9 @@ try {
   assert.equal(await staged(old),true);
   assert.deepEqual(await totals(),[1,1]);
   await db.query("insert into private.game_play_sessions values ('paripari','fixture-name',$2,$1,now())",[delayed,old]);
+  assert.equal(await value("select exists(select from private.game_play_sessions where game_slug='paripari' and start_id=$1) as value",[delayed]),true);
+  assert.equal(await value("select exists(select from private.staged_cutover_members where start_id=$1) as value",[delayed]),false);
+  assert.deepEqual(await totals(),[1,1],'merely finding a current matching named row is not proof it was counted');
   assert.equal(await staged(delayed),true);
   assert.equal(await staged(delayed),true);
   assert.deepEqual(await totals(),[2,2],'a later named start is not in the frozen historical count');
