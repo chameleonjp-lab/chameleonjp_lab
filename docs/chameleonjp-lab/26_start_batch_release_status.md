@@ -262,6 +262,10 @@
 
 [#63のマージ版CI](https://github.com/chameleonjp-lab/chameleol/actions/runs/48137160797) は成功したが、[CI定義](https://github.com/chameleonjp-lab/chameleol/blob/96449baa92b940783df63dee32df687ced3a6959/.github/workflows/ci.yml) の公開候補ビルドは別のChatGPT Sites向け単独版で、ランキングAPIを含むGitHub Pagesへの配備ジョブはない。現行の[配布ブランチ](https://github.com/chameleonjp-lab/chameleol/tree/eb57e33eca485647b09b0d06d4811b2cefd73fff/v)には版別のリリース記録が31件。公開許可後は [切り戻し手順](https://github.com/chameleonjp-lab/chameleol/blob/96449baa92b940783df63dee32df687ced3a6959/docs/release/release-and-rollback.md) に沿って、旧31版の資源を残したPages用配布を別途生成し、通常・タイムアタックの旧保存復帰、接続先、開始の再送、ランキング表示を照合する。CI成果物の単純な置き換え、公開設定変更、本番衝突テストは行わない。
 
+### イロナラベ #42・イロアテ #19：新規匿名開始を同じIDで照合
+
+[イロナラベ #42](https://github.com/chameleonjp-lab/ironarabe/pull/42) `98772c53ecabfa8e2704b96712dca1a6e5052625` と [イロアテ #19](https://github.com/chameleonjp-lab/iroate/pull/19) `c6586bcb88727cae4cbb170cbe769bbe083a8336` は未マージ。[イロナラベの検査](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48406619673/job/148670531727)・[イロアテの検査](https://github.com/chameleonjp-lab/iroate/actions/runs/48409918529/job/148682560855)で、新しい匿名開始1件が既存の専用・共通の両経路で同一IDを持つことと、端末ストレージ拒否時に同じ控えを永続化へ引き渡すことを確認。いずれも公開ジョブはスキップ。既存の異なるIDは書き換えず、両窓口も残すため、この段階は照合の準備であってDB側で重複排除が有効になった証拠ではない。切替前には片方のみ受理した新規・旧形式と、名前付きランキングを分けて照合する。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
