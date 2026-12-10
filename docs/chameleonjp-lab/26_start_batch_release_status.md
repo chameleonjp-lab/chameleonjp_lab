@@ -341,6 +341,12 @@
 
 [取ればいいのよ #14](https://github.com/chameleonjp-lab/torebaiinoyo/actions/runs/48362943791) `0f2f04f074cf` と [目押しを制す #15](https://github.com/chameleonjp-lab/meoshi_wo_seisu/actions/runs/48362921143) `710c58644073` は、隔離Chromium・WebKitで保存拒否／通信切断／タブ終了から一度引き渡す試験とマージ版のPages公開がいずれも成功。本番DBの受理は未確認。
 
+#### 回帰CIの合格と、実ゲームの開始フックを分ける
+
+新規の開始控えテストを登録した [負けたらお前のせいだから](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/48500760295)、[あなたの1秒って](https://github.com/chameleonjp-lab/anatano_1byou/actions/runs/48500769172)、[充電ｶﾞｯ](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/48500778230)、[虎に優しく](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48500774690) の最新CIが成功。いずれも控えの引き渡し処理を直接試す部品検査で、ゲーム画面の押下や開始フックの動作は別の確認。公開ジョブはスキップ。
+
+[水滴キャッチ #17](https://github.com/chameleonjp-lab/suitekicatch/pull/17) の更新 `e5df97330491a4a27f3f1144ae9c536e24fed598` には、配布時と同じ許可リストで梱包し、縦402×700の実画面を操作する試験も追加。ホーム・カウントダウン0、操作可能になって1、リタイア直後も1、再ゲームで別UUIDが1件。外部通信は遮断し、既存受付の模擬だけを使う。呼び出し行を外したローカル対照は期待どおり失敗した。CI・本番・iPhone実機の確認とは区別する。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
