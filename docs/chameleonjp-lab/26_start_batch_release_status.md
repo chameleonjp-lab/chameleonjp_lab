@@ -96,6 +96,12 @@
 
 差分のコールバックを隔離した8件で、離脱、再戦、一時停止からの復帰、別モードの古い状態、受付応答待ちでの結果送信、再戦後の古い応答無視、匿名側の専用経路を確認。GitHubの [Chromium／WebKit](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48433957344) と [ビルド](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48433957352) は合格。PRは未マージ。本番DBでの開始・結果受理とiPhone実機は未確認。
 
+## サイノメ：専用公開経路の梱包と配備を分離
+
+[ゲームPR #98](https://github.com/chameleonjp-lab/sainome/pull/98) は未マージ。最終差分 `d01185eadb6d529c76e6782fbac01d816c533ce6` を読み戻し、公開設定と梱包スクリプトの2ファイルのみを確認した。公開用ファイルの生成・確認・アップロードを専用ジョブにまとめ、配備側はアップロード側が返した正確な名前を使う。既存の出力ディレクトリは消さず、失敗として停止する。既存ディレクトリに置いた検証ファイルが残ることを隔離環境で確認した。
+
+同コミットの [通常CI](https://github.com/chameleonjp-lab/sainome/actions/runs/48438358931) と [公開ワークフローのPR検証](https://github.com/chameleonjp-lab/sainome/actions/runs/48438358770) は成功。後者の test・package が成功し、成果物 `sainome-pages-48438358770-1`（304,052 bytes）が生成された。deploy は意図どおり対象外。この結果は過去の失敗の原因を確定せず、専用経路での本番反映も証明しない。本番公開後は同コミットの配備ジョブと公開される `release.json`、対応する配信ファイルを別々に確認する。SupabaseとiPhone実機には未接続。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
