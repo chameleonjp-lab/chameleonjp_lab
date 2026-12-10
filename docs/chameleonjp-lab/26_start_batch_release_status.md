@@ -345,7 +345,7 @@
 
 新規の開始控えテストを登録した [負けたらお前のせいだから](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/48500760295)、[あなたの1秒って](https://github.com/chameleonjp-lab/anatano_1byou/actions/runs/48500769172)、[充電ｶﾞｯ](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/48500778230)、[虎に優しく](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48500774690) の最新CIが成功。いずれも控えの引き渡し処理を直接試す部品検査で、ゲーム画面の押下や開始フックの動作は別の確認。公開ジョブはスキップ。
 
-[水滴キャッチ #17](https://github.com/chameleonjp-lab/suitekicatch/pull/17) の更新 `e5df97330491a4a27f3f1144ae9c536e24fed598` には、配布時と同じ許可リストで梱包し、縦402×700の実画面を操作する試験も追加。ホーム・カウントダウン0、操作可能になって1、リタイア直後も1、再ゲームで別UUIDが1件。外部通信は遮断し、既存受付の模擬だけを使う。呼び出し行を外したローカル対照は期待どおり失敗した。CI・本番・iPhone実機の確認とは区別する。
+[水滴キャッチ #17](https://github.com/chameleonjp-lab/suitekicatch/pull/17) の更新 `e5df97330491a4a27f3f1144ae9c536e24fed598` には、配布時と同じ許可リストで梱包し、縦402×700の実画面を操作する試験も追加。ホーム・カウントダウン0、操作可能になって1、リタイア直後も1、再ゲームで別UUIDが1件。外部通信は遮断し、既存受付の模擬だけを使う。呼び出し行を外したローカル対照は期待どおり失敗した。[最新CI](https://github.com/chameleonjp-lab/suitekicatch/actions/runs/48502460741)でも部品検査・配布画面の両方が成功。公開ジョブはスキップ。iPhone実機・本番DBは未確認。
 
 ## 復旧の連絡を受けてから確認する順番
 
