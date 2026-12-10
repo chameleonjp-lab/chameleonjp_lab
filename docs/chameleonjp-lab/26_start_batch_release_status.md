@@ -409,3 +409,23 @@
 4. 本番の集計・転送量・タイムアウトは許可された範囲で実測し、36,384件→5,480件の合成試験と混同しない。iPhone実機で未検証の操作は別欄に残す。
 
 本資料作成時はGitHubを読み取っただけで、Supabase本番への接続、データ送信、SQL適用、公開の再実行はしていない。
+
+## 追加の開始保全・再送検査（2026-12-10 22:10 JST以降の照合）
+
+下表のCIは記載した固定版の隔離検査で、実際の件数が本番で受理されたことは示さない。公開処理の確認はマージ済みと明記した2作品のみ。未マージ行のSHAはPR先端、マージ済み行はマージコミット。
+
+| 作品・PR | 固定版 | 検査・公開状態 | 確認した範囲 |
+| --- | --- | --- | --- |
+| [派遣のサンタクロース #44](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/44) | `55fc0d3b641ecbac5fd7c4bd510b10cbf28782a7` | [マージ後検査・Pages配備成功](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/48535797002) | 2タブ・再読込でも再送の待機を守り、古い応答で消さない。 |
+| [文字数魔法 #18](https://github.com/chameleonjp-lab/mojisu_mahou/pull/18) | `2494e9b092dd01ba6c4f5c7de6b099e17a33a2ee` | [マージ後検査・Pages配備成功](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48535814999) | 呪文の準備は0件、本編から1件。普通の端末保存を拒否しても復旧後に2タブで重複しない。 |
+| [ギャラクシーシャーク #25](https://github.com/chameleonjp-lab/galaxy_shark/pull/25) | `28f6af9d72383bf304c7609741d528c1681b29ad` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48538011249) | 配布版で実戦開始、停止・再開、共通部品の読込失敗後の再開。元のID・時刻を保全。 |
+| [メジェド神は守ってる #29](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/29) | `ff3eb720c82e4ce8de2d6792ec628491caa61c7c` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48542609751) | 保存部品だけでなく実際の再送を検証。OFFに戻して開き直し、IndexedDBだけの未受理分を元ID・元日で回収。 |
+| [ジャングルジム鬼ごっこ #20](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/20) | `c8244f226a260546f2d3e458b3d7d50c6aa6847d` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48543199814) | 通常・ハード・鬼ハードのIndexedDBだけの控えをOFFから回収し、2タブ同時復帰でも各1件。 |
+| [イヌボー #55](https://github.com/chameleonjp-lab/inubo/pull/55) | `25a9db7e3b21ac3c2e4547868cc93bf629c0ca19` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/inubo/actions/runs/48545227381) | 新規割当だけOFFにし、保存済みの再送はON。端末保存障害との組み合わせでも旧IDはまとめ受付、新規は旧受付。 |
+| [カコマレ #54](https://github.com/chameleonjp-lab/kakomare/pull/54) | `9ae8e5e15df95d376bdcf3913ac39ba2fde208f7` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/kakomare/actions/runs/48548351515) | 古い途中保存で名前しかない場合に新規の開始を登録しない。元IDを確認できればそのまま復旧。 |
+| [ゴリラ豪雨 #26](https://github.com/chameleonjp-lab/goriragouu/pull/26) | `ab97c814413aa5d9fe9fb459623c09ee041938d5` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48552308989) | 実画面でカウントダウン中断0、本編開始1、停止・再開で追加0。開始フックと送信の両方を照合。 |
+| [尊厳を賭けようか2 #29](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/29) | `3aa64fc25142472e83f96e74c54cd0fd564e05c8` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/48551759305) | 次の日の開始が先に受理されても、開き直して残った前日分を元のID・日時で1件だけ再送。 |
+
+- イカゲット：釣り・捌き・料理の既存の[隔離CI](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363220567)には、通常の端末保存拒否とOFFへの切替を同時に試す例あり。ファイトフライトの準備中の実装も、ローカルの拒否と切断後にChromium・WebKitで通常・かんたんの元IDと元JST日を回収した。本番設定は変更していない。
+- [タッケウ #41](https://github.com/chameleonjp-lab/takkeu/pull/41)：隔離WebKit操作171件は2分割で合格（86件・85件）。[前回の本番ゲート](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595/job/148130216112)の失敗は読み取り用DB関数群の照合不一致。無料枠再開だけで直るとは判定しない。PR更新で本番ゲートが再実行されるため保留中。復旧後は、まず既存の基準で再照合する。
+- 上記のいずれもiPhone実機・本番DBでの受理は未確認。まとめ送信の既定値、SQL、本番環境には変更を入れていない。
