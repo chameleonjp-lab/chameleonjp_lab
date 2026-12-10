@@ -250,6 +250,10 @@
 
 マージ版 `3c5e9a5e5d86351c39021ed7f0bcb6bfa3921cef` の [Chromium・WebKit実行ログ](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983758/job/148514284213) で、通信切断・保存拒否・タブ終了を挟んで元の開始ID・日時を保全し、永続化確認後だけ控えを消すことを確認。滞った古い控えは後続の引き渡しを止めず、同時に別タブが差し替えた控えは削除しない。通信先は隔離用で、本番受理の証拠ではない。[専用公開ジョブ](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362983696/job/148520102038) の失敗理由は `Pages gate: legacy publishing source.`。[標準Pages](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48362981438) は同じコミットでデプロイ成功。公開設定変更・再実行は不要。本番Supabase・iPhone未確認。
 
+### 共通部品 #168：マージ版での履歴復帰と本番有効化の区別
+
+[PR #168](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/168) のマージ版 `12edea942ae1ca71b6de1d8d082217d500fb1d54` は [検査・Pages公開](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48364310317) 成功。検査ログでは実際のブラウザ履歴キャッシュからの復帰で古い累計は +0、次のJST日付の開始は +1。旧方式90件の復元、2タブでの部分受理・送信中の追加、応答消失時の同一ID再送、保存拒否時の旧控え復元も隔離環境で成功。マージ版の `BATCH_MODES` は空で、新規の本番振り分けは無効。Pages更新は本番RPC稼働・受理・iPhone実機を保証しない。
+
 ## 復旧の連絡を受けてから確認する順番
 
 1. まず許可された読み取りで既存の稼働と現行の受付方式を照合する。リリースフラグやSQLは変更しない。
