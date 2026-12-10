@@ -60,3 +60,5 @@
 | 水滴キャッチ | [suitekicatch](https://github.com/chameleonjp-lab/suitekicatch) | `suiteki_catch` | 版・検査の根拠は進捗台帳。 |
 | 虎に優しく | [toraniyasashiku](https://github.com/chameleonjp-lab/toraniyasashiku) | `torani_yasashiku` | 版・検査の根拠は進捗台帳。 |
 | お年玉チンチロ | [otoshidama_chinchiro](https://github.com/chameleonjp-lab/otoshidama_chinchiro) | `otoshidama_chinchiro` | 版・検査の根拠は進捗台帳。 |
+
+追補：[2026-12-11の開始記録チェックポイント](30_start_record_checkpoint_20261211.md)。端末保全・隔離CI・公開・本番受理の状態を区別する。
