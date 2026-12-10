@@ -410,7 +410,7 @@
 
 本資料作成時はGitHubを読み取っただけで、Supabase本番への接続、データ送信、SQL適用、公開の再実行はしていない。
 
-## 追加の開始保全・再送検査（2026-12-10 22:10 JST以降の照合）
+## 追加の開始保全・再送検査（2026-12-10 23:10 JST時点）
 
 下表のCIは記載した固定版の隔離検査で、実際の件数が本番で受理されたことは示さない。公開処理の確認はマージ済みと明記した2作品のみ。未マージ行のSHAはPR先端、マージ済み行はマージコミット。
 
@@ -427,5 +427,5 @@
 | [尊厳を賭けようか2 #29](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/29) | `3aa64fc25142472e83f96e74c54cd0fd564e05c8` | [最新CI合格、未マージ](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/48551759305) | 次の日の開始が先に受理されても、開き直して残った前日分を元のID・日時で1件だけ再送。 |
 
 - イカゲット：釣り・捌き・料理の既存の[隔離CI](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48363220567)には、通常の端末保存拒否とOFFへの切替を同時に試す例あり。ファイトフライトの準備中の実装も、ローカルの拒否と切断後にChromium・WebKitで通常・かんたんの元IDと元JST日を回収した。本番設定は変更していない。
-- [タッケウ #41](https://github.com/chameleonjp-lab/takkeu/pull/41)：隔離WebKit操作171件は2分割で合格（86件・85件）。[前回の本番ゲート](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595/job/148130216112)の失敗は読み取り用DB関数群の照合不一致。無料枠再開だけで直るとは判定しない。PR更新で本番ゲートが再実行されるため保留中。復旧後は、まず既存の基準で再照合する。
+- [タッケウ #41](https://github.com/chameleonjp-lab/takkeu/pull/41)：隔離WebKit操作171件は2分割で合格（86件・85件）。[前回の本番ゲート](https://github.com/chameleonjp-lab/takkeu/actions/runs/48253737595/job/148130216112)の失敗は読み取り用DB関数群の照合不一致。無料枠再開だけで直るとは判定しない。どの関数が異なるか、原因と現時点の状態は未確定。先端 `278a16a3d2a1bd01649918f288c8203f7ae25c25`。PR更新で本番ゲートが再実行されるため保留中。復旧後は、まず既存の基準で再照合する。
 - 上記のいずれもiPhone実機・本番DBでの受理は未確認。まとめ送信の既定値、SQL、本番環境には変更を入れていない。
