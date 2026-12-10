@@ -1,0 +1,262 @@
+{
+  "observedJst": "2026-12-11T06:55:00+09:00",
+  "scope": {
+    "representative": 53,
+    "merged": 38,
+    "unmerged": 15
+  },
+  "cutover": false,
+  "rows": [
+    {
+      "repo": "ikagetto",
+      "pr": 24,
+      "name": "イカゲット",
+      "modes": "釣り／解体／調理",
+      "observation": "準備中・初期化失敗は0回。実画面でプレイ開始は各1回。",
+      "head": "c271a77b57e83a515a961435d2faba83c6f4b099",
+      "runId": 48644480710,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149502680079,
+          "name": "Game, ranking and mobile smoke tests",
+          "result": "success"
+        },
+        {
+          "id": 149503337016,
+          "name": "deploy",
+          "result": "skipped"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "c271a77b57e83a515a961435d2faba83c6f4b099"
+    },
+    {
+      "repo": "masumen",
+      "pr": 83,
+      "name": "マスメン",
+      "modes": "デッキ準備→戦闘",
+      "observation": "準備0回。戦闘開始1回を保存し、再プレイせずホームで復旧。",
+      "head": "4bc2aa5e661717e597361456049478d8a6745fd3",
+      "runId": 48639593148,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149485180894,
+          "name": "validate",
+          "result": "success"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "4bc2aa5e661717e597361456049478d8a6745fd3"
+    },
+    {
+      "repo": "sabasaba",
+      "pr": 76,
+      "name": "サバサバ",
+      "modes": "通常／エンドレス",
+      "observation": "準備0回。別モードへ切り替えても元モード・元ID・元JST日付を維持。",
+      "head": "c449fda5c1dcce4186e7e5f987ff7cad59b6577b",
+      "runId": 48638317166,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149480653281,
+          "name": "browser (chromium)",
+          "result": "success"
+        },
+        {
+          "id": 149480653765,
+          "name": "browser (webkit)",
+          "result": "success"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "c449fda5c1dcce4186e7e5f987ff7cad59b6577b"
+    },
+    {
+      "repo": "sainome",
+      "pr": 99,
+      "name": "サイノメ",
+      "modes": "300秒・名前付き",
+      "observation": "開始前離脱と初期化失敗は0回。正常は既存の両経路に1回ずつ。同一DBの重複判定ではない。",
+      "head": "91efe814238b8d43cfd6e2f27ac1c0847b1873a9",
+      "runId": 48637325641,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149477330260,
+          "name": "Node tests and release verification",
+          "result": "success"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "91efe814238b8d43cfd6e2f27ac1c0847b1873a9"
+    },
+    {
+      "repo": "yume_wo_mitandakedosa",
+      "pr": 12,
+      "name": "夢を見たんだけどさ",
+      "modes": "通常／再戦",
+      "observation": "初回描画前にリタイアした旧版は1回、修正版は0回。正常開始と再戦は各1回。",
+      "head": "8943a475390b4a3caad87ef9a01918f15648dc00",
+      "runId": 48645863304,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149507678504,
+          "name": "verify",
+          "result": "success"
+        },
+        {
+          "id": 149508271119,
+          "name": "publish",
+          "result": "skipped"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "8943a475390b4a3caad87ef9a01918f15648dc00"
+    },
+    {
+      "repo": "paripari",
+      "pr": 31,
+      "name": "パリパリ",
+      "modes": "通常・名前付き",
+      "observation": "初期化失敗で旧版の名前付き経路は1回、修正版は両経路0回。正常時は両経路で同一ID。旧SQLの重複リスクは残る。",
+      "head": "b456d05490400ab4a896b43c6e62104da3570b31",
+      "runId": 48647176228,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149512574449,
+          "name": "verify",
+          "result": "success"
+        },
+        {
+          "id": 149529178222,
+          "name": "deploy",
+          "result": "skipped"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "b456d05490400ab4a896b43c6e62104da3570b31"
+    },
+    {
+      "repo": "saisupi",
+      "pr": 28,
+      "name": "サイスピ",
+      "modes": "通常・旧受付",
+      "observation": "保存拒否・読み込み失敗後、同じタブと再起動で元ID・JST日に一度だけ復旧。",
+      "head": "209231ae684c21c324ea8a9216a861c9c28c975f",
+      "runId": 48652824275,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149532531384,
+          "name": "verify",
+          "result": "success"
+        },
+        {
+          "id": 149534035490,
+          "name": "deploy",
+          "result": "skipped"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "209231ae684c21c324ea8a9216a861c9c28c975f"
+    },
+    {
+      "repo": "hanabin",
+      "pr": 79,
+      "name": "ハナビン",
+      "modes": "通常・練習の開始境界",
+      "observation": "練習・カウントダウン中は0回。実際の開始を同じタブと再起動で一度だけ復旧。",
+      "head": "e28b439a45db43230735e08682381d774d092e0a",
+      "runId": 48654985932,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149540199536,
+          "name": "Playwright Chromium + WebKit Touch",
+          "result": "success"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "e28b439a45db43230735e08682381d774d092e0a"
+    },
+    {
+      "repo": "chameleonjp_lab",
+      "pr": 178,
+      "name": "実験場",
+      "modes": "隔離DB・合成36,384件",
+      "observation": "一時再送込み5,481/5,483 POST。日別・月別・累計36,384で一致。本番や無料枠の実測ではない。",
+      "head": "bfe88db9da6d67e605264b61e4fcc9f348def6f5",
+      "runId": 48635616898,
+      "runAttempt": 1,
+      "checks": [
+        {
+          "id": 149471045370,
+          "name": "validate",
+          "result": "success"
+        },
+        {
+          "id": 149473086673,
+          "name": "deploy",
+          "result": "skipped"
+        }
+      ],
+      "merged": false,
+      "published": false,
+      "liveDbChecked": false,
+      "physicalDeviceChecked": false,
+      "runHead": "bfe88db9da6d67e605264b61e4fcc9f348def6f5"
+    }
+  ],
+  "core": {
+    "repo": "hanabin",
+    "runId": 48654986045,
+    "head": "e28b439a45db43230735e08682381d774d092e0a",
+    "result": "in_progress",
+    "checks": [
+      {
+        "id": 149540200369,
+        "name": "Full M4 gameplay simulation (Node 24)",
+        "result": "in_progress"
+      },
+      {
+        "id": 149540200799,
+        "name": "Node 24.x",
+        "result": "success"
+      },
+      {
+        "id": 149540200863,
+        "name": "Node 22.x",
+        "result": "success"
+      }
+    ]
+  }
+}

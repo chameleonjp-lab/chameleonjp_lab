@@ -152,3 +152,52 @@ test('a visible report cannot link to a different run or mark a fixture as publi
  assert.throws(()=>verifyFollowup(data,scope,visible.replace('/actions/runs/'+run,'/actions/runs/1')),/visible evidence mismatch/);
  assert.throws(()=>verifyFollowup(data,scope,visible.replace('本番切替なし','本番切替済み')),/visible report claims production/);
 });
+
+const realFlow = 'docs/chameleonjp-lab/33_start_count_real_flow_20261211';
+function verifyRealFlow(data, visible, catalog) {
+ assert.equal(data.cutover,false,'fixture evidence must not imply a cutover');
+ assert.equal(data.scope.representative,catalog.size-1,'representative count must exclude play-only Rotation Reversi');
+ assert.equal(data.scope.merged+data.scope.unmerged,data.scope.representative,'representatives must not double-count followups');
+ assert.match(data.observedJst,/^2026-12-11T\d\d:\d\d:\d\d\+09:00$/);
+ const expectedRepositories=['ikagetto','masumen','sabasaba','sainome','yume_wo_mitandakedosa','paripari','saisupi','hanabin','chameleonjp_lab'];
+ assert.deepEqual(data.rows.map(r=>r.repo),expectedRepositories,'omitted or duplicate fixture');
+ const url='https://github.com/chameleonjp-lab/';
+ const wants=data.rows.map(r=>{
+  assert.ok(catalog.has(r.repo)||r.repo==='chameleonjp_lab');
+  for(const key of ['merged','published','liveDbChecked','physicalDeviceChecked']) assert.equal(r[key],false,'unverified state: '+key);
+  assert.match(r.head,/^[a-f0-9]{40}$/);
+  assert.equal(r.runHead,r.head,'selected run must match exact head');
+  assert.equal(new Set(r.checks.map(j=>j.id)).size,r.checks.length,'duplicate job');
+  assert.ok(r.checks.every(j=>Number.isSafeInteger(j.id)&&j.id>0&&typeof j.name==='string'&&j.name.length>0));
+  for(const n of [r.pr,r.runId,r.runAttempt]) assert.ok(Number.isSafeInteger(n)&&n>0);
+  assert.ok(r.checks.some(j=>j.result==='success'&&!/^(deploy|publish)\b/i.test(j.name)),'needs executed verification');
+  assert.ok(r.checks.every(j=>/^(deploy|publish)\b/i.test(j.name)?j.result==='skipped':['skipped','success'].includes(j.result)),'publishing or failed verification');
+  const attempt=r.runAttempt>1?'/attempts/'+r.runAttempt:'';
+  return '| '+r.name+'：'+r.modes+' | [#'+r.pr+']('+url+r.repo+'/pull/'+r.pr+') · `'+r.head.slice(0,12)+'` | [成功]('+url+r.repo+'/actions/runs/'+r.runId+attempt+') | '+r.observation+' |';
+ });
+ const hana=data.rows.find(r=>r.repo==='hanabin');
+ assert.equal(data.core.head,hana.head,'separate Core run must match the browser commit');
+ assert.notEqual(data.core.runId,hana.runId);
+ assert.ok(data.core.checks.every(j=>['success','in_progress'].includes(j.result)));
+ assert.equal(data.core.result,data.core.checks.every(j=>j.result==='success')?'success':'in_progress','pending simulation is not success');
+ assert.ok(visible.includes('/hanabin/actions/runs/'+data.core.runId));
+ assert.doesNotMatch(visible,/本番切替済み|本番受理済み|実機合格/);
+ assert.deepEqual(visible.split('\n').filter(l=>l.startsWith('| ')&&l.includes('/pull/')),wants,'displayed run or scope mismatch');
+}
+test('second followup separates browser success, pending simulation and deployment',async()=>{
+ const [raw,visible,html]=await Promise.all([read(realFlow+'.json'),read(realFlow+'.md'),read('games.html')]);
+ const catalog=scopeFrom(html);
+ verifyRealFlow(JSON.parse(raw),visible,catalog);
+ for(const [change,reason] of [
+  [d=>d.scope.merged++,/double-count/],
+  [d=>d.rows.pop(),/omitted/],
+  [d=>d.rows[0].runHead='a'.repeat(40),/exact head/],
+  [d=>d.rows[0].checks.forEach(j=>{j.result='skipped';}),/executed verification/],
+  [d=>d.rows[0].published=true,/unverified state/],
+  [d=>d.core.head='a'.repeat(40),/match the browser/],
+  [d=>d.core.checks[0].result=d.core.result==='success'?'in_progress':'success',/pending simulation/],
+ ]){
+  const sample=JSON.parse(raw);change(sample);assert.throws(()=>verifyRealFlow(sample,visible,catalog),reason);
+ }
+ assert.throws(()=>verifyRealFlow(JSON.parse(raw),visible.replace(/(\[成功\]\([^)]+\/actions\/runs\/)\d+/, '$11'),catalog),/displayed run/);
+});
