@@ -213,6 +213,36 @@ test('concurrent transactions do not queue behind hot mode; replay credits once'
    assert.equal(Number(x.psql("select count(*) from private.lab_counted_starts_v1;"))-legacyCountBefore,2,'successful retry contributes once and the other game is counted');
    assert.equal(x.psql(`select string_agg(game_slug, ',' order by play_id) from private.lab_counted_starts_v1 where play_id in ('${D}','${E}');`),'fixture_normal,fixture_hard');
    console.log('PASS: legacy lock timeout retains same UUID and admission, and other modes stay available in isolated PostgreSQL');
+
+   const hot='fixture_overflow_hot', other='fixture_overflow_other';
+   x.psql(`insert into public.games values ('${hot}',true),('${other}',true);
+     select private.enable_lab_counted_starts_v1('${hot}');select private.enable_lab_counted_starts_v1('${other}');
+     select private.set_lab_play_batch_v1('${hot}',true);select private.set_lab_play_batch_v1('${other}',true);`);
+   // These calls take milliseconds; avoid the end of a real UTC minute.
+   const seconds=Number(x.psql("select floor(extract(second from clock_timestamp()))::int;"));
+   if(seconds>=55)await delay((61-seconds)*1000);
+   fixedDay=x.psql('select '+day+'::text;');
+   assert.equal(JSON.parse(await a.query('begin;\n'+call(A,hot,30))).accepted_total,30);
+   const locked=JSON.parse(await b.query(call(B,hot,50)));
+   assert.deepEqual(locked,{status:'retry',accepted_total:null,retry_after_seconds:2});
+   assert.equal(JSON.parse(await b.query(call(F,other,7))).accepted_total,7);
+   await a.query('commit;');
+   for (const id of [B,C,D])assert.equal(JSON.parse(await b.query(call(id,hot,50))).accepted_total,30);
+   assert.equal(JSON.parse(await b.query(call(E,hot,50))).accepted_total,0);
+   assert.equal(x.psql(`select sum(play_count) from private.lab_play_batch_days_v1 where game_slug='${hot}';`),'120');
+   // Move only the disposable fixture's meter between simulated minutes.
+   const roll=()=>x.psql(`update private.lab_play_batch_admission_v1 set minute_start=date_trunc('minute',clock_timestamp())-interval '1 minute' where game_slug='${hot}';`);
+   roll();
+   for (const id of [A,B,C,D])assert.equal(JSON.parse(await b.query(call(id,hot,50))).accepted_total,50);
+   assert.equal(JSON.parse(await b.query(call(E,hot,50))).accepted_total,30);
+   roll();
+   assert.equal(JSON.parse(await b.query(call(E,hot,50))).accepted_total,50);
+   assert.equal(JSON.parse(await b.query(call(E,hot,50))).accepted_total,50);
+   assert.equal(JSON.parse(await b.query(call(E,hot,23))).accepted_total,50);
+   assert.equal(x.psql(`select sum(play_count) from private.lab_play_batch_days_v1 where game_slug='${hot}';`),'250');
+   assert.equal(x.psql(`select sum(play_count) from private.lab_play_batch_days_v1 where game_slug='${other}';`),'7');
+   console.log('PASS: two PostgreSQL backends, hot overflow 120 then 250 exactly, other mode 7, no lost or double count');
+
  } finally {
    try {await Promise.all(clients.map(c=>c.close()));} finally {x.cleanup();}
  }
