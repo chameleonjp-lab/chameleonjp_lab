@@ -33,7 +33,7 @@ try {
  for(const f of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql'])
    await admin.query(await readFile(new URL(f,sqlRoot),'utf8'));
  const runs=[1,2,3];
- const modes=[...runs.flatMap(i=>['legacy_'+i,'batch__'+i]),'race','hot','cold'];
+ const modes=[...runs.flatMap(i=>['legacy_'+i,'batch__'+i]),'race','hot','cold','budget'];
  for(const m of modes) {
   await admin.query('insert into public.games values ($1,true)',[m]);
   await admin.query('select private.enable_lab_counted_starts_v1($1)',[m]);
@@ -90,7 +90,30 @@ try {
  assert.equal(await count('hot'),0);assert.equal(await count('cold'),1);
  assert.equal((await query(senders[0],'hot',1)).status,'accepted');
  assert.equal(await count('hot'),1);
- console.log(JSON.stringify({samples,timeout,expectedPerMode:80,concurrentConnections:16,staleAndReplayCount:22,otherGameWhileLocked:1,server:(await admin.query('show server_version')).rows[0].server_version},null,2));
+ // Check the per-game per-minute budget and conservation after backoff.
+ // Keep a real wall-clock boundary from splitting the intentionally short burst.
+ const second=new Date().getUTCSeconds();
+ if(second>=54)await sleep((61-second)*1000);
+ const budgetIds=Array.from({length:6},()=>randomUUID());
+ await Promise.all(budgetIds.map((id,i)=>query(senders[i],'budget',25,id)));
+ for(let i=0;i<budgetIds.length;i++)await query(senders[i],'budget',25,budgetIds[i]);
+ assert.equal(await count('budget'),120);
+ const water=await admin.query("select producer_id, accepted_total from private.lab_play_batch_highwater_v1 where game_slug='budget'");
+ const capped=new Map(water.rows.map(row=>[row.producer_id,Number(row.accepted_total)]));
+ const pending=budgetIds.find(id=>(capped.get(id)??0)<25);
+ assert.ok(pending);
+ const pendingReply=await query(senders[0],'budget',25,pending);
+ assert.equal(pendingReply.status,'retry');
+ assert.equal(pendingReply.retry_after_seconds,60);
+ // Advance only the disposable limiter state; keep accepted totals unchanged.
+ await admin.query("update private.lab_play_batch_admission_v1 set minute_start=date_trunc('minute',clock_timestamp())-interval '1 minute' where game_slug='budget'");
+ for(let i=0;i<budgetIds.length;i++){
+   assert.equal((await query(senders[i],'budget',25,budgetIds[i])).accepted_total,25);
+ }
+ assert.equal(await count('budget'),150);
+ for(let i=0;i<budgetIds.length;i++)await query(senders[i],'budget',25,budgetIds[i]);
+ assert.equal(await count('budget'),150);
+ console.log(JSON.stringify({samples,timeout,expectedPerMode:80,concurrentConnections:16,staleAndReplayCount:22,otherGameWhileLocked:1,budgetFirstMinute:120,budgetAfterRetry:150,server:(await admin.query('show server_version')).rows[0].server_version},null,2));
 } finally {
  await Promise.allSettled(clients.map(c=>c.end()));
  if(started)await pg.stop();
