@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const src=(await readFile(new URL('../play-start.js',import.meta.url),'utf8'))
-  .replace('export const PLAY_START_DURABLE_HANDOFF','const PLAY_START_DURABLE_HANDOFF')
-  .replace('export function recordPlayStart','function recordPlayStart')
+  // vm.Script evaluates the implementation with transport mocks, not ESM.
+  .replace(/^export (?=(?:const|function) )/gm,'')
   .replace("import('./play-start-batch.mjs')","loadMockModule()")
   +'\nglobalThis.start=recordPlayStart;globalThis.handoff=PLAY_START_DURABLE_HANDOFF;';
 const legacy='chameleonjp-lab:play-start:v1:';

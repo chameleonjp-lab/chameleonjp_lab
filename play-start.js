@@ -14,6 +14,7 @@ const legacy = new Map();
 const ingress = new Map();
 const saved = new Set();
 const minute = 60_000;
+const ROTATION_REVERSI = 'rotation_reversi';
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validSegment = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 let alreadyUsed = false;
@@ -26,11 +27,21 @@ let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
 let fallbackImportAttempt = 0, fallbackImportDue = 0;
-let fallbackModule, fallbackRecoveryTimer, shadowBusy, fallbackWrites=Promise.resolve();
+let fallbackModule, fallbackRecoveryTimer, fallbackAccessTimer, shadowBusy, fallbackWrites=Promise.resolve();
 const journalLegacy=new Set();
 const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
 function openFallback(){
-  try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
+  try{
+    if(!globalThis.indexedDB)return Promise.resolve(null);
+  }catch{
+    // The journal may exist even when a quiet page cannot read the getter.
+    if(fallbackAccessTimer===undefined)fallbackAccessTimer=setTimeout(()=>{
+      fallbackAccessTimer=undefined;
+      void recoverFallback();
+    },30_000);
+    return Promise.resolve(null);
+  }
+  if(fallbackAccessTimer!==undefined){clearTimeout(fallbackAccessTimer);fallbackAccessTimer=undefined;}
   if(!fallbackModule&&Date.now()<fallbackImportDue)return Promise.resolve(null);
   clearTimeout(fallbackRecoveryTimer);
   const load=fallbackImportAttempt===0?()=>import('./play-start-backup.mjs')
@@ -213,12 +224,38 @@ function legacyRetryDelay(attempt,retryAfter) {
 function canSendLegacy(now,closing) {
   return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
 }
+function storedIdentityMatches(play) {
+  const matching = [];
+  for (const prefix of [legacyShadow,legacyPrefix]) {
+    const row = readStoredStart(prefix+play.id,play.id);
+    if (row) matching.push(row);
+  }
+  return matching.length > 0 && matching.every(row => row.slug === play.slug && row.time === play.time &&
+    (row.mode??'default') === (play.mode??'default'));
+}
+function matchingStarts(first, now) {
+  if (first.slug !== ROTATION_REVERSI || journalLegacy.has(first.id) ||
+      !storedIdentityMatches(first)) return [first];
+  const group = [first], ids = new Set([first.id.toLowerCase()]);
+  for (const play of legacy.values()) {
+    if (group.length === 16) break;
+    if (play.slug !== first.slug || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) ||
+        play.retryNotBefore > now || !storedIdentityMatches(play)) continue;
+    group.push(play);
+    ids.add(play.id.toLowerCase());
+  }
+  return group;
+}
 async function sendOneV1(closing) {
   recover();
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
-  const next=[...legacy.values()].filter(play=>!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=Date.now()).sort((a,b)=>a.time-b.time)[0];
-  if (!next) return;
   const now=Date.now();
+  const next=[...legacy.values()].filter(play=>
+    (!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=now) &&
+    // Closing/reopening must not send the first Rotation start before its window.
+    (play.slug!==ROTATION_REVERSI||now>=play.time+minute))
+    .sort((a,b)=>a.time-b.time)[0];
+  if (!next) return;
   let tries=legacyCooldown.attempts, claim, module;
   if(journalLegacy.has(next.id)){
     module=await openFallback();
@@ -240,23 +277,38 @@ async function sendOneV1(closing) {
   // Clear the never-attempted marker before any request. Subsequent close
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
+  const group = claim ? [next] : matchingStarts(next, now);
+  const useList = next.slug === ROTATION_REVERSI;
   let retryAfter=0, ambiguousFalse=false, accepted=false;
   // Keep the legacy slot available when older WebViews lack the static timeout helper.
   const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
   const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
   const deadline=controller?setTimeout(()=>controller.abort(),8000):undefined;
   try {
-    const response=await fetch(path+'lab_record_play_start_v1',{
+    const response=await fetch(path+(useList?'lab_record_play_start_list_v1':'lab_record_play_start_v1'),{
       method:'POST',credentials:'omit',redirect:'error',keepalive:true,
       headers:{apikey:publishableKey,'content-type':'application/json'},
       signal:nativeSignal??controller?.signal,
-      body:JSON.stringify({p_play_id:next.id,p_game_slug:next.slug}),
+      body:JSON.stringify(useList ? {p_game_slug:next.slug,p_play_ids:group.map(play=>play.id)} :
+        {p_game_slug:next.slug,p_play_id:next.id}),
     });
     const h=response.headers?.get('retry-after')??'';
     retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
     const decision=response.ok ? await response.json() : null;
-    ambiguousFalse=decision===false;
-    accepted=decision===true;
+    if (useList) {
+      const sent = new Set(group.map(play=>play.id.toLowerCase()));
+      if (Array.isArray(decision) && decision.every(id=>typeof id==='string' && sent.has(id))) {
+        const acknowledged = new Set(decision);
+        for (const play of group.slice(1)) {
+          if (acknowledged.has(play.id.toLowerCase()) && storedIdentityMatches(play)) remove(play,false);
+        }
+        accepted = acknowledged.has(next.id.toLowerCase()) && (claim || storedIdentityMatches(next));
+        ambiguousFalse = !acknowledged.has(next.id.toLowerCase());
+      }
+    } else {
+      ambiguousFalse=decision===false;
+      accepted=decision===true;
+    }
     // A legacy false conflates admission pressure and invalid inputs; never
     // discard a valid recorded start just because the server returned false.
   } catch {} finally {
@@ -346,6 +398,8 @@ function pump(closing=false) {
   if(!closing&&(legacy.size||ingress.size))timer=setTimeout(pump,5000);
 }
 export const PLAY_START_DURABLE_HANDOFF = 1;
+// Rotation must never hand off to an older client that submits individual starts.
+export const ROTATION_PLAY_START_LIST = 1;
 
 function identifyStart(slug,options) {
   if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;

@@ -88,7 +88,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await slugs(), ['rotation_reversi', 'liquid_reversi', 'iroate']);
     await page.locator('[data-accordion="rotation_reversi"]').tap();
     const rotationDialog = page.locator('#dialog-rotation_reversi');
-    assert.equal(await rotationDialog.locator('.stat-box').count(), 0);
+    assert.equal(await rotationDialog.locator('#plays-rotation_reversi').textContent(), '65,000回');
     assert.equal(await rotationDialog.locator('[id^="detail-"]').count(), 0);
     assert.ok(await rotationDialog.locator('a[href="https://chameleonjp-lab.github.io/rotation_reversi/"]').count());
     await rotationDialog.locator('.dialog-close').tap();
