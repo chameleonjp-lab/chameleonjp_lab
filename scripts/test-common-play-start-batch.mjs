@@ -13,7 +13,7 @@ const retry='chameleonjp-lab:play-start-legacy-retry:v2';
 const uuid=n=>'00000000-1111-4000-8000-'+String(n).padStart(12,'0');
 const startTime=Date.parse('2026-12-06T14:59:59Z');
 const yieldToBrowser=()=>new Promise(r=>setImmediate(r));
-function make({disk=new Map(),activation=false,clock={now:startTime},network=[],batch=[],online=true,lock={held:false}}={}) {
+function make({disk=new Map(),activation=false,clock={now:startTime},network=[],batch=[],online=true,lock={held:false},random=()=>0}={}) {
   let n=500,jobs=0,mockTime=0,response=true,failImport=false,httpStatus=200,retryAfter="",storageFailed=false;
   class LocalDate extends Date{static now(){return clock.now;}}
   const listeners={};
@@ -28,7 +28,7 @@ function make({disk=new Map(),activation=false,clock={now:startTime},network=[],
       startPlayBatchInBrowser:()=>({record:async(...x)=>{batch.push(x);return true;},flush:async()=>{mockTime++;}}),
     };},
   };
-  state.Math.random=()=>0;
+  state.Math.random=random;
   const c=vm.createContext(state);
   vm.runInContext(activation?src.replace('Object.freeze({})',"Object.freeze({game:['cpu']})"):src,c);
   assert.equal(c.handoff,1);
@@ -240,4 +240,35 @@ console.log('PASS: legacy 522 logged twice; 60s then 120s retry, no reopen/close
   assert.equal(disk.get(shadow+id),'{"truncated":','preserve unreadable shadow unchanged');
   clock.now+=180000;a.fire('online');await yieldToBrowser();
   assert.equal(network.length,1,'unreadable shadow cannot re-submit');
+}
+
+{
+  const results=[];
+  const cases=[
+    [0,429,"120"],
+    [0.5,429,"120"],
+    [0.8,503,new Date(startTime+120_000).toUTCString()],
+    [0.8,429,"3600"],
+  ];
+  for(const [sample,status,header] of cases){
+    const clock={now:startTime},disk=new Map(),network=[];
+    const a=make({clock,disk,network,random:()=>sample});
+    const id=uuid(800+results.length);
+    a.http(status,header);
+    assert.equal(a.start('game',{id,startedAt:startTime}),true);
+    a.fire('pagehide');await yieldToBrowser();
+    const due=JSON.parse(disk.get(retry)).due;
+    assert.equal(network.length,1);
+    const b=make({clock,disk,network,random:()=>0});
+    clock.now=due-1;
+    b.fire('online');b.fire('pagehide');a.fire('online');await yieldToBrowser();
+    assert.equal(network.length,1);
+    clock.now=due;b.fire('online');await yieldToBrowser();
+    assert.deepEqual(network,[{p_play_id:id,p_game_slug:'game'},{p_play_id:id,p_game_slug:'game'}]);
+    assert.equal(disk.has(shadow+id),false,'matching acceptance drains the original receipt');
+    results.push(due-startTime);
+  }
+  assert.deepEqual(results,[120_000,125_000,128_000,3_600_000],
+    "seconds and HTTP date headers should spread, without extending the existing one-hour bound");
+  console.log('PASS: legacy Retry-After floors, bounded spread and same-ID recovery, no external network.');
 }

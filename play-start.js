@@ -197,8 +197,18 @@ function delayLegacy(due,attempts,initial=false) {
   legacyCooldown=initial?{due,attempts,initial:true}:{due,attempts};
   try {localStorage.setItem(retryKey,JSON.stringify(legacyCooldown));} catch {}
 }
-function backoff(attempts,base) {
-  return Math.min(15*minute,base*2**Math.min(6,attempts-1))+Math.floor(Math.random()*10_000);
+function backoff(attempts,base,sample=Math.random()) {
+  return Math.min(15*minute,base*2**Math.min(6,attempts-1))+Math.floor(sample*10_000);
+}
+function legacyRetryDelay(attempt,retryAfter) {
+  const sample=Math.random();
+  const local=backoff(attempt,minute,sample);
+  const bound=3600_000;
+  const floor=Math.min(retryAfter*1000,bound);
+  if(local>floor)return local;
+  // Preserve the server's minimum without synchronizing waiting clients.
+  const spread=Math.min(10_000,floor/10,bound-floor);
+  return floor+Math.floor(sample*spread);
 }
 function canSendLegacy(now,closing) {
   return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
@@ -231,11 +241,15 @@ async function sendOneV1(closing) {
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
   let retryAfter=0, ambiguousFalse=false, accepted=false;
+  // Keep the legacy slot available when older WebViews lack the static timeout helper.
+  const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
+  const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
+  const deadline=controller?setTimeout(()=>controller.abort(),8000):undefined;
   try {
     const response=await fetch(path+'lab_record_play_start_v1',{
       method:'POST',credentials:'omit',redirect:'error',keepalive:true,
       headers:{apikey:publishableKey,'content-type':'application/json'},
-      signal:globalThis.AbortSignal?.timeout?.(8000),
+      signal:nativeSignal??controller?.signal,
       body:JSON.stringify({p_play_id:next.id,p_game_slug:next.slug}),
     });
     const h=response.headers?.get('retry-after')??'';
@@ -245,7 +259,9 @@ async function sendOneV1(closing) {
     accepted=decision===true;
     // A legacy false conflates admission pressure and invalid inputs; never
     // discard a valid recorded start just because the server returned false.
-  } catch {}
+  } catch {} finally {
+    if(deadline!==undefined)clearTimeout(deadline);
+  }
   if(accepted){
     await settle(Date.now()+minute,0);
     journalLegacy.delete(next.id);
@@ -267,7 +283,7 @@ async function sendOneV1(closing) {
     return;
   }
   const attempt=Math.min(8,tries+1);
-  await settle(Date.now()+Math.max(backoff(attempt,minute),Math.min(retryAfter,3600)*1000),attempt);
+  await settle(Date.now()+legacyRetryDelay(attempt,retryAfter),attempt);
 }
 async function drainLegacy(closing) {
   if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing))return;
