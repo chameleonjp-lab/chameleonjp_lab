@@ -7,6 +7,7 @@ const retryKey = 'chameleonjp-lab:play-start-legacy-retry:v2';
 const path = 'https://mlpnjgezrnhdxsxolyzj.supabase.co/rest/v1/rpc/';
 const publishableKey = 'sb_publishable_drzcy0v97knU6FgjqSgBHw_0A9XPdFM';
 const officialOrigin = 'https://chameleonjp-lab.github.io';
+const officialOrigins = new Set([officialOrigin, 'https://chameleonjp.com']);
 // Every game is off until its actual start hooks, mode mapping, receipts and the
 // accepting receiver have been proved. Existing V1 receipts never move to V2.
 const BATCH_MODES = Object.freeze({});
@@ -402,7 +403,7 @@ export const PLAY_START_DURABLE_HANDOFF = 1;
 export const ROTATION_PLAY_START_LIST = 1;
 
 function identifyStart(slug,options) {
-  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
+  if(!officialOrigins.has(globalThis.location?.origin)||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
   if(typeof mode!=='string'||!validSegment.test(mode))return false;
   const requireBatch=options?.requireBatch===true;
@@ -492,7 +493,7 @@ function resumePendingStarts() {
   }
   void recoverFallback();
 }
-if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
+if(typeof window!=='undefined'&&officialOrigins.has(window.location.origin)) {
   window.addEventListener('online',resumePendingStarts);
   window.addEventListener('pageshow',event=>{
     if(event.persisted)resumePendingStarts();

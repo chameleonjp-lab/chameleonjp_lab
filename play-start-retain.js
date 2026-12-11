@@ -1,5 +1,5 @@
 (() => {
-  if (globalThis.location?.origin !== 'https://chameleonjp-lab.github.io') return;
+  if (!(globalThis.location?.origin === "https://chameleonjp-lab.github.io" || globalThis.location?.origin === "https://chameleonjp.com")) return;
   const legacy = 'chameleonjp-lab:play-start:v1:';
   const retained = 'chameleonjp-lab:play-start-retained:v2:';
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
