@@ -48,7 +48,7 @@ export async function verifyDetail(browser,fixture) {
   const base=new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
   const page=await browser.newPage({viewport:{width:402,height:700},isMobile:true,hasTouch:true});
   const errors=[],direct=[],seen=[];
-  let unavailable=false,allowNext=false;
+  let unavailable=false,allowNext=false,boardStatus=200;
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(9000);
   await page.route('**/*',async r=>{
@@ -69,6 +69,7 @@ export async function verifyDetail(browser,fixture) {
     if (!type) return r.abort();
     if(path.endsWith('.json')){
       seen.push(path);
+      if (path==='boards/iroate.json' && boardStatus!==200) return r.fulfill({status:boardStatus});
       if(unavailable) return r.fulfill({status:503});
     }
     try{
@@ -95,6 +96,17 @@ export async function verifyDetail(browser,fixture) {
   await wait('.ranking-card:not([hidden]) .detail-row');
   await page.locator('#ranking-saved').waitFor();
   unavailable=false;
+  // A withdrawn board must be forgotten. A later 429, even on a cold
+  // navigation, must not issue a burst of database reads or restore it.
+  for (boardStatus of [404,429]) {
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('[data-rank-retry]:visible').waitFor();
+    assert.equal(await page.locator('.ranking-card .detail-row').count(),0);
+    assert.equal(await page.locator('#ranking-saved').isVisible(),false);
+  }
+  boardStatus=200;
+  await page.locator('[data-rank-retry]:visible').click();
+  await wait('.ranking-card:not([hidden]) .detail-row');
   for(const [slug,selector] of [
     ['haken_no_santaclaus','#jungle-board li'],['medjedshin_ha_mamotteru','#jungle-board li'],
     ['junglegym_onigokko','#jungle-board li'],['otoshidama_chinchiro','#jungle-board li'],

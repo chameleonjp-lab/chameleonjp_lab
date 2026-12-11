@@ -4,10 +4,8 @@ const modes = [
   ['junglegym_onigokko','junglegym_board_v1','p_mode',['normal','hard','oni_hard'],'rank display_name score'],
   ['medjedshin_ha_mamotteru','medjed_board_v1',null,['default'],'rank display_name score wave'],
   ['haken_no_santaclaus','santa_ranking_page_v1',null,['default'],'rank_no display_name score'],
-  ['otoshidama_chinchiro','chinchiro_board_v1','p_metric',['rounds','streak','single','winnings','loss','net'],
-    'rank_no display_name wins losses draws streak single_win winnings loss_money settlement'],
-  ['songen_wo_kakeyouka3_online','songen3_online_board_v1','p_tab',['best','record','points'],
-    'rank display_name best_score match_count wins losses draws record_points total_score songen_points'],
+  ['otoshidama_chinchiro','chinchiro_board_v1','p_metric',['rounds','streak','single','winnings','loss','net']],
+  ['songen_wo_kakeyouka3_online','songen3_online_board_v1','p_tab',['best','record','points']],
   ['ikagetto','ikagetto_board_page_v3','p_mode',['fishing','butcher','cooking'],
     'rank display_name score length_meters weight_kg elapsed_ms has_more'],
   ['ikagetto','ikagetto_hall_of_fame_v1',null,['hall'],
@@ -61,15 +59,24 @@ async function verify(path,doc) {
       !doc.data || await digest([path,doc.generated_at,doc.data]) !== doc.sha256) throw Error('Invalid ranking file');
   return doc;
 }
-async function retrieve(path,previous) {
+async function retrieve(path,entry) {
   const key = prefix + path;
-  let saved = previous;
+  let saved = entry.current;
   if (!saved) {
     try { saved = await verify(path,JSON.parse(sessionStorage.getItem(key))); } catch {}
   }
   try {
     const response = await fetch('./'+path, {cache:'no-cache',credentials:'omit',redirect:'error',
       signal:AbortSignal.timeout(8000)});
+    // A withdrawn file is different from a busy origin. Forget both copies so
+    // even a subsequent network failure cannot bring its contents back.
+    if ([401,403,404,410].includes(response.status)) {
+      saved = entry.current = undefined;
+      try { sessionStorage.removeItem(key); } catch {}
+      badFiles.delete(path);
+      displayStatus();
+      throw Object.assign(Error('Ranking no longer available'),{withdrawn:true});
+    }
     if (!response.ok) throw Error('Ranking unavailable');
     const fresh = await verify(path,await response.json());
     if (saved && Date.parse(fresh.generated_at) < Date.parse(saved.generated_at)) throw Error('Older ranking file');
@@ -90,7 +97,7 @@ export function file(path) {
   let entry = files.get(path);
   if (!entry) { entry = {}; files.set(path,entry); }
   if (!entry.pending && (!entry.current || Date.now() >= entry.checkAt)) {
-    entry.pending = retrieve(path,entry.current).then(doc=>{
+    entry.pending = retrieve(path,entry).then(doc=>{
       entry.current = doc;
       entry.checkAt = Date.now()+(badFiles.has(path) ? 5000 : 110000);
       return doc.data;

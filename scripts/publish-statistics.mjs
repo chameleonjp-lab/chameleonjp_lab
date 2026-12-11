@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {publishDetail,writeRanking} from './publish-detail.mjs';
+import {firstPages} from '../ranking-files.mjs';
 
 const slugPattern = /^[a-z0-9][a-z0-9_]{0,95}$/;
 const validCount = value => Number.isSafeInteger(value) && value >= 0;
@@ -31,8 +32,14 @@ export async function publishStatistics(stage, request = fetch) {
     throw new Error('Missing, stale or invalid public statistics');
   }
   if (!boards || typeof boards !== 'object' || !Object.keys(boards).length) throw new Error('Missing rankings');
+  const active = new Set(snapshot.games.map(g=>g.game_slug));
+  const separate = new Set(['chameleol','liquid_reversi','rotation_reversi',...firstPages.map(p=>p.slug)]);
+  for (const slug of active) {
+    if (!separate.has(slug) && !Object.hasOwn(boards,slug)) throw new Error('Missing ranking for '+slug);
+  }
   await mkdir(join(stage,'boards'));
   for (const [slug,board] of Object.entries(boards)) {
+    if (!active.has(slug)) throw new Error('Inactive ranking');
     const time = Date.parse(board.generated_at);
     if (!slugPattern.test(slug) || !Object.hasOwn(snapshot.stats,slug) || !Number.isFinite(time) ||
         time < Date.now()-3*3600000 || time > Date.now()+60000) throw new Error('Invalid ranking snapshot');

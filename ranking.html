@@ -3817,6 +3817,11 @@
           if (token !== currentLoadToken) return;
           console.error("ranking page load error:", game.slug, tab, error);
           failedOffset = targetOffset;
+          if (error?.withdrawn) {
+            hasDisplayedRows = hasMore = false;
+            lastRevision = null;
+            pager.hidden = true;
+          }
           if (!hasDisplayedRows && pager.hidden) container.replaceChildren();
           status.textContent = "ランキングを取得できませんでした。";
           retry.hidden = false;

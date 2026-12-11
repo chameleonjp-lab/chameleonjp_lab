@@ -29,6 +29,14 @@ test('publishes the public fields and fails before marking an incomplete build',
   for(const file of ['boards/game.json','public-stats.json','ranking-index.json']) assert.doesNotMatch(await readFile(join(dir,file),'utf8'),/internal|private_field/);
   assert.match(await readFile(join(dir,'ranking.html'),'utf8'),/lab-public-statistics/);
   assert.doesNotMatch(await readFile(join(dir,'index.html'),'utf8'),/cdn.jsdelivr.net/);
+  const incomplete=await fixture();
+  data.games.push({...data.games[0],game_slug:'missing'});
+  stats.missing=stats.game;
+  await assert.rejects(publishStatistics(incomplete,request),/Missing ranking for missing/);
+  assert.doesNotMatch(await readFile(join(incomplete,'ranking.html'),'utf8'),/lab-public-statistics/);
+  data.games.pop();
+  await assert.rejects(publishStatistics(await fixture(),async url=>url.pathname.endsWith('lab_common_board_exports_v1')
+    ? Response.json({game:{generated_at,tabs},missing:{generated_at,tabs}}) : request(url)),/Inactive ranking/);
   const bad=await fixture();
   tabs.best.more=true;
   await assert.rejects(publishStatistics(bad,request),/Invalid ranking size/);
@@ -78,7 +86,7 @@ test('one first-page read for concurrent tabs, retained on 503, invalid bytes or
     return Response.json(doc,{status});
   });
   globalThis.document={getElementById:()=>null};
-  globalThis.sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  globalThis.sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   t.after(()=>{delete globalThis.document; delete globalThis.sessionStorage;});
   const {board}=await import('../ranking-files.mjs?cache-test');
   await assert.rejects(board('fixture'));
@@ -100,6 +108,18 @@ test('one first-page read for concurrent tabs, retained on 503, invalid bytes or
   doc=await revision(now);
   assert.equal((await reload('fixture')).generated_at,doc.generated_at);
   now+=7*3600000;
+  status=503;
+  await assert.rejects(reload('fixture'));
+  status=200;
+  doc=await revision(now);
+  await reload('fixture');
+  now+=120000;
+  status=429;
+  assert.equal((await reload('fixture')).generated_at,doc.generated_at);
+  now+=5001;
+  status=404;
+  await assert.rejects(reload('fixture'),{withdrawn:true});
+  assert.equal(storage.size,0);
   status=503;
   await assert.rejects(reload('fixture'));
 });
