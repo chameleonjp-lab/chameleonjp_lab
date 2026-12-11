@@ -1,6 +1,0 @@
-{"order":"old-first"}
-{"batch":false,"streams":5480,"windows":530,"starts":36384,"maxStartsPerWindow":73,"requests":36384,"admissionRetries":0,"sentWire":10237530,"receivedWire":5748672,"sentBody":2983488,"receivedBody":145536,"httpTimeouts":0,"dbTimeouts":0,"wallMs":7068.945,"dbRoundtripP95Ms":2.413,"dbRoundtripSumMs":49206.57}
-{"batch":true,"streams":5480,"windows":530,"starts":36384,"maxStartsPerWindow":73,"requests":5480,"admissionRetries":0,"sentWire":1810452,"receivedWire":1216560,"sentBody":679520,"receivedBody":367160,"httpTimeouts":0,"dbTimeouts":0,"wallMs":1015.369,"dbRoundtripP95Ms":1.931,"dbRoundtripSumMs":7442.246}
-{"order":"batch-first"}
-{"batch":true,"streams":5480,"windows":530,"starts":36384,"maxStartsPerWindow":73,"requests":5480,"admissionRetries":0,"sentWire":1810452,"receivedWire":1216560,"sentBody":679520,"receivedBody":367160,"httpTimeouts":0,"dbTimeouts":0,"wallMs":1377.865,"dbRoundtripP95Ms":3.328,"dbRoundtripSumMs":9413.578}
-{"batch":false,"streams":5480,"windows":530,"starts":36384,"maxStartsPerWindow":73,"requests":36384,"admissionRetries":0,"sentWire":10237530,"receivedWire":5748672,"sentBody":2983488,"receivedBody":145536,"httpTimeouts":0,"dbTimeouts":0,"wallMs":6302.469,"dbRoundtripP95Ms":1.885,"dbRoundtripSumMs":43603.567}
