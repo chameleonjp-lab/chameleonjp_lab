@@ -145,12 +145,13 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await ids(),initial);
     assert.equal(requests,6);
     let staticReads = 0;
+    let sampleTime = new Date().toISOString();
     let liveReads = 0;
     await page.route('**/rest/v1/rpc/lab*', route => { liveReads++; return route.abort(); });
     await page.route('https://raw.githubusercontent.com/**/play-counts.json', route => {
       staticReads++;
       return route.fulfill({ json: {
-        version: 1, asOf: new Date().toISOString(), summary, monthly: totals, liquid: 19
+        version: 1, asOf: sampleTime, summary, monthly: totals, liquid: 19
       }});
     });
     await page.reload();
@@ -162,6 +163,11 @@ for (const engine of [chromium, webkit]) {
     await page.locator('#popularPeriod').waitFor();
     assert.equal(staticReads, 1);
     assert.equal(liveReads, 0);
+    sampleTime = new Date(Date.now() - 86400000).toISOString();
+    await page.reload();
+    await summaryRetry.waitFor();
+    assert.deepEqual(await summaryValues.allTextContents(), ['11,560','810,432','—','—','—']);
+    assert.match(await page.locator('#summaryStatus').innerText(), /JST/);
     assert.deepEqual(errors,[]);
     console.log(engine.name(), 'verified monthly top five, mode totals, ties, retry, modal and newest reset');
   } finally { await browser.close(); }

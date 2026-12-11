@@ -1628,6 +1628,16 @@
     let summaryRequestedAt = 0;
     let summaryMidnightTimer;
 
+    function displaySummary(row, asOf, showPeriods = true) {
+      for (const el of summaryValues) {
+        const field = el.dataset.count;
+        const cumulative = field === "total_plays" || field === "ranked_players";
+        const extra = field === "total_plays" ? rotationReportedPlays + liquidUnmeasuredPlays : 0;
+        el.textContent = showPeriods || cumulative ? formatNumber(row[field] + extra) : "—";
+      }
+      summaryStatus.textContent = asOf ? new Date(asOf).toLocaleString(undefined, { timeZone: "Asia/Tokyo" }) + " JST" : "";
+    }
+
     async function loadPlaySummary() {
       if (summaryLoading || document.hidden) return;
       summaryLoading = true;
@@ -1644,14 +1654,14 @@
               const n = rows[0]?.[el.dataset.count];
               return Number.isSafeInteger(n) && n >= 0;
             })) throw new Error("Invalid play summary");
-        for (const el of summaryValues) {
-          const extra = el.dataset.count === "total_plays" ? rotationReportedPlays + liquidUnmeasuredPlays : 0;
-          el.textContent = formatNumber(rows[0][el.dataset.count] + extra);
-        }
-        summaryStatus.textContent = fromSnapshot ? new Date(snapshot.asOf).toLocaleString(undefined, { timeZone: "Asia/Tokyo" }) + " JST" : "";
+        displaySummary(rows[0], fromSnapshot ? snapshot.asOf : null);
       } catch {
-        for (const el of summaryValues) el.textContent = "—";
-        summaryStatus.textContent = "取得できませんでした";
+        if (countSnapshot) {
+          displaySummary(countSnapshot.summary, countSnapshot.asOf, currentWindow(countSnapshot));
+        } else {
+          for (const el of summaryValues) el.textContent = "—";
+          summaryStatus.textContent = "取得できませんでした";
+        }
         summaryRetry.hidden = false;
       } finally {
         summaryLoading = false;
