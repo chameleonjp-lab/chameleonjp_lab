@@ -11,7 +11,9 @@ const bytes = supplied ? await readFile(supplied) : Buffer.from(JSON.stringify(f
 const entries = readFileContents(JSON.parse(bytes));
 const file = buffer => ({name:'ranking.json', mimeType:'application/json', buffer});
 const allowed = new Set(['ranking-archive.html','ranking-archive.mjs','ranking-archive-worker.js']);
+let serving = true;
 const server = createServer(async (req,res) => {
+  if (!serving) {req.socket.destroy(); return;}
   const name = req.url.slice(1);
   if (!allowed.has(name)) { res.writeHead(404).end(); return; }
   res.setHeader('Content-Type', name.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/javascript');
@@ -21,6 +23,7 @@ await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 const url = 'http://127.0.0.1:' + server.address().port + '/ranking-archive.html';
 try {
   for (const engine of process.env.RANK_TEST_CHROME ? [chromium] : [chromium,webkit]) {
+    serving = true;
     const browser = await engine.launch(process.env.RANK_TEST_CHROME ? {executablePath:process.env.RANK_TEST_CHROME} : {});
     try {
       const context = await browser.newContext({viewport:{width:402,height:700}});
@@ -32,8 +35,9 @@ try {
       await page.locator('#files:enabled').setInputFiles(file(bytes));
       await page.getByText('1ファイルを保存しました。',{exact:true}).waitFor();
       await page.getByText('オフラインで開く準備ができました。').waitFor();
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+      serving = false;
       await page.close();
-      await context.setOffline(true);
       const reopened = await context.newPage();
       reopened.on('pageerror', e => errors.push(e.message));
       await reopened.goto(url);

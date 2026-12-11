@@ -153,7 +153,12 @@ if (typeof document !== 'undefined') {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./ranking-archive-worker.js', {scope:'./ranking-archive.html'})
       .then(() => navigator.serviceWorker.ready)
-      .then(() => { $('offline').textContent = 'オフラインで開く準備ができました。'; })
+      .then(async () => {
+        if (!navigator.serviceWorker.controller) await new Promise(resolve => {
+          navigator.serviceWorker.addEventListener('controllerchange', resolve, {once:true});
+        });
+        $('offline').textContent = 'オフラインで開く準備ができました。';
+      })
       .catch(() => { $('offline').textContent = '再度開くときは通信が必要です。'; });
   }
 }
