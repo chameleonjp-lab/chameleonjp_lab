@@ -168,7 +168,7 @@ async function browserCase(browser, mode, helpers) {
       await page.locator('#playsTab').click();
       assert.equal(await page.locator('#playsPanel').isVisible(), true);
       const calls = await page.evaluate(() => window.__fixtureCalls);
-      assert.ok(calls.some(call => call.operation === 'select' && call.filters.some(([key, value]) => key === 'game_slug' && value === 'iroate')));
+      assert.equal(calls.filter(call => call.operation === 'select' && call.filters.some(([key, value]) => key === 'game_slug' && value === 'iroate')).length, 1, 'reuse the score metadata already read for this game');
       for (const tab of ['first', 'best', 'plays']) {
         assert.ok(calls.some(call => call.name === 'lab_ranking_page_v1' &&
           call.args.p_game_slug === 'iroate' && call.args.p_tab === tab &&

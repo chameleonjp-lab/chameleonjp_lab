@@ -2702,6 +2702,7 @@
         isActive: row.is_active !== false,
         topRanking: cleanText(row.top_ranking_type) || "best",
         ...normalizeGameMetadata(row),
+        hasScoreMetadata: true,
         releaseDate: cleanText(row.release_date),
         key: cleanText(row.game_slug),
         difficultyLabel: "",
@@ -2867,7 +2868,7 @@
         scoreDecimals: Number(game.scoreDecimals || 0)
       };
 
-      if (game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
+      if (game.hasScoreMetadata || game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
 
       try {
         const { data, error } = await readDetailMetadata(() => supabaseClient
