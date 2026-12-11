@@ -48,8 +48,8 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await summaryValues.allTextContents(),Array(5).fill('—'));
     summary = {ranked_players:11560,total_plays:165432,today_plays:0,last_7_plays:7654,last_30_plays:45879};
     await summaryRetry.tap();
-    await page.locator('[data-count="total_plays"]').getByText('165,432').waitFor();
-    assert.deepEqual(await summaryValues.allTextContents(), ['11,560','165,432','0','7,654','45,879']);
+    await page.locator('[data-count="total_plays"]').getByText('810,432').waitFor();
+    assert.deepEqual(await summaryValues.allTextContents(), ['11,560','810,432','0','7,654','45,879']);
     for (const [width,height] of [[320,640],[402,700],[874,402]]) {
       await page.setViewportSize({width,height});
       assert.ok(await page.locator('#playSummary').evaluate(list =>
@@ -144,6 +144,24 @@ for (const engine of [chromium, webkit]) {
     await cards.first().waitFor();
     assert.deepEqual(await ids(),initial);
     assert.equal(requests,6);
+    let staticReads = 0;
+    let liveReads = 0;
+    await page.route('**/rest/v1/rpc/lab*', route => { liveReads++; return route.abort(); });
+    await page.route('https://raw.githubusercontent.com/**/play-counts.json', route => {
+      staticReads++;
+      return route.fulfill({ json: {
+        version: 1, asOf: new Date().toISOString(), summary, monthly: totals, liquid: 19
+      }});
+    });
+    await page.reload();
+    await page.locator('[data-count="total_plays"]').getByText('810,432').waitFor();
+    await page.locator('[data-accordion="liquid_reversi"]').tap();
+    await page.locator('#plays-liquid_reversi').getByText('580,019回').waitFor();
+    await page.locator('#dialog-liquid_reversi .dialog-close').tap();
+    await popular.tap();
+    await page.locator('#popularPeriod').waitFor();
+    assert.equal(staticReads, 1);
+    assert.equal(liveReads, 0);
     assert.deepEqual(errors,[]);
     console.log(engine.name(), 'verified monthly top five, mode totals, ties, retry, modal and newest reset');
   } finally { await browser.close(); }
