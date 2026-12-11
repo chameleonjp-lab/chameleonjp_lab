@@ -33,3 +33,48 @@ test('publishes the public fields and fails before marking an incomplete build',
   await assert.rejects(publishStatistics(bad,request),/Invalid ranking size/);
   assert.doesNotMatch(await readFile(join(bad,'ranking.html'),'utf8'),/lab-public-statistics/);
 });
+
+test('recovers a public board from its first 503 without reloading or multiplying fallbacks', async () => {
+  const html = await readFile(new URL('../ranking.html', import.meta.url), 'utf8');
+  const start = html.indexOf('    const boardRequests = new Map();');
+  const stop = html.indexOf('    async function loadRankings(',start);
+  assert.ok(start >= 0 && stop > start);
+  let now = 0, staticReads = 0, rpcReads = 0;
+  const board = {generated_at:'2026-12-12T00:00:00Z',tabs:Object.fromEntries(['first','best','plays']
+    .map(tab=>[tab,{rows:[{origin:'static-'+tab}],more:false}]))};
+  const fetchBoard = async () => {
+    staticReads++;
+    return staticReads === 1 ? {ok:false,status:503} : {ok:true,json:async()=>board};
+  };
+  const client = {rpc:async (_name, options)=>{
+    rpcReads++;
+    return {data:[{origin:'fallback-'+options.p_tab}]};
+  }};
+  const loadPanel = new Function('fetch','Date','AbortSignal','publishedBoards','DETAIL_PAGE_SIZE','currentLoadToken',
+    'waitForSupabaseSetup','supabaseClient','isKeyUnset','readDetailRankingPage','window',
+    html.slice(start,stop)+'\nreturn loadRankingPanel;')(fetchBoard,{now:()=>now,parse:Date.parse},
+      {timeout(){}},true,500,1,async()=>client,client,false,async run=>run(),{setInterval(){}});
+  function fixture() {
+    const children=new Map();
+    function element(selector) {
+      if(!children.has(selector))children.set(selector,{hidden:true,disabled:false,textContent:'',addEventListener(){}});
+      return children.get(selector);
+    }
+    element('[data-ranking-pager]').querySelector=element;
+    return {parentElement:{querySelector:element},innerHTML:'',replaceChildren(){this.innerHTML='';}};
+  }
+  const a=fixture(), b=fixture(), c=fixture();
+  const load = (el, tab) => loadPanel(el, {slug:'fixture'}, tab,rows=>rows[0].origin,{},1);
+  await load(a,'first');
+  assert.equal(a.innerHTML,'fallback-first');
+  now=4999;
+  await load(b,'best');
+  assert.equal(b.innerHTML,'fallback-best');
+  assert.equal(staticReads,1);
+  now=5000;
+  await Promise.all([load(a,'first'),load(c,'plays')]);
+  assert.equal(a.innerHTML,'static-first');
+  assert.equal(c.innerHTML,'static-plays');
+  assert.equal(staticReads,2);
+  assert.equal(rpcReads,2);
+});

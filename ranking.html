@@ -3746,18 +3746,24 @@
 
     const publishedBoards = Boolean(document.querySelector('meta[name="lab-public-statistics"]'));
     const boardRequests = new Map();
+    const BOARD_FAILURE_RETRY_MS = 5_000;
     function readPublishedBoard(slug) {
-      if (!boardRequests.has(slug)) {
-        const read = fetch("./boards/" + encodeURIComponent(slug) + ".json", {
-          cache:"no-cache", signal:AbortSignal.timeout(8000)
-        }).then(async response => {
-          if (!response.ok) return null;
-          const board = await response.json();
-          return board?.tabs && Number.isFinite(Date.parse(board.generated_at)) ? board : null;
-        }).catch(() => null);
-        boardRequests.set(slug, read);
-      }
-      return boardRequests.get(slug);
+      const previous = boardRequests.get(slug);
+      if (previous && (previous.retryAt === null || Date.now() < previous.retryAt)) return previous.read;
+      const entry = {retryAt:null, read:null};
+      entry.read = Promise.resolve().then(() => fetch("./boards/" + encodeURIComponent(slug) + ".json", {
+        cache:"no-cache", signal:AbortSignal.timeout(8000)
+      })).then(async response => {
+        if (!response.ok) return null;
+        const board = await response.json();
+        return board?.tabs && Number.isFinite(Date.parse(board.generated_at)) ? board : null;
+      }).catch(() => null).then(board => {
+        // Share the in-flight request across tabs; a negative cache must expire.
+        if (board === null) entry.retryAt = Date.now() + BOARD_FAILURE_RETRY_MS;
+        return board;
+      });
+      boardRequests.set(slug, entry);
+      return entry.read;
     }
 
     function loadRankingPanel(container, game, tab, renderRows, stats, token) {
