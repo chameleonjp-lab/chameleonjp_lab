@@ -66,3 +66,12 @@
 ## 配備証拠の読み方
 
 表のリンクは、未マージ行ではPRの先頭コミットの検査、マージ済み行では実際のマージコミットに紐づくpush実行。ワークフロー全体の成功だけでは「配備工程成功」にせず、その版の配備ステップまで確認した。特に[ジャングルジム鬼ごっこ](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48803758547)は成功した実行内の配備がスキップ、[カメレオる](https://github.com/chameleonjp-lab/chameleol/actions/runs/48840779002)は配備候補の検査で、どちらも配備成功19件には含めない。反対に[イロナラベ](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48844396127)は成功した配備に加えて、配布版の静的ファイルと版識別子を同じ実行で照合した。
+
+
+### 04:55 JST：掲載54作品と計測移行台帳53作品を照合
+
+[実験場 #189のマージ版](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/ad7b10e39f6579105237705e4e17fa8e9e5ed3f3)で、`games.html` の作品IDは54件・重複なし。既存の [53作品の計測移行台帳](36_start_count_post_merge_20261211.json) と照合した。間違いみっけは公開ID `machigai_mikke` に対し、リポジトリ `matigaimikke` の易・難・超難の3モードを1作品と数える。別作品や未対応にしない。残る差は回転リバーシ1作品。
+
+- 回転リバーシのカードの65,000回は #189 に記載された申告累計。開始イベントから取得した数値ではない。
+- [回転リバーシ固定版の開始・オンライン受信](https://github.com/chameleonjp-lab/rotation_reversi/blob/618940226fd8513f1bf1bbe854af801f9440b3da/assets/js/game.js#L6689-L6716) と [Cloudflareの対戦状態](https://github.com/chameleonjp-lab/rotation_reversi/blob/618940226fd8513f1bf1bbe854af801f9440b3da/worker/room.mjs) を読み、実験場へのプレイ開始送信は見つからなかった。既存開始計測の移行53作品には算入しない。未計測の作品を新規計測に切り替えた意味でもない。
+- これは公開一覧とコードの照合であり、本番集計やiPhone実機は未検証。公開一覧用の毎時ファイルは集計の読み出しで、個別ゲームからの開始記録の送信とは独立。
