@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+import { publishStatistics } from './publish-statistics.mjs';
 import { publishedRows, renderGuide } from './game-guide.mjs';
 
 // Explicit allowlist: never publish repository metadata, tests, SQL or secrets.
@@ -55,6 +56,14 @@ if (process.env.LAB_REFRESH_GAME_GUIDE === '1') {
     const guide = await readFile(guidePath, 'utf8');
     await writeFile(guidePath, renderGuide(guide, index, rows));
   }
+}
+if (process.env.LAB_PUBLISH_STATISTICS === '1') {
+  await publishStatistics(stage);
+  const snapshot = JSON.parse(await readFile(join(stage, 'public-stats.json'), 'utf8'));
+  const guidePath = join(stage, 'games.html');
+  const guide = await readFile(guidePath, 'utf8');
+  const index = await readFile(join(stage, 'index.html'), 'utf8');
+  await writeFile(guidePath, renderGuide(guide, index, snapshot.games));
 }
 await writeFile(join(stage, '.nojekyll'), '', { flag: 'wx' });
 await writeFile(join(stage, 'release.json'), `${JSON.stringify({ commit })}\n`, { flag: 'wx' });

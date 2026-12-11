@@ -24,7 +24,7 @@ const LabCatalog = (() => {
     "erabaretan"
   ]);
 
-  // Curated public play links without Supabase game registration or rankings.
+  // Curated games that show a play counter without a score ranking.
   const PLAY_ONLY_GAMES = [{
     slug: "rotation_reversi",
     title: "回転リバーシ",
@@ -38,7 +38,9 @@ const LabCatalog = (() => {
 
   function withPlayOnlyGames(games) {
     const exists = new Set(games.map(game => game.slug));
-    return [...games, ...PLAY_ONLY_GAMES.filter(game => !exists.has(game.slug)).map(game => ({ ...game }))];
+    const countOnly = new Set(PLAY_ONLY_GAMES.map(game => game.slug));
+    return [...games.map(game => countOnly.has(game.slug) ? {...game, playOnly:true} : game),
+      ...PLAY_ONLY_GAMES.filter(game => !exists.has(game.slug)).map(game => ({...game}))];
   }
 
   function isVisibleGame(game, live) {
