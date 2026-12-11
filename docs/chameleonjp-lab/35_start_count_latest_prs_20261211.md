@@ -1,16 +1,16 @@
 # 開始回数：対象53作品の代表PR・最終コミット照合
 
-2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
+2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。13:50 JSTにゴリラ豪雨の代表を再修正版 #27 に更新した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
 
-- 固定した代表PRはオープン50件、マージ済み3件。以前の版でのマージ数とは別のものを数えている。新しい修正PRがある場合はそちらを代表にし、古い公開版を上書き扱いにしない。
-- 同じコミットのActionsで、成功実行あり51、失敗・保留2、実行中0。各ワークフローの最新実行を照合。少なくとも一つの成功実行があり、同じコミットの対象実行に失敗や未完了がないものを「成功実行あり」と表記する。スキップされたジョブを配備成功や本番合格と扱わない。
+- 固定した代表PRはオープン51件、マージ済み2件。以前の版でのマージ数とは別のものを数えている。新しい修正PRがある場合はそちらを代表にし、古い公開版を上書き扱いにしない。
+- 同じコミットのActionsで、成功実行あり52、失敗・保留1、実行中0。各ワークフローの最新実行を照合。少なくとも一つの成功実行があり、同じコミットの対象実行に失敗や未完了がないものを「成功実行あり」と表記する。スキップされたジョブを配備成功や本番合格と扱わない。
 - この表のキーは旧カタログの集計単位。複数の対戦方法が同じキーを共有する作品があり、全モードの動作確認数ではない。個別のブラウザ、開始境界、端末復旧は[詳細の証拠](34_start_count_deployed_checks_20261211.md)と各PRを参照。
 - 本番Supabaseでの受理とiPhone実機は全行で未確認。新方式を有効化した表ではない。マージ・SQL適用・本番への試験送信はしていない。
 
 ### この時点の未解決
 
 - タッケウ：隔離CIは合格。本番準備は接続前の停止で失敗扱い。過去の `readonly_routines` 不一致は無料枠と別の未解決事項。
-- ゴリラ豪雨：専用Actionsは旧公開方式のため配備を拒否した。同コミットの標準Pages公開とCIは成功。設定は変更していない。
+- ゴリラ豪雨：代表の [#27](https://github.com/chameleonjp-lab/goriragouu/pull/27) は隔離CIが成功し、未マージ。旧 [#26の専用Actions](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566869704) は旧公開方式のため配備を拒否した。旧版の標準Pages公開とCIは成功。#27の合格で旧公開設定を直したわけではない。
 - オープン中の代表PRを公開済みと扱わない。パリパリ・イロアテ・イロナラベの旧新併用の重複防止は旧受付の記録と同じ開始IDで照合できるまで切り替えない。
 
 | 作品とPR | 選んだ版 | 同じ版のActions | 旧集計キー |
@@ -27,7 +27,7 @@
 | [タッケウ #41](https://github.com/chameleonjp-lab/takkeu/pull/41) | PR `ce66d7e7229b` | 失敗／保留： [成功 1](https://github.com/chameleonjp-lab/takkeu/actions/runs/48575067138)・[失敗 2](https://github.com/chameleonjp-lab/takkeu/actions/runs/48575067118) | 旧台帳なし（対象台帳を参照） |
 | [ファイトフライト #43](https://github.com/chameleonjp-lab/faitofuraito/pull/43) | PR `095a754a22f5` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48692779371) | `faitofuraito_normal`、`faitofuraito_easy` |
 | [カコマレ #55](https://github.com/chameleonjp-lab/kakomare/pull/55) | PR `5536973d1994` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/kakomare/actions/runs/48703619502) | 旧台帳なし（対象台帳を参照） |
-| [ゴリラ豪雨 #26](https://github.com/chameleonjp-lab/goriragouu/pull/26) | マージ `d07e2b06077b` | 失敗／保留： [成功 1](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566869525)・[失敗 2](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566869704)・[成功 3](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566867889) | `goriragouu` |
+| [ゴリラ豪雨 #27](https://github.com/chameleonjp-lab/goriragouu/pull/27) | PR `6eb8bc452072` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48715775828) | `goriragouu` |
 | [尊厳を賭けようか2 #30](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/30) | PR `6aebd1bec935` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/48700784155) | `songen_wo_kakeyouka2` |
 | [コロシャイン #32](https://github.com/chameleonjp-lab/koroshine/pull/32) | PR `5b44df41787c` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/koroshine/actions/runs/48702046309) | `koroshine` |
 | [うちかえる #47](https://github.com/chameleonjp-lab/uchikaeru/pull/47) | PR `2e6a47a4820e` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/uchikaeru/actions/runs/48703071764) | `uchikaeru` |

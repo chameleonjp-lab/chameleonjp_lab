@@ -292,38 +292,54 @@
       "legacyKeys": [
         "goriragouu"
       ],
-      "prNumber": 26,
-      "prState": "merged",
-      "checkedCommit": "d07e2b06077b88e1d031daad4f8d08177e34a6ed",
-      "runStatus": "failure_or_hold",
+      "prNumber": 27,
+      "prState": "open",
+      "checkedCommit": "6eb8bc452072c1c74ea88f740276fca76cbb4c07",
+      "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48566869525,
-          "event": "push",
+          "id": 48715775828,
+          "event": "pull_request",
           "workflow": "CI",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-10T14:27:09Z"
-        },
-        {
-          "id": 48566869704,
-          "event": "push",
-          "workflow": "Deploy GitHub Pages",
-          "status": "completed",
-          "conclusion": "failure",
-          "updated": "2026-12-10T14:25:26Z"
-        },
-        {
-          "id": 48566867889,
-          "event": "dynamic",
-          "workflow": "pages build and deployment",
-          "status": "completed",
-          "conclusion": "success",
-          "updated": "2026-12-10T14:22:59Z"
+          "updated": "2026-12-11T04:50:26Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:50:00+09:00",
+      "previousPublicationEvidence": {
+        "prNumber": 26,
+        "checkedCommit": "d07e2b06077b88e1d031daad4f8d08177e34a6ed",
+        "workflows": [
+          {
+            "id": 48566869525,
+            "event": "push",
+            "workflow": "CI",
+            "status": "completed",
+            "conclusion": "success",
+            "updated": "2026-12-10T14:27:09Z"
+          },
+          {
+            "id": 48566869704,
+            "event": "push",
+            "workflow": "Deploy GitHub Pages",
+            "status": "completed",
+            "conclusion": "failure",
+            "updated": "2026-12-10T14:25:26Z"
+          },
+          {
+            "id": 48566867889,
+            "event": "dynamic",
+            "workflow": "pages build and deployment",
+            "status": "completed",
+            "conclusion": "success",
+            "updated": "2026-12-10T14:22:59Z"
+          }
+        ],
+        "note": "旧公開用のワークフローだけがlegacy sourceで拒否。新PRの隔離CIでは解消判定しない。"
+      }
     },
     {
       "repository": "songen_wo_kakeyouka2",
@@ -1273,5 +1289,5 @@
       "physicalIPhone": "not_verified"
     }
   ],
-  "updatedAt": "2026-12-11T13:31:00+09:00"
+  "updatedAt": "2026-12-11T13:50:00+09:00"
 }
