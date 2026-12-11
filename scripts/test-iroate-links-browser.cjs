@@ -151,8 +151,10 @@ async function browserCase(browser, mode, helpers) {
     assert.equal(await page.getByRole('link', { name: 'ゲームで遊ぶ', exact: true }).getAttribute('href'), IROATE_URL);
     await checkShare('#shareButton');
     if (mode === 'catalog') {
-      await page.waitForFunction(() => document.querySelectorAll('#playsRanking .detail-row').length === 3);
-      for (const panel of ['firstRanking', 'bestRanking', 'playsRanking']) {
+      for (const tab of ['first', 'best', 'plays']) {
+        await page.locator('#' + tab + 'Tab').click();
+        const panel = tab + 'Ranking';
+        await page.waitForFunction(id => document.querySelectorAll('#' + id + ' .detail-row').length === 3, panel);
         assert.deepEqual(await rowTexts(`#${panel} .rank-no`), ranks.map(rank => `${rank}位`));
         assert.deepEqual(await rowTexts(`#${panel} .player-name`), names);
       }
@@ -173,6 +175,7 @@ async function browserCase(browser, mode, helpers) {
           call.args.p_offset === 0 && call.args.p_limit === 501), tab);
       }
     } else {
+      await page.locator('#firstTab').click();
       await page.locator('#firstPanel [data-rank-retry]').waitFor({ state: 'attached' });
       await page.waitForFunction(() => !document.querySelector('#firstPanel [data-rank-retry]').hidden);
       assert.equal(await page.locator('.detail-row').count(), 0);

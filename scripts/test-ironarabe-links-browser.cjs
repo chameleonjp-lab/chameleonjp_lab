@@ -169,8 +169,10 @@ async function browserCase(browser, mode, helpers) {
     assert.equal(await page.getByRole('link', { name: 'ゲームで遊ぶ', exact: true }).getAttribute('href'), IRONARABE_URL);
     await checkShare('#shareButton');
     if (mode === 'catalog') {
-      await page.waitForFunction(() => document.querySelectorAll('#playsRanking .detail-row').length === 3);
-      for (const panel of ['firstRanking', 'bestRanking', 'playsRanking']) {
+      for (const tab of ['first', 'best', 'plays']) {
+        await page.locator('#' + tab + 'Tab').click();
+        const panel = tab + 'Ranking';
+        await page.waitForFunction(id => document.querySelectorAll('#' + id + ' .detail-row').length === 3, panel);
         assert.deepEqual(await rowTexts(`#${panel} .rank-no`), ranks.map(rank => `${rank}位`));
         assert.deepEqual(await rowTexts(`#${panel} .player-name`), names);
       }
@@ -219,9 +221,11 @@ async function browserCase(browser, mode, helpers) {
       await panel.getByText('Player 501', { exact: true }).waitFor();
       assert.equal(await pageLabel.textContent(), '2ページ');
       await page.locator('#playsTab').click();
+      await page.waitForFunction(() => document.querySelectorAll('#playsRanking .player-name').length === 3);
       assert.deepEqual(await rowTexts('#playsRanking .player-name'), names);
       assert.equal(await page.locator('#playsPanel [data-ranking-pager]').isVisible(), false);
     } else {
+      await page.locator('#firstTab').click();
       await page.locator('#firstPanel [data-rank-retry]').waitFor({ state: 'attached' });
       await page.waitForFunction(() => !document.querySelector('#firstPanel [data-rank-retry]').hidden);
       assert.equal(await page.locator('.detail-row').count(), 0);
