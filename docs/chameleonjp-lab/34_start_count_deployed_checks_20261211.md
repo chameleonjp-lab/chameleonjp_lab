@@ -50,3 +50,20 @@
 | [カニジャン #22](https://github.com/chameleonjp-lab/kanijan/pull/22) | `8e35bbd77ef41a8bbe8c51c35ef7657e9db5c19b`／[ブラウザログ](https://github.com/chameleonjp-lab/kanijan/actions/runs/48703205749/job/149707675884) | 実IndexedDBを使う2タブ検査、控え置換・一時読込エラー、元のID・開始日時の保全をChromium・WebKitで確認。 |
 
 引き渡し2回の再現は本番集計が2回増えた証拠ではない。Web Locksがない環境での同時引き渡しを一回に制限できる証拠や、本番Supabaseの受理・iPhone実機を示す証拠としては扱わない。どのPRも受付の新規有効化ではない。
+
+## 12:30 JST：別作品への再訪2タブ検査の展開
+
+実ブラウザ検査（ChromiumとWebKit）で以下を確認。すべて未配備PRの記録。最新コミットを変えた場合は該当する検査からやり直す。
+
+| PR | 検査したコミット・ログ | 追加確認 |
+| --- | --- | --- |
+| [カコマレ #55](https://github.com/chameleonjp-lab/kakomare/pull/55) | `5536973d1994e90a557fdcbbf68a0192fb5e57a4`／[CIログ実行](https://github.com/chameleonjp-lab/kakomare/actions/runs/48703619502/job/149709190405) | 配布ゲームの匿名ルートを2つのタブで開き、読み込み待ちとACKの前後逆転を確認。V2はOFF。 |
+| [ジョーバ #17](https://github.com/chameleonjp-lab/johba/pull/17) | `5e80c8be2204bd9a15d79d68da1cebd6ff4d4959`／[CIログ実行](https://github.com/chameleonjp-lab/johba/actions/runs/48704429866/job/149711875537) | 実IndexedDBで再訪2タブ、一時読取失敗と再送、別データ保全。 |
+| [マロン飛行 #20](https://github.com/chameleonjp-lab/maron_hikou/pull/20) | `9b686021400e52d9f2e0169f0075bf8fad4953c1`／[CIログ実行](https://github.com/chameleonjp-lab/maron_hikou/actions/runs/48704913185/job/149713530577) | 実IndexedDBで再訪2タブ、一時読取失敗と再送、別データ保全。 |
+| [ビンカラビン #26](https://github.com/chameleonjp-lab/binkarabin/pull/26) | `835ec08141143dd72a4b87dfe11cc2ce555bbb5f`／[CIログ実行](https://github.com/chameleonjp-lab/binkarabin/actions/runs/48705080812/job/149714085313) | 実IndexedDBで再訪2タブ、一時読取失敗と再送、別データ保全。 |
+| [トレメシ #27](https://github.com/chameleonjp-lab/toremeshi/pull/27) | `7cf9198d1b66d7ced4c9b4de060ca4276e4f1921`／[CIログ実行](https://github.com/chameleonjp-lab/toremeshi/actions/runs/48705278144/job/149714750149) | ゲームが読み込む共通JSモジュールの隔離、元ID・日時の保全。 |
+| [熊のFP探し #18](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/pull/18) | `08514b0938e0b7011b2fb06f9e11394184b3aa9e`／[CIログ実行](https://github.com/chameleonjp-lab/kuma_no_fpsagashi/actions/runs/48705343258/job/149714971256) | 実IndexedDBで再訪2タブ、一時読取失敗と再送、別データ保全。 |
+| [3度一致 #15](https://github.com/chameleonjp-lab/sandoicchi/pull/15) | `211675c1722c07c24e912dff9930586dce651829`／[CIログ実行](https://github.com/chameleonjp-lab/sandoicchi/actions/runs/48705423917/job/149715240443) | 実IndexedDBで再訪2タブ、一時読取失敗と再送、別データ保全。 |
+| [間違いみっけ #13](https://github.com/chameleonjp-lab/matigaimikke/pull/13) | `c1a228464bb7f7b047b3e26d188f5a380b39ed9f`／[CIログ実行](https://github.com/chameleonjp-lab/matigaimikke/actions/runs/48705572198/job/149715747409) | イージー／ハード／超ハードすべてで開始控え競合を確認。 |
+
+元の受付設定は変更していない。ここで測定したのはゲームから共有部品への引き渡しの回数であり、実データの受付件数・iPhone実機・実際の通信量ではない。
