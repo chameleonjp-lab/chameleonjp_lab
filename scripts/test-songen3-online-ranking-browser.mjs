@@ -159,6 +159,8 @@ for (const engine of [chromium, webkit]) {
     await best.getByText('Could not load', { exact: true }).waitFor();
     await best.getByRole('button', { name: 'Retry' }).click();
     await best.getByText('Player 51', { exact: true }).waitFor();
+    // Rows may mount before the page's translation observer updates their rank labels.
+    await best.getByText('Rank 52', { exact: true }).waitFor();
     assert.deepEqual(await best.locator('.rank-no').allTextContents(), ['Rank 50', 'Rank 52']);
     assert.deepEqual(await best.locator('dd').allTextContents(), ['-10', '-20']);
     assert.equal(await best.getByRole('button', { name: 'Next page' }).count(), 0);
