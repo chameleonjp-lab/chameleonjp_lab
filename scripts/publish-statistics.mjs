@@ -73,6 +73,9 @@ export async function publishStatistics(stage, request = fetch) {
     const path=join(stage,name);
     const html=await readFile(path,'utf8');
     if (!html.includes('</head>')) throw new Error('Missing document head');
-    await writeFile(path,html.replace('</head>','<meta name="lab-public-statistics" content="1">\n</head>'));
+    const page = name === 'index.html' ? html.replace(
+      '<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>', ''
+    ) : html;
+    await writeFile(path,page.replace('</head>','<meta name="lab-public-statistics" content="1">\n</head>'));
   }
 }

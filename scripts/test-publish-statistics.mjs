@@ -16,7 +16,7 @@ test('publishes the public fields and fails before marking an incomplete build',
   const tabs=Object.fromEntries(['first','best','plays'].map(k=>[k,{rows:[row],more:false}]));
   async function fixture() {
     const dir=await mkdtemp(join(tmpdir(),'published-lab-'));
-    await writeFile(join(dir,'index.html'),'<head></head>const SUPABASE_URL = "https://mlpnjgezrnhdxsxolyzj.supabase.co"; const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fixture";');
+    await writeFile(join(dir,'index.html'),'<head><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>const SUPABASE_URL = "https://mlpnjgezrnhdxsxolyzj.supabase.co"; const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fixture";');
     await writeFile(join(dir,'ranking.html'),'<head></head>');
     return dir;
   }
@@ -27,6 +27,7 @@ test('publishes the public fields and fails before marking an incomplete build',
   assert.equal(reads,2);
   for(const file of ['boards/game.json','public-stats.json']) assert.doesNotMatch(await readFile(join(dir,file),'utf8'),/internal|private_field/);
   assert.match(await readFile(join(dir,'ranking.html'),'utf8'),/lab-public-statistics/);
+  assert.doesNotMatch(await readFile(join(dir,'index.html'),'utf8'),/cdn.jsdelivr.net/);
   const bad=await fixture();
   tabs.best.more=true;
   await assert.rejects(publishStatistics(bad,request),/Invalid ranking size/);

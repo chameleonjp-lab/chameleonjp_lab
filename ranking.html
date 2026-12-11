@@ -3847,7 +3847,7 @@
             const client = await waitForSupabaseSetup();
             if (!client) return;
             const {data, error} = await readDetailRankingPage(() => client.rpc("lab_common_score_revision_v1", {p_game_slug:game.slug}));
-            if (error || !data || token !== currentLoadToken || document.hidden || container.closest("[hidden]")) return;
+            if (error || !data || token !== currentLoadToken || offset !== 0 || pending || document.hidden || container.closest("[hidden]")) return;
             if (lastRevision === null || Date.parse(data) > Date.parse(lastRevision)) {
               await load(0, true);
               if (retry.hidden && token === currentLoadToken) lastRevision = data;
