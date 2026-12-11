@@ -145,7 +145,10 @@
       ],
       "productionSupabase": "not_verified",
       "iphone": "not_verified",
-      "postMergeChecks": "same_revision_success"
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/galaxy_shark/",
+      "deployJobId": 149224803019,
+      "publicResponseVerified": false
     },
     {
       "title": "尊厳を賭けようか3（オンライン対戦）",
@@ -678,7 +681,10 @@
       ],
       "productionSupabase": "not_verified",
       "iphone": "not_verified",
-      "postMergeChecks": "same_revision_success"
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/johba/",
+      "deployJobId": 149837149839,
+      "publicResponseVerified": false
     },
     {
       "title": "マロン飛行",
@@ -711,7 +717,10 @@
       ],
       "productionSupabase": "not_verified",
       "iphone": "not_verified",
-      "postMergeChecks": "same_revision_success"
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/maron_hikou/",
+      "deployJobId": 149825737873,
+      "publicResponseVerified": false
     },
     {
       "title": "ヒトを許すな！",
@@ -1126,7 +1135,10 @@
       ],
       "productionSupabase": "not_verified",
       "iphone": "not_verified",
-      "postMergeChecks": "same_revision_success"
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/ironarabe/",
+      "deployJobId": 149827959953,
+      "publicResponseVerified": false
     },
     {
       "title": "ビンカラビン",
@@ -1258,7 +1270,10 @@
       ],
       "productionSupabase": "not_verified",
       "iphone": "not_verified",
-      "postMergeChecks": "same_revision_success"
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/kuma_no_fpsagashi/",
+      "deployJobId": 149826381575,
+      "publicResponseVerified": false
     },
     {
       "title": "間違いみっけ",
@@ -1765,7 +1780,10 @@
       ],
       "productionSupabase": "not_verified",
       "iphone": "not_verified",
-      "postMergeChecks": "same_revision_success"
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/paripari/",
+      "deployJobId": 149826639158,
+      "publicResponseVerified": false
     },
     {
       "title": "取ればいいのよ",
