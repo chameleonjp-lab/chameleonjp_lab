@@ -7,7 +7,7 @@
 - 未マージ追加PRのGitHub表示が成功でも、配備、本番データ受理、Safari実機の合格を意味しない。本番Supabase照合、実機、全モードの本番集計は未確認。集計設定、過去記録、ランキングはこの資料では変更しない。
 - [二経路の重複に関する隔離試験](staged/dual-start-cutover/README.md)の保留は別。端末で再送できるだけでは、旧受付と共通受付の二重計上を否定できない。
 
-| 作品 | 固定代表 | 追加PR | 照合した版と状態 | GitHub Actions |
+| 作品 | 固定代表 | 追加PR | 照合した版と状態 | GitHub Actions（追加版の実行のみ） |
 | --- | --- | --- | --- | --- |
 | 派遣のサンタクロース | [#45](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/45) | [#46](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/46) | `main`・[`df8e71429`](https://github.com/chameleonjp-lab/haken_no_santaclaus/commit/df8e714290c3959a9fe17c55e74b9297c247caeb) 配備工程成功 | [48803776508](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/48803776508) |
 | ツナワタル | [#32](https://github.com/chameleonjp-lab/tsunawataru/pull/32) | [#33](https://github.com/chameleonjp-lab/tsunawataru/pull/33) | `main`・[`3a3c9168d`](https://github.com/chameleonjp-lab/tsunawataru/commit/3a3c9168dd81bcc39f84733f9b16fa685fed4397) 配備工程成功 | [48803794905](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/48803794905) |
@@ -62,3 +62,7 @@
 | 水滴キャッチ | [#18](https://github.com/chameleonjp-lab/suitekicatch/pull/18) | [#19](https://github.com/chameleonjp-lab/suitekicatch/pull/19) | `main`・[`b907ccb47`](https://github.com/chameleonjp-lab/suitekicatch/commit/b907ccb471b047aa53158709db996404a5476fdf) 未マージ（追加版の資料・検査を確認。配備未確認） | [48847310975](https://github.com/chameleonjp-lab/suitekicatch/actions/runs/48847310975) |
 | 虎に優しく | [#17](https://github.com/chameleonjp-lab/toraniyasashiku/pull/17) | [#18](https://github.com/chameleonjp-lab/toraniyasashiku/pull/18) | `main`・[`ffc020ec1`](https://github.com/chameleonjp-lab/toraniyasashiku/commit/ffc020ec10ba48d4dbdba370943a946419a21573) 未マージ（追加版の資料・検査を確認。配備未確認） | [48847197378](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48847197378) |
 | お年玉チンチロ | [#19](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/19) | [#20](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/20) | `main`・[`fe5cff53a`](https://github.com/chameleonjp-lab/otoshidama_chinchiro/commit/fe5cff53ab9783e0367b402358454c07db47588d) 未マージ（追加版の資料・検査を確認。配備未確認） | [48848285581](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48848285581) |
+
+## 配備証拠の読み方
+
+表のリンクは、未マージ行ではPRの先頭コミットの検査、マージ済み行では実際のマージコミットに紐づくpush実行。ワークフロー全体の成功だけでは「配備工程成功」にせず、その版の配備ステップまで確認した。特に[ジャングルジム鬼ごっこ](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48803758547)は成功した実行内の配備がスキップ、[カメレオる](https://github.com/chameleonjp-lab/chameleol/actions/runs/48840779002)は配備候補の検査で、どちらも配備成功19件には含めない。反対に[イロナラベ](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48844396127)は成功した配備に加えて、配布版の静的ファイルと版識別子を同じ実行で照合した。
