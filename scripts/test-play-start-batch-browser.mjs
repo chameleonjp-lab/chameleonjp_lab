@@ -13,7 +13,27 @@ const html = `<meta charset=utf-8><script type=module>
 import * as m from "/play-start-batch.mjs";
 Object.assign(window,{m});
 </script>`;
+const replayed = [];
 const server = http.createServer((request,response) => {
+  if (request.url === '/deadline-retry') {
+    let body='';
+    request.setEncoding('utf8');
+    request.on('data',part=>body+=part);
+    request.on('end',()=>{
+      const record=JSON.parse(body);
+      replayed.push(record);
+      // Pretend the first POST was accepted but its reply was lost.
+      if(replayed.length===1) return;
+      response.writeHead(200,{'Content-Type':'application/json'})
+        .end(JSON.stringify({status:'accepted',accepted_total:record.p_total}));
+    });
+    return;
+  }
+  if (request.url === '/stall-headers') return;
+  if (request.url === '/stall-body') {
+    response.writeHead(200,{'Content-Type':'application/json'}).write('{');
+    return;
+  }
   if (request.url === '/play-start-batch.mjs') {
     response.writeHead(200,{'Content-Type':'text/javascript'}).end(source);
   } else response.writeHead(200,{'Content-Type':'text/html'}).end(html);
@@ -231,6 +251,56 @@ try {
     {status:'retry',retryAfterSeconds:123},{status:'retry',retryAfterSeconds:0},{status:'invalid',reason:'invalid_input'}
   ]);
   assert.ok(diagnosis.reqs.every(r=>r.keepalive&&r.redirect==='error'&&r.body.p_total===22));
+  const deadline = await a.evaluate(async at => {
+    const nativeTimeout=AbortSignal.timeout, nativeTimer=window.setTimeout;
+    AbortSignal.timeout=undefined;
+    const budgets=[];
+    window.setTimeout=(callback,ms,...args)=>{
+      if(ms===8000){budgets.push(ms); ms=150;}
+      return nativeTimer(callback,ms,...args);
+    };
+    try {
+      const send=endpoint=>m.sendCumulativePlay({fetch:(url,options)=>{
+        if (!options.signal) throw new Error('missing fallback signal');
+        return window.fetch(url,options);
+      },endpoint,publishableKey:'mock'},{producer:uuid(),slug:'fixture',day:'2026-12-07',total:1});
+      const errors=await Promise.all(['/stall-headers','/stall-body'].map(path=>send(path)
+        .then(()=> 'unexpected success',error=>error.name+':'+(error.name==='AbortError'?'deadline':error.message))));
+      const store=m.createIndexedPlayOutbox({indexedDB,uuid,dbName:'timeout-replay'});
+      await store.append('fixture','timeout-preserved-id',at);
+      const sender=m.createPlayBatchSender({store,uuid,now:()=>at+60_000,random:()=>0.5,
+        send:row=>m.sendCumulativePlay({fetch:window.fetch.bind(window),endpoint:'/deadline-retry',publishableKey:'mock'},row)});
+      await sender.flush();
+      return {errors,budgets};
+    } finally {
+      AbortSignal.timeout=nativeTimeout;window.setTimeout=nativeTimer;
+    }
+  },now);
+  assert.deepEqual(deadline,{errors:['AbortError:deadline','AbortError:deadline'],budgets:[8000,8000,8000]});
+  assert.equal(replayed.length,1,'first request arrived; only its response was lost');
+  await a.close(); a=await page(); await setup(a);
+  const replayTiming = await a.evaluate(async at=>{
+    const uuid=()=>crypto.randomUUID();
+    const store=m.createIndexedPlayOutbox({indexedDB,uuid,dbName:'timeout-replay'});
+    let simulatedNow=at+119_999, sends=0;
+    const sender=m.createPlayBatchSender({store,uuid,now:()=>simulatedNow,
+      send:row=>{
+        sends++;
+        return m.sendCumulativePlay({fetch:window.fetch.bind(window),endpoint:'/deadline-retry',publishableKey:'mock'},row);
+      }});
+    await sender.flush(true);
+    const before=sends;
+    simulatedNow++;
+    await sender.flush();
+    const atDeadline=sends;
+    simulatedNow+=60_000;
+    await sender.flush(true);
+    return [before,atDeadline,sends];
+  },now);
+  assert.deepEqual(replayTiming,[0,1,1],'reopened page respects backoff and stops after acknowledgement');
+  assert.equal(replayed.length,2,'backoff allowed one retry, then accepted total stopped further posts');
+  assert.deepEqual(replayed[1],replayed[0],'fresh page reuses the original producer, cumulative total and JST day');
+  console.log(`${browserName}: fallback deadline cancelled stalled HTTP response headers and body; reopen replayed the same wire record after backoff.`);
   console.log(`${browserName}: duplicate tabs, cumulative snapshots, JST boundaries, network backoff, reload, lease race, valid long-offline backlog and mock RPC all pass; no external traffic.`);
 } finally {await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
 

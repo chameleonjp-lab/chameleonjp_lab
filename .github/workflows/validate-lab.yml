@@ -33,6 +33,8 @@ jobs:
         run: npm test
       - name: Verify the counted-game inventory and synthetic overflow recovery
         run: node --test scripts/test-start-inventory-coverage.mjs scripts/test-start-batch-minute-recovery.mjs
+      - name: Verify cumulative play-start deadline in WebKit
+        run: node scripts/test-play-start-batch-browser.mjs --webkit
       - name: Build the validated commit
         env:
           LAB_REFRESH_GAME_GUIDE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '1' || '0' }}
