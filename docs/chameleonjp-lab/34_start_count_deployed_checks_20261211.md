@@ -23,3 +23,17 @@
 | [メジェド神 #30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) | `60f115be287edb0160b159616ec4b9f11186e3a2`、[Chromium・WebKitの受理控えテスト](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48686418545)成功 | まとめ受付の600秒（429）／指定時刻（503）を守る。ヘッダーがブラウザから不可視なら既存30秒、同時復帰の2タブで再送は1回。元のJST日・IDを維持。 |
 
 これらの修正で既定OFFは変えていない。実際の本番ゲートウェイが待機ヘッダーを返すか、ブラウザに公開しているかは未確認。旧受付の元IDを保つことと、本番で遅延した旧受付の統計が元日時に帰属することは別。
+
+## 11:30 JST：実画面での開始境界、配備後の検査
+
+| PR | 固定版と根拠 | 判定 |
+| --- | --- | --- |
+| [ゴリラ豪雨 #26](https://github.com/chameleonjp-lab/goriragouu/pull/26) | `d07e2b06077b88e1d031daad4f8d08177e34a6ed`： [CI](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566869525) と [現行Pages配備](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566867889) 成功。別の [Actions配備](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48566869704/job/149226357310) はテスト成功後、`Pages gate: legacy publishing source.` で停止。 | 本編開始・中断・再開の隔離検査と実際のブランチ配備は成功。別Actionsの停止理由は本番Supabaseでもテスト失敗でもない。設定変更なし。 |
+| [尊厳を賭けようか2 #29](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/29) | `72df2107ff5eeebe689f7ac1d1cb21df2fd6e5cb`：[ブラウザ検査とPages配備](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/48566893204) 成功。 | 端末の開始控えの保全と配備まで。本番受理を確認した意味ではない。 |
+| [コロシャイン #31](https://github.com/chameleonjp-lab/koroshine/pull/31) | `cd47e120538c284927a91211fc741fcd1cfc4ac4`：[検査とPages配備](https://github.com/chameleonjp-lab/koroshine/actions/runs/48566836399) 成功。 | 実画面の開始・再送回復の隔離検証と配備まで。 |
+| [カコマレ #54](https://github.com/chameleonjp-lab/kakomare/pull/54) | `3525e345becccf8381efafda065e33e548ecadfa`：[ビルド・配備](https://github.com/chameleonjp-lab/kakomare/actions/runs/48566857171) 成功。 | 途中からの再開を新しい開始にしない。 |
+| [カコマレ #55](https://github.com/chameleonjp-lab/kakomare/pull/55) | `bf7354e53043e110a58368bee9006a90d3bf3e64`：[Chromium／WebKit実画面を含むCI](https://github.com/chameleonjp-lab/kakomare/actions/runs/48695949651/job/149683149518) 成功、未配備。 | 普段の匿名でカウントダウン中断0・新しい戦闘1。初回import失敗後も元IDで既存V1へ引渡。名前付き・V2の既定OFFは維持。 |
+| [ファイトフライト #43](https://github.com/chameleonjp-lab/faitofuraito/pull/43) | `095a754a22f50005113f96ec1e27260cf6dd0331`：[全CI](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48692779371) 成功、未配備。 | 匿名の通常／かんたんで429・503の指定前送信0。指定後、操作なしで元データを再送する隔離追加試験を通過。 |
+| [ジャングルジム鬼ごっこ #21](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/21) | `ade90b9064daa80e244e90458dddfeb4d6f27919`：[Chromium／WebKit](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48690552319) 成功、未配備。 | 旧ブラウザのタイムアウト代替、通常・ハードの期限待ちと鬼ハードの独立受理、期限時の2タブ復帰を隔離確認。 |
+
+いずれも本番DBへの通信・受付設定の変更はしていない。公開方式の切り替えと受理方式の切り替えは別の承認・作業。
