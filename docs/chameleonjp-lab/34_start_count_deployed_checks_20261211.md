@@ -107,3 +107,9 @@
 ## 15:09 JST：3種別の開始と遅延応答を追加確認
 - 派遣のサンタクロース [#45](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/45) `822ee6cef3ed` の [CI](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/48724299928)：実画面のレンタルで小型・中型・大型を選び、実際の開始にだけ1件、3種別とIDが一致しIDの重複なし。選び直し、途中終了、再選択画面は増えない。両ブラウザ。端末の控えを検証したものでDBの計上ではない。
 - メジェド神 [#30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) `5506136b224d` の [CI](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48725701268)：別タブの結果確定後に旧開始の遅延503が返っても、控えが復活せず、期限後の余計な送信なし。真に未送信の控えは繰り返し規定の待機を守る。両ブラウザの隔離通信。旧版の再送が本番で二重計上されたとする結果ではない。
+
+
+## 15:50 JST：共通部品の「戻る」と再読み込みを区別
+共通部品 [#184](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/184) `ff64a74bd717` の [CI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48729987186) は合格。読み込み失敗・早い復帰・遅い復帰・前面化・通信復帰の5場合を、縦画面相当の隔離Chromium/WebKitで合計10件確認。期限より前には送らず、最初の開始ID・元のJST日付・同じ送信元の合計1で保全し、受理後の追加送信なし。
+- 実際に履歴を「戻る」別試験：Chromiumは `pageshow.persisted=true` と同じページ印で復帰を確認した。先に別タブが受理した古い合計の加算は0、新しい翌日分のみ+1。WebKitでは新しいページ印になったため再読み込み対照のみ合格。成功した人工復帰イベントをWebKitの実履歴キャッシュ復帰の証拠にしない。
+- 送信先はすべて隔離。物理iPhone Safari、本番Supabase、新方式の有効化は未確認。#184 は未マージ。
