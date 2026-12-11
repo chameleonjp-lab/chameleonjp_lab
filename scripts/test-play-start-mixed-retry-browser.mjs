@@ -134,7 +134,7 @@ try{
 
  // A different IndexedDB receipt may exist even while startup code can read LocalStorage.
  // Delay the journal module and exercise both the cold pump and an immediate pagehide.
- {
+ for(const maskPrimary of [false,true]){
   const c=await browser.newContext({serviceWorkers:'block'}), requests=[];
   const id='11111111-1111-4111-8111-111111111111', good='22222222-2222-4222-8222-222222222222';
   const prefix='chameleonjp-lab:play-start-retained:v2:';
@@ -159,6 +159,18 @@ try{
    }
    return route.abort();
   });
+  await c.addInitScript(({maskPrimary,key})=>{
+   if(location.pathname!=='/read')return;
+   window.warnings=[];
+   addEventListener('lab-play-count-warning',event=>window.warnings.push(event.detail.code));
+   const get=Storage.prototype.getItem;
+   let blocked=maskPrimary;
+   Storage.prototype.getItem=function(k){
+    if(blocked&&k===key)throw new DOMException('Temporarily denied a single receipt','SecurityError');
+    return get.call(this,k);
+   };
+   window.unmaskPrimary=()=>{blocked=false;};
+  },{maskPrimary,key:prefix+id});
   const page=await c.newPage();
   try{
    await page.goto(origin+'/seed');
@@ -177,6 +189,11 @@ try{
    allowJournal();
    await page.waitForFunction(key=>localStorage.getItem(key)===null,prefix+good);
    assert.deepEqual(requests,[{p_play_id:good,p_game_slug:'game_c'}]);
+   if(maskPrimary){
+    assert.equal(await page.evaluate(id=>window.testStart('game_a',{id}),id),false);
+    await page.evaluate(()=>{window.unmaskPrimary();dispatchEvent(new Event('online'));});
+   }
+   await page.waitForFunction(()=>window.warnings.includes('fallback_identity_conflict'));
    const kept=await page.evaluate(async({id,prefix,modulePath})=>{
     const journal=await import(modulePath+'?seed=1');
     return [JSON.parse(localStorage.getItem(prefix+id)).slug,(await journal.listFallback()).find(row=>row.id===id)?.slug];
