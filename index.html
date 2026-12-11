@@ -1585,6 +1585,40 @@
       return response.json();
     }
 
+    const rotationReportedPlays = 65000;
+    const liquidUnmeasuredPlays = 580000;
+    const countSnapshotUrl = "https://raw.githubusercontent.com/chameleonjp-lab/chameleonjp_lab/lab-public-counts/play-counts.json";
+    let countSnapshot = null;
+    let countSnapshotRequest = null;
+    let lastSnapshotAttempt = -Infinity;
+    function publicCounts() {
+      if (countSnapshotRequest) return countSnapshotRequest;
+      const now = Date.now();
+      const fresh = countSnapshot && tokyoDay(now) === tokyoDay(Date.parse(countSnapshot.asOf)) &&
+        now - Date.parse(countSnapshot.asOf) < 3600000;
+      if (fresh || now - lastSnapshotAttempt < 60000) return Promise.resolve(countSnapshot);
+      lastSnapshotAttempt = now;
+      countSnapshotRequest = (async () => {
+        try {
+          const res = await fetch(countSnapshotUrl, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(3000) });
+          if (!res.ok) return countSnapshot;
+          const data = await res.json();
+          const valid = n => Number.isSafeInteger(n) && n >= 0;
+          const at = Date.parse(data?.asOf);
+          if (data?.version === 1 && Number.isFinite(at) && at <= Date.now() + 60000 &&
+              [data.liquid, ...Array.from(summaryValues, el => data.summary?.[el.dataset.count])].every(valid) &&
+              Array.isArray(data.monthly) && data.monthly.every(r => typeof r?.game_slug === "string" && valid(r.play_count))) {
+            countSnapshot = data;
+          }
+        } catch { /* A previously fetched copy can still show its timestamp. */ }
+        return countSnapshot;
+      })().finally(() => { countSnapshotRequest = null; });
+      return countSnapshotRequest;
+    }
+    function currentWindow(snapshot) {
+      return snapshot && tokyoDay(Date.now()) === tokyoDay(Date.parse(snapshot.asOf));
+    }
+
     const summaryList = document.getElementById("playSummary");
     const summaryStatus = document.getElementById("summaryStatus");
     const summaryRetry = document.getElementById("summaryRetry");
@@ -1594,6 +1628,16 @@
     let summaryRequestedAt = 0;
     let summaryMidnightTimer;
 
+    function displaySummary(row, asOf, showPeriods = true) {
+      for (const el of summaryValues) {
+        const field = el.dataset.count;
+        const cumulative = field === "total_plays" || field === "ranked_players";
+        const extra = field === "total_plays" ? rotationReportedPlays + liquidUnmeasuredPlays : 0;
+        el.textContent = showPeriods || cumulative ? formatNumber(row[field] + extra) : "—";
+      }
+      summaryStatus.textContent = asOf ? new Date(asOf).toLocaleString(undefined, { timeZone: "Asia/Tokyo" }) + " JST" : "";
+    }
+
     async function loadPlaySummary() {
       if (summaryLoading || document.hidden) return;
       summaryLoading = true;
@@ -1602,17 +1646,22 @@
       summaryRetry.hidden = true;
       summaryStatus.textContent = "読み込み中…";
       try {
-        const rows = await requestGameStats("lab_play_summary_v1");
+        const snapshot = await publicCounts();
+        const fromSnapshot = currentWindow(snapshot);
+        const rows = fromSnapshot ? [snapshot.summary] : await requestGameStats("lab_play_summary_v1");
         if (!Array.isArray(rows) || rows.length !== 1 ||
             !Array.from(summaryValues).every(el => {
               const n = rows[0]?.[el.dataset.count];
               return Number.isSafeInteger(n) && n >= 0;
             })) throw new Error("Invalid play summary");
-        for (const el of summaryValues) el.textContent = formatNumber(rows[0][el.dataset.count]);
-        summaryStatus.textContent = "";
+        displaySummary(rows[0], fromSnapshot ? snapshot.asOf : null);
       } catch {
-        for (const el of summaryValues) el.textContent = "—";
-        summaryStatus.textContent = "取得できませんでした";
+        if (countSnapshot) {
+          displaySummary(countSnapshot.summary, countSnapshot.asOf, currentWindow(countSnapshot));
+        } else {
+          for (const el of summaryValues) el.textContent = "—";
+          summaryStatus.textContent = "取得できませんでした";
+        }
         summaryRetry.hidden = false;
       } finally {
         summaryLoading = false;
@@ -1620,12 +1669,12 @@
         // Date windows change at Tokyo midnight, including on an open page.
         clearTimeout(summaryMidnightTimer);
         const nextMidnight = (tokyoDay(summaryRequestedAt) + 1) * 86400000 - 9 * 3600000;
-        summaryMidnightTimer = setTimeout(loadPlaySummary, Math.max(0, nextMidnight - Date.now()));
+        summaryMidnightTimer = setTimeout(loadPlaySummary, Math.max(0, Math.min(3600000, nextMidnight - Date.now())));
       }
     }
     summaryRetry.addEventListener("click", loadPlaySummary);
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && (Date.now() - summaryRequestedAt > 60000 ||
+      if (!document.hidden && (Date.now() - summaryRequestedAt >= 3600000 ||
           tokyoDay(Date.now()) !== tokyoDay(summaryRequestedAt))) loadPlaySummary();
     });
 
@@ -1702,6 +1751,12 @@
     }
 
     async function fetchGameStats(game) {
+      if (game?.slug === "rotation_reversi") return { totalPlayCount: rotationReportedPlays, playerCount: null };
+      if (game?.slug === "liquid_reversi") {
+        const snapshot = await publicCounts();
+        const stats = snapshot ? { totalPlayCount: snapshot.liquid } : await fetchSingleGameStats(game.slug);
+        return stats && { totalPlayCount: stats.totalPlayCount + liquidUnmeasuredPlays, playerCount: null };
+      }
       if (!game || game.playOnly) return null;
       if (game.slug === "chameleol") return fetchSingleGameStats(game.slug);
       const slugs = getStatsSlugs(game);
@@ -1728,7 +1783,7 @@
       if (!playsEl || !playersEl || !stats) return false;
       const players = game.slug === "chameleol" ? stats.clearerCount : stats.playerCount;
       playsEl.textContent = formatNumber(stats.totalPlayCount) + "回";
-      playersEl.textContent = formatNumber(players) + "人";
+      if (players !== null) playersEl.textContent = formatNumber(players) + "人";
       return true;
     }
 
@@ -2034,6 +2089,7 @@
     }
 
     function statsHtml(game) {
+      if (game.slug === "rotation_reversi") return `<div class="stats"><div class="stat-box"><span class="stat-label">2026-12-12</span><span class="stat-value" id="plays-rotation_reversi">${formatNumber(rotationReportedPlays)}回</span></div></div>`;
       if (game.playOnly) return "";
       const grouped = isGroupedGame(game);
       const playLabel = game.slug === "ikagetto" ? "釣りのプレイ回数"
@@ -2174,7 +2230,8 @@
       applyDirectoryFilters();
       focusDirectory();
       try {
-        const rows = await requestGameStats("lab_monthly_game_plays_v1", {});
+        const snapshot = await publicCounts();
+        const rows = currentWindow(snapshot) ? snapshot.monthly : await requestGameStats("lab_monthly_game_plays_v1", {});
         if (request !== popularRequest) return;
         applyPopularResults(rows);
         sortGameCards();
