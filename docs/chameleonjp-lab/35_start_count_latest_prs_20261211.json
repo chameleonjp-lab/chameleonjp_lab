@@ -60,20 +60,21 @@
       ],
       "prNumber": 19,
       "prState": "open",
-      "checkedCommit": "d12abd19d6c44e0d0df28881cb76370f1f0a1a4b",
+      "checkedCommit": "e07f5c194bd4a516c6067c6911f5a66d131e5dac",
       "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48709161063,
+          "id": 48734924566,
           "event": "pull_request",
           "workflow": "Spellweaver game",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-11T03:55:39Z"
+          "updated": "2026-12-11T07:18:00Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T16:20:00+09:00"
     },
     {
       "repository": "galaxy_shark",
@@ -1293,5 +1294,5 @@
       "physicalIPhone": "not_verified"
     }
   ],
-  "updatedAt": "2026-12-11T15:09:00+09:00"
+  "updatedAt": "2026-12-11T16:20:00+09:00"
 }

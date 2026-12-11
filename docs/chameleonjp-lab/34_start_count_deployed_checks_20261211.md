@@ -113,3 +113,7 @@
 共通部品 [#184](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/184) `ff64a74bd717` の [CI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48729987186) は合格。読み込み失敗・早い復帰・遅い復帰・前面化・通信復帰の5場合を、縦画面相当の隔離Chromium/WebKitで合計10件確認。期限より前には送らず、最初の開始ID・元のJST日付・同じ送信元の合計1で保全し、受理後の追加送信なし。
 - 実際に履歴を「戻る」別試験：Chromiumは `pageshow.persisted=true` と同じページ印で復帰を確認した。先に別タブが受理した古い合計の加算は0、新しい翌日分のみ+1。WebKitでは新しいページ印になったため再読み込み対照のみ合格。成功した人工復帰イベントをWebKitの実履歴キャッシュ復帰の証拠にしない。
 - 送信先はすべて隔離。物理iPhone Safari、本番Supabase、新方式の有効化は未確認。#184 は未マージ。
+
+
+## 16:20 JST：文字数魔法の再訪時バックログ
+[文字数魔法 #19](https://github.com/chameleonjp-lab/mojisu_mahou/pull/19) `e07f5c194bd4` の [CI](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48734924566) が合格。Chrome・WebKitの双方で、LocalStorageだけの控えとIndexedDB混在の控えを事前に置いて実際にページを開いた。初回応答を保留しても開始送信は最大4件、後続は4件・1件。未来期限の開始と、その開始を待つ結果は対象外。実ゲーム操作では呪文準備0、名前あり・なしの実対戦でそれぞれ開始1、名前付きだけ旧ランキング受付にも1。バッチの本番移行、DB集計、物理端末は未確認。

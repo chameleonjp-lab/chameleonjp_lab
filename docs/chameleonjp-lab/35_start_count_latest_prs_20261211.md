@@ -1,6 +1,6 @@
 # 開始回数：対象53作品の代表PR・最終コミット照合
 
-2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。13:50 JSTにゴリラ豪雨の代表を再修正版 #27 に更新した。14:31 JSTにファイトフライトと尊厳を賭けようか3の最終版へ更新した。14:49 JSTにメジェド神を再確認した。15:09 JSTに派遣のサンタクロースとメジェド神をさらに更新した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
+2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。13:50 JSTにゴリラ豪雨の代表を再修正版 #27 に更新した。14:31 JSTにファイトフライトと尊厳を賭けようか3の最終版へ更新した。14:49 JSTにメジェド神を再確認した。15:09 JSTに派遣のサンタクロースとメジェド神をさらに更新した。16:20 JSTに文字数魔法を最終版に更新した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
 
 - 固定した代表PRはオープン51件、マージ済み2件。以前の版でのマージ数とは別のものを数えている。新しい修正PRがある場合はそちらを代表にし、古い公開版を上書き扱いにしない。
 - 同じコミットのActionsで、成功実行あり52、失敗・保留1、実行中0。各ワークフローの最新実行を照合。少なくとも一つの成功実行があり、同じコミットの対象実行に失敗や未完了がないものを「成功実行あり」と表記する。スキップされたジョブを配備成功や本番合格と扱わない。
@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | [派遣のサンタクロース #45](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/45) | PR `822ee6cef3ed` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/48724299928) | `haken_no_santaclaus` |
 | [ツナワタル #32](https://github.com/chameleonjp-lab/tsunawataru/pull/32) | PR `9a227cb978fe` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/tsunawataru/actions/runs/48684277541) | `tsunawataru` |
-| [文字数魔法 #19](https://github.com/chameleonjp-lab/mojisu_mahou/pull/19) | PR `d12abd19d6c4` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48709161063) | `mojisu_mahou` |
+| [文字数魔法 #19](https://github.com/chameleonjp-lab/mojisu_mahou/pull/19) | PR `e07f5c194bd4` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48734924566) | `mojisu_mahou` |
 | [ギャラクシーシャーク #25](https://github.com/chameleonjp-lab/galaxy_shark/pull/25) | マージ `54cd2486740c` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48566930534) | `galaxy_shark` |
 | [尊厳を賭けようか3（オンライン対戦） #47](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/47) | PR `e96f5ec29f94` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48720436685) | `songen_wo_kakeyouka3_online` |
 | [メジェド神は守ってる #30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) | PR `5506136b224d` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48725701268) | `medjedshin_ha_mamotteru` |
