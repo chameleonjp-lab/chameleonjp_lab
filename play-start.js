@@ -26,11 +26,21 @@ let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
 let fallbackImportAttempt = 0, fallbackImportDue = 0;
-let fallbackModule, fallbackRecoveryTimer, shadowBusy, fallbackWrites=Promise.resolve();
+let fallbackModule, fallbackRecoveryTimer, fallbackAccessTimer, shadowBusy, fallbackWrites=Promise.resolve();
 const journalLegacy=new Set();
 const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
 function openFallback(){
-  try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
+  try{
+    if(!globalThis.indexedDB)return Promise.resolve(null);
+  }catch{
+    // The journal may exist even when a quiet page cannot read the getter.
+    if(fallbackAccessTimer===undefined)fallbackAccessTimer=setTimeout(()=>{
+      fallbackAccessTimer=undefined;
+      void recoverFallback();
+    },30_000);
+    return Promise.resolve(null);
+  }
+  if(fallbackAccessTimer!==undefined){clearTimeout(fallbackAccessTimer);fallbackAccessTimer=undefined;}
   if(!fallbackModule&&Date.now()<fallbackImportDue)return Promise.resolve(null);
   clearTimeout(fallbackRecoveryTimer);
   const load=fallbackImportAttempt===0?()=>import('./play-start-backup.mjs')
