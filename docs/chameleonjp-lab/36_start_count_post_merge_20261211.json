@@ -1,0 +1,2054 @@
+{
+  "version": "start-count-postmerge-reconciliation-v1",
+  "checkedAt": "2026-12-11T19:15:00+09:00",
+  "scope": {
+    "representative": 53,
+    "merged": 52,
+    "unmerged": 1
+  },
+  "deploymentCategories": {
+    "deploy_step_success": 44,
+    "nondefault_branch_deploy_step_success": 6,
+    "not_merged": 1,
+    "public_version_still_previous": 1,
+    "nonrelease_branch": 1
+  },
+  "liveProductionDbContacted": false,
+  "rows": [
+    {
+      "title": "派遣のサンタクロース",
+      "repository": "haken_no_santaclaus",
+      "legacyKeys": [
+        "haken_no_santaclaus"
+      ],
+      "prNumber": 45,
+      "head": "822ee6cef3edb81f637dc4ad0491a090352c145a",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "b9c7df243c5400e0c83e75296bb65eb0cd8840af",
+      "workflows": [
+        [
+          48738837690,
+          "Test and publish Santa",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738837690,
+          "job": "publish",
+          "step": "Deploy tested build"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ツナワタル",
+      "repository": "tsunawataru",
+      "legacyKeys": [
+        "tsunawataru"
+      ],
+      "prNumber": 32,
+      "head": "9a227cb978fe302620ec2ed37e594cdabe8cd530",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "e8c02ccf6ec0d50cebf093277c367f712cccda41",
+      "workflows": [
+        [
+          48738804568,
+          "Check and publish Tsunawataru",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738804568,
+          "job": "publish",
+          "step": "Run actions/deploy-pages@v4"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "文字数魔法",
+      "repository": "mojisu_mahou",
+      "legacyKeys": [
+        "mojisu_mahou"
+      ],
+      "prNumber": 19,
+      "head": "e07f5c194bd4a516c6067c6911f5a66d131e5dac",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "1fa59081046bed273d6dba61d7f97f586e459ee0",
+      "workflows": [
+        [
+          48738791737,
+          "Spellweaver game",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738791737,
+          "job": "deploy",
+          "step": "Run actions/deploy-pages@v4"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ギャラクシーシャーク",
+      "repository": "galaxy_shark",
+      "legacyKeys": [
+        "galaxy_shark"
+      ],
+      "prNumber": 25,
+      "head": "28f6af9d72383bf304c7609741d528c1681b29ad",
+      "mergeState": "merged",
+      "base": "setup/pages-base",
+      "mergeSha": "54cd2486740c8b1b7974806308ddb05c9f8a5ee4",
+      "workflows": [
+        [
+          48566930534,
+          "Deploy GALAXY SHARK to GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "nondefault_branch_deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48566930534,
+          "job": "deploy",
+          "step": "Run actions/deploy-pages@v4"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/galaxy_shark/",
+      "deployJobId": 149224803019,
+      "publicResponseVerified": false
+    },
+    {
+      "title": "尊厳を賭けようか3（オンライン対戦）",
+      "repository": "songen_wo_kakeyouka3",
+      "legacyKeys": [
+        "songen_wo_kakeyouka3_online"
+      ],
+      "prNumber": 47,
+      "head": "e96f5ec29f9420a25f7a871461b3bce4a450ebbc",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "3ba638ffd235963c139668c5713c11daea9af7a1",
+      "workflows": [
+        [
+          48738714133,
+          "CI",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738714140,
+          "Deploy to GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738714140,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "メジェド神は守ってる",
+      "repository": "medjedshin_ha_mamotteru",
+      "legacyKeys": [
+        "medjedshin_ha_mamotteru"
+      ],
+      "prNumber": 30,
+      "head": "5506136b224dc698012376399fab646b7cd2caea",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "f557124d33de45acc268d3971a4ac2acf0982a2f",
+      "workflows": [
+        [
+          48738817137,
+          "Deploy game to GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738817137,
+          "job": "deploy",
+          "step": "Deploy the site"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ジャングルジム鬼ごっこ",
+      "repository": "junglegym_onigokko",
+      "legacyKeys": [
+        "junglegym_onigokko"
+      ],
+      "prNumber": 21,
+      "head": "ade90b9064daa80e244e90458dddfeb4d6f27919",
+      "mergeState": "merged",
+      "base": "gh-pages",
+      "mergeSha": "b45c83275c67672e724ad8f9980f304ba1c676ae",
+      "workflows": [
+        [
+          48738765354,
+          "Validate jungle game package",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738763096,
+          "pages build and deployment",
+          "dynamic",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738763096,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "イカゲット",
+      "repository": "ikagetto",
+      "legacyKeys": [
+        "ikagetto"
+      ],
+      "prNumber": 24,
+      "head": "c271a77b57e83a515a961435d2faba83c6f4b099",
+      "mergeState": "merged",
+      "base": "gh-pages",
+      "mergeSha": "df3b84f334709b8b9240ce37c588d43c448a35bf",
+      "workflows": [
+        [
+          48738752503,
+          "Ikagetto CI",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738750416,
+          "pages build and deployment",
+          "dynamic",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738750416,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "イヌボー",
+      "repository": "inubo",
+      "legacyKeys": [
+        "inubo"
+      ],
+      "prNumber": 55,
+      "head": "25a9db7e3b21ac3c2e4547868cc93bf629c0ca19",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "ccfcf98f994d6e4b3a1bfc54d6b4044ebf08b8e1",
+      "workflows": [
+        [
+          48566907499,
+          "Deploy Inubo to GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48566907499,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "タッケウ",
+      "repository": "takkeu",
+      "legacyKeys": [],
+      "prNumber": 41,
+      "head": "ce66d7e7229bf7946938ef18e5854326d40237dc",
+      "mergeState": "open",
+      "base": "main",
+      "mergeSha": null,
+      "workflows": [
+        [
+          48575067138,
+          "CI",
+          "pull_request",
+          "completed",
+          "success"
+        ],
+        [
+          48575067118,
+          "Production release readiness",
+          "pull_request",
+          "completed",
+          "failure"
+        ]
+      ],
+      "repair": null,
+      "release": "not_merged",
+      "deployEvidence": [],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "hold_or_other"
+    },
+    {
+      "title": "ファイトフライト",
+      "repository": "faitofuraito",
+      "legacyKeys": [
+        "faitofuraito_normal",
+        "faitofuraito_easy"
+      ],
+      "prNumber": 43,
+      "head": "db40c2ec6cc420c3f562d445d51712faef8a345d",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "d8e8c5a2a52270ee36dcf17eb26de6653629bcde",
+      "workflows": [
+        [
+          48738674913,
+          "Game checks",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738674913,
+          "job": "deploy",
+          "step": "Publish verified game"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "カコマレ",
+      "repository": "kakomare",
+      "legacyKeys": [],
+      "prNumber": 55,
+      "head": "5536973d1994e90a557fdcbbf68a0192fb5e57a4",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "80393a64f4d25850736486d7d36841e071e3a7d6",
+      "workflows": [
+        [
+          48738689028,
+          "Deploy GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738689028,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ゴリラ豪雨",
+      "repository": "goriragouu",
+      "legacyKeys": [
+        "goriragouu"
+      ],
+      "prNumber": 27,
+      "head": "6eb8bc452072c1c74ea88f740276fca76cbb4c07",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "19b143ed1b9efb2b4ee4ea6c3e7df87bf3ba9b13",
+      "workflows": [
+        [
+          48738610499,
+          "Deploy GitHub Pages",
+          "push",
+          "completed",
+          "failure"
+        ],
+        [
+          48738610430,
+          "CI",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738608609,
+          "pages build and deployment",
+          "dynamic",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": {
+        "pr": 28,
+        "sha": "ecfcbd12edc78a86fb140afb85b607257fcca96b",
+        "workflows": [
+          [
+            48741041720,
+            "pages build and deployment",
+            "dynamic",
+            "completed",
+            "success"
+          ],
+          [
+            48741043670,
+            "CI",
+            "push",
+            "completed",
+            "success"
+          ],
+          [
+            48741043669,
+            "Deploy GitHub Pages",
+            "push",
+            "completed",
+            "success"
+          ]
+        ]
+      },
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48741041720,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "尊厳を賭けようか2",
+      "repository": "songen_wo_kakeyouka2",
+      "legacyKeys": [
+        "songen_wo_kakeyouka2"
+      ],
+      "prNumber": 30,
+      "head": "6aebd1bec9359cfc61f58f0f39e8365eaf5b5051",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "7da838c6e5834499e759ac7d82e08cd399cb29b2",
+      "workflows": [
+        [
+          48738564668,
+          "Validate and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738564668,
+          "job": "deploy",
+          "step": "Deploy the validated artifact from this run"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "コロシャイン",
+      "repository": "koroshine",
+      "legacyKeys": [
+        "koroshine"
+      ],
+      "prNumber": 32,
+      "head": "5b44df41787cf3f3298441275903347ed911ab60",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "a05676b6fc5f94a185e243c66160f97be6bae673",
+      "workflows": [
+        [
+          48738523851,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738523851,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "うちかえる",
+      "repository": "uchikaeru",
+      "legacyKeys": [
+        "uchikaeru"
+      ],
+      "prNumber": 47,
+      "head": "2e6a47a4820e760337d03d286bba5d943396eaed",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "eeba6e2b5e374a5eb0cde63563648bef24a21f69",
+      "workflows": [
+        [
+          48738557434,
+          "Validate and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738557434,
+          "job": "deploy",
+          "step": "Deploy the validated artifact from this run"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "カニジャン",
+      "repository": "kanijan",
+      "legacyKeys": [
+        "kanijan"
+      ],
+      "prNumber": 22,
+      "head": "8e35bbd77ef41a8bbe8c51c35ef7657e9db5c19b",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "057bb61fe425ac0495c945b358b1586a9304ef90",
+      "workflows": [
+        [
+          48738537742,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738537742,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ジョーバ",
+      "repository": "johba",
+      "legacyKeys": [
+        "johba"
+      ],
+      "prNumber": 17,
+      "head": "5e80c8be2204bd9a15d79d68da1cebd6ff4d4959",
+      "mergeState": "merged",
+      "base": "claude/eager-wozniak-1oe5zz",
+      "mergeSha": "b76c07ea915bcfe4a5293dff95d8e2238533884c",
+      "workflows": [
+        [
+          48738517519,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "failure"
+        ]
+      ],
+      "repair": {
+        "pr": 18,
+        "sha": "5f306f1799f396cada1a2d7762a0f544624430fb",
+        "workflows": [
+          [
+            48741287727,
+            "Validate and deploy Pages",
+            "push",
+            "completed",
+            "success"
+          ]
+        ]
+      },
+      "release": "nondefault_branch_deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48741287727,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/johba/",
+      "deployJobId": 149837149839,
+      "publicResponseVerified": false
+    },
+    {
+      "title": "マロン飛行",
+      "repository": "maron_hikou",
+      "legacyKeys": [
+        "maron_hikou"
+      ],
+      "prNumber": 20,
+      "head": "9b686021400e52d9f2e0169f0075bf8fad4953c1",
+      "mergeState": "merged",
+      "base": "claude/optimistic-cori-5e5735",
+      "mergeSha": "4f90f201fa952c04d8ff9638d2cb54ed44ec4ed6",
+      "workflows": [
+        [
+          48738544412,
+          "Validate and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "nondefault_branch_deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738544412,
+          "job": "deploy",
+          "step": "Deploy the validated artifact from this run"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/maron_hikou/",
+      "deployJobId": 149825737873,
+      "publicResponseVerified": false
+    },
+    {
+      "title": "ヒトを許すな！",
+      "repository": "hito_wo_yurusuna",
+      "legacyKeys": [
+        "hito_wo_yurusuna"
+      ],
+      "prNumber": 16,
+      "head": "d7e013e110a9f21de626ed282272c975d7d9a5b1",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "477ebbe6959361f31131552cf2bf204193e9a1a1",
+      "workflows": [
+        [
+          48738590807,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738590807,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "尊厳を賭けようか",
+      "repository": "songen_wo_kakeyouka",
+      "legacyKeys": [
+        "songen_wo_kakeyouka"
+      ],
+      "prNumber": 21,
+      "head": "229421311c6f7857cdfa07175215711f9d784c3c",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "6e176269b0d155287eedba7ad07133a55d4ca81c",
+      "workflows": [
+        [
+          48738584528,
+          "Publish validated main",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738584528,
+          "job": "deploy",
+          "step": "Deploy the checked commit artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ベク取る",
+      "repository": "bekutoru",
+      "legacyKeys": [
+        "bekutoru"
+      ],
+      "prNumber": 13,
+      "head": "b5a98d0dcd391ce7caa1d81e3f50ed504893d80f",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "bd134e9aa35efb7f7c1bfc407ed7fe2778c0c799",
+      "workflows": [
+        [
+          48738632968,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738632968,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "夢を見たんだけどさ",
+      "repository": "yume_wo_mitandakedosa",
+      "legacyKeys": [
+        "yume_wo_mitandakedosa"
+      ],
+      "prNumber": 12,
+      "head": "8943a475390b4a3caad87ef9a01918f15648dc00",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "dfefd251e78843a661f7091b140268a6c1dd2726",
+      "workflows": [
+        [
+          48738823724,
+          "Validate and publish Yume wo mitandakedosa Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738823724,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "暇つぶし",
+      "repository": "himatubushi",
+      "legacyKeys": [
+        "nayuta_no_himatsubushi"
+      ],
+      "prNumber": 14,
+      "head": "b6e9f29d2d3a4046c17d1715390cd65216ccced0",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "9f737b5c19be35c31d0ef344a5591f4d77354a3d",
+      "workflows": [
+        [
+          48740094273,
+          "Validate and publish Himatubushi Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48740094273,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "リキッドリバーシ",
+      "repository": "liquid_reversi",
+      "legacyKeys": [
+        "liquid_reversi"
+      ],
+      "prNumber": 41,
+      "head": "748f3515b868e789e2345c226c025d70767dea75",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "5e2ea973b2d016a364e393263ac5aa32656e3491",
+      "workflows": [
+        [
+          48738831001,
+          "Publish and verify Liquid Reversi",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738831001,
+          "job": "publish",
+          "step": "Run actions/deploy-pages@v4"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "カメレオる",
+      "repository": "chameleol",
+      "legacyKeys": [
+        "chameleol"
+      ],
+      "prNumber": 64,
+      "head": "1a0bf1d801a58157e9b2e9ef55699358569f17ab",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "3392ba73aae7db600d08ba80d1e1013c4e728220",
+      "workflows": [
+        [
+          48738647658,
+          "CI",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "public_version_still_previous",
+      "deployEvidence": [],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "マスメン",
+      "repository": "masumen",
+      "legacyKeys": [],
+      "prNumber": 83,
+      "head": "0945b2f25258fda9d2e373d3659b0dcd1a8c770c",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "4d27fcf2c59880d10021687db4ca4daf5b2b1dbe",
+      "workflows": [
+        [
+          48738619375,
+          "Deploy GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738619371,
+          "Combat validation",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738619375,
+          "job": "deploy",
+          "step": "Deploy to Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "サバサバ",
+      "repository": "sabasaba",
+      "legacyKeys": [
+        "sabasaba_normal",
+        "sabasaba_endless"
+      ],
+      "prNumber": 76,
+      "head": "a989e8c423dcc4135efe3bf82f1cb60aca5e98a3",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "8c40236953b56db3854f3659e5f50a2e3e1963ff",
+      "workflows": [
+        [
+          48738682132,
+          "Deploy GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738682132,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "サイノメ",
+      "repository": "sainome",
+      "legacyKeys": [
+        "sainome_300_seconds"
+      ],
+      "prNumber": 99,
+      "head": "74503ad52ca50bef07fb1585aaec829902d1a752",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "e5ff4d8fb1b04fbfaa2a27a0aaa7ea134b0b23f8",
+      "workflows": [
+        [
+          48738702338,
+          "Deploy GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738702290,
+          "Quality checks",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738699775,
+          "pages build and deployment",
+          "dynamic",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738702338,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        },
+        {
+          "id": 48738699775,
+          "job": "deploy",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "トマトオク",
+      "repository": "tomatooku",
+      "legacyKeys": [
+        "tomatoku_competition_v1"
+      ],
+      "prNumber": 50,
+      "head": "3192617f5d8bc195e255c1ee1001821502974a34",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "7a0bda0342c8658f3737e86f1e51d40e20960fa0",
+      "workflows": [
+        [
+          48738913463,
+          "Deploy to GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738913463,
+          "job": "Publish verified static game",
+          "step": "Deploy to GitHub Pages"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "イロナラベ",
+      "repository": "ironarabe",
+      "legacyKeys": [
+        "ironarabe"
+      ],
+      "prNumber": 43,
+      "head": "a84dbb19d47e5f2e0ddd87e68caaa4477acc753c",
+      "mergeState": "merged",
+      "base": "claude/ironarabe-new-game-wlys30",
+      "mergeSha": "f7da03c3051f623424dbef02544224328f24b2e3",
+      "workflows": [
+        [
+          48738626371,
+          "GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "nondefault_branch_deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738626371,
+          "job": "deploy",
+          "step": "Deploy the verified artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/ironarabe/",
+      "deployJobId": 149827959953,
+      "publicResponseVerified": false
+    },
+    {
+      "title": "ビンカラビン",
+      "repository": "binkarabin",
+      "legacyKeys": [
+        "binkarabin"
+      ],
+      "prNumber": 26,
+      "head": "835ec08141143dd72a4b87dfe11cc2ce555bbb5f",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "28d0de3ebeef9d7746a98f9c7cdf519f3fa3044c",
+      "workflows": [
+        [
+          48738530716,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738530716,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "トレメシ",
+      "repository": "toremeshi",
+      "legacyKeys": [
+        "toremeshi"
+      ],
+      "prNumber": 27,
+      "head": "7cf9198d1b66d7ced4c9b4de060ca4276e4f1921",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "64a14c5a29cf626ccf99ade94fd8fce8b6ddf8d0",
+      "workflows": [
+        [
+          48738597355,
+          "Validate and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738597355,
+          "job": "deploy",
+          "step": "Deploy the validated artifact from this run"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "3度一致",
+      "repository": "sandoicchi",
+      "legacyKeys": [
+        "sandoicchi"
+      ],
+      "prNumber": 15,
+      "head": "211675c1722c07c24e912dff9930586dce651829",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "1f23b5f4388c191bf1447a037cf764cf52531b83",
+      "workflows": [
+        [
+          48738797622,
+          "Validate and publish Game Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738797622,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "熊のFP探し",
+      "repository": "kuma_no_fpsagashi",
+      "legacyKeys": [
+        "kuma_no_fpsagashi"
+      ],
+      "prNumber": 18,
+      "head": "08514b0938e0b7011b2fb06f9e11394184b3aa9e",
+      "mergeState": "merged",
+      "base": "claude/beautiful-allen-ub85cz",
+      "mergeSha": "88f7c1dc8ee010b32dbfc572a2cff9499488fdd0",
+      "workflows": [
+        [
+          48738550969,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "nondefault_branch_deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738550969,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/kuma_no_fpsagashi/",
+      "deployJobId": 149826381575,
+      "publicResponseVerified": false
+    },
+    {
+      "title": "間違いみっけ",
+      "repository": "matigaimikke",
+      "legacyKeys": [
+        "machigai_mikke_easy",
+        "machigai_mikke_hard",
+        "machigai_mikke_super_hard"
+      ],
+      "prNumber": 13,
+      "head": "c1a228464bb7f7b047b3e26d188f5a380b39ed9f",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "ef84fc9b212e92c42fa91c87361456277308d96b",
+      "workflows": [
+        [
+          48738738996,
+          "Verify and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738738996,
+          "job": "deploy",
+          "step": "Deploy the verified commit artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "絵文字拾い",
+      "repository": "emojihiroi",
+      "legacyKeys": [
+        "emojihiroi"
+      ],
+      "prNumber": 15,
+      "head": "17c17ab3c0a449fb462a03b2e748559b971cb029",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "4831c3cdf215e86fb2cc5a36780c1915f0a2b5f1",
+      "workflows": [
+        [
+          48738661038,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738661038,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "仕分けざる",
+      "repository": "shiwakezaru",
+      "legacyKeys": [
+        "shiwakezaru"
+      ],
+      "prNumber": 13,
+      "head": "6d3f73aa8e59bc382cf35a4cc60856684522268c",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "efdf2a2eb85de11560c94a1fb4a6f856ac66e054",
+      "workflows": [
+        [
+          48738695321,
+          "Verify and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738695321,
+          "job": "deploy",
+          "step": "Deploy the verified Pages artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "子供デモ解けちゃう",
+      "repository": "kodomodemo_toketyau",
+      "legacyKeys": [
+        "kodomo_demo_tokechau"
+      ],
+      "prNumber": 16,
+      "head": "15e1f8d21615f79cf53a6586b740986aa8b8a64b",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "7dbe8797749a6f69ac529445429875f6153a7ce2",
+      "workflows": [
+        [
+          48738731727,
+          "Validate and publish game Pages",
+          "push",
+          "completed",
+          "failure"
+        ]
+      ],
+      "repair": {
+        "pr": 17,
+        "sha": "0e0145a831e5d72ee823314e01c12dcf99629220",
+        "workflows": [
+          [
+            48740127556,
+            "Validate and publish game Pages",
+            "push",
+            "completed",
+            "success"
+          ]
+        ]
+      },
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48740127556,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "上手に描けるかな？",
+      "repository": "jouzunikakerukana",
+      "legacyKeys": [
+        "jouzuni_kakerukana"
+      ],
+      "prNumber": 12,
+      "head": "a671940b15225f1d127f4f808ff49060364dfcc9",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "cc6bf7cb6c02777a448d39bb9ef768108367a1f3",
+      "workflows": [
+        [
+          48738725358,
+          "Verify and publish game Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738725358,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "イロアテ",
+      "repository": "iroate",
+      "legacyKeys": [
+        "iroate"
+      ],
+      "prNumber": 20,
+      "head": "91732c7ff106ff80dbcf3df46b3e93626ed7f475",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "9092ba2de22508d3037c810044bcc441ada29008",
+      "workflows": [
+        [
+          48738604126,
+          "Test and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738604126,
+          "job": "Deploy tested main",
+          "step": "Deploy"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "エレベータージャンプ",
+      "repository": "elevator_jump",
+      "legacyKeys": [
+        "elevator_jump_normal_ej6_lift5",
+        "elevator_jump_hard_ej6_lift5"
+      ],
+      "prNumber": 38,
+      "head": "1a76bd20c66eb4adfd9d31c6f60fcf627e3037ad",
+      "mergeState": "merged",
+      "base": "docs/bootstrap",
+      "mergeSha": "9ad61bdbb3a1cc0d31a8d55ce33679bc422347ba",
+      "workflows": [
+        [
+          48738810719,
+          "Build and verify Elevator Jump",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "nonrelease_branch",
+      "deployEvidence": [
+        {
+          "id": 48738810719,
+          "job": "deploy",
+          "step": "Deploy verified game"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "ハナビン",
+      "repository": "hanabin",
+      "legacyKeys": [],
+      "prNumber": 79,
+      "head": "660b140433162f2bd51e3bed281d0f5871d04dfc",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "25b63c19f209844b1927ed01847282ac101d13ec",
+      "workflows": [
+        [
+          48745033295,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48745006847,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48743123767,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48743116970,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48743064303,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48743055441,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48742481172,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48742474251,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48741638168,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48741614230,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48741595291,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "failure"
+        ],
+        [
+          48741510417,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "success"
+        ],
+        [
+          48740994286,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48740986403,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48739371902,
+          "Public Release Smoke",
+          "workflow_run",
+          "completed",
+          "skipped"
+        ],
+        [
+          48739303334,
+          "Deploy GitHub Pages",
+          "workflow_run",
+          "completed",
+          "failure"
+        ],
+        [
+          48738641331,
+          "CI Core",
+          "push",
+          "completed",
+          "success"
+        ],
+        [
+          48738641256,
+          "CI Browser",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": {
+        "pr": 81,
+        "sha": "5f2fe7003538458017b047c0913d8d6cb0364f23",
+        "workflows": [
+          [
+            48753035733,
+            "Public Release Smoke",
+            "workflow_run",
+            "completed",
+            "success"
+          ],
+          [
+            48752917342,
+            "Deploy GitHub Pages",
+            "workflow_run",
+            "completed",
+            "success"
+          ],
+          [
+            48751245698,
+            "Public Release Smoke",
+            "workflow_run",
+            "completed",
+            "success"
+          ],
+          [
+            48751216913,
+            "Deploy GitHub Pages",
+            "workflow_run",
+            "completed",
+            "success"
+          ],
+          [
+            48750279009,
+            "CI Browser",
+            "push",
+            "completed",
+            "success"
+          ],
+          [
+            48750278967,
+            "CI Core",
+            "push",
+            "completed",
+            "success"
+          ]
+        ]
+      },
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48752917342,
+          "job": "Deploy to GitHub Pages",
+          "step": "Deploy artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "サイスピ",
+      "repository": "saisupi",
+      "legacyKeys": [],
+      "prNumber": 28,
+      "head": "13123c5f57c7e7c8c001754963a6c83d19e282a3",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "739f2e94826da07711b171cb8c5ba191ea3fb5f4",
+      "workflows": [
+        [
+          48738654837,
+          "Verify and deploy game",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738654837,
+          "job": "deploy",
+          "step": "Publish verified game"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "パリパリ",
+      "repository": "paripari",
+      "legacyKeys": [
+        "paripari"
+      ],
+      "prNumber": 31,
+      "head": "cf9fd299abe51172a007364137d3dfdfa9019bb0",
+      "mergeState": "merged",
+      "base": "claude/paripari-game-spec-2dc0tr",
+      "mergeSha": "ad94534046f4156e08b554eddafbace6b6ef9098",
+      "workflows": [
+        [
+          48738577783,
+          "Verify and deploy game",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "nondefault_branch_deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738577783,
+          "job": "deploy",
+          "step": "Publish verified game"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success",
+      "reportedPagesUrl": "https://chameleonjp-lab.github.io/paripari/",
+      "deployJobId": 149826639158,
+      "publicResponseVerified": false
+    },
+    {
+      "title": "取ればいいのよ",
+      "repository": "torebaiinoyo",
+      "legacyKeys": [
+        "toreba_iinoyo"
+      ],
+      "prNumber": 15,
+      "head": "ff4a38543a45d53ab4a2c1b19d13f0e75b7299d8",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "d5b637eaa4b7acfa113a41bdb845c525a3bd57bb",
+      "workflows": [
+        [
+          48738745654,
+          "Validate and publish Game Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738745654,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "目押しを制す",
+      "repository": "meoshi_wo_seisu",
+      "legacyKeys": [
+        "meoshi_wo_seisu_normal",
+        "meoshi_wo_seisu_hard"
+      ],
+      "prNumber": 16,
+      "head": "a8c439ff47f0ddddaaaa5fa3430cde916207c5d4",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "6288e804d394c57ef7a0a7032fe7b9bf347a59f3",
+      "workflows": [
+        [
+          48738720318,
+          "Validate and publish game Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738720318,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "負けたらお前のせいだから",
+      "repository": "maketara_omaenoseidakara",
+      "legacyKeys": [
+        "maketara_omae_no_sei_dakara"
+      ],
+      "prNumber": 15,
+      "head": "9dc92e2232864bcb62c0e51e265c68fc638c2f9d",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "89a8f8067d5129892585dab96fead14b5b539906",
+      "workflows": [
+        [
+          48738785774,
+          "Validate and publish game Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738785774,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "あなたの1秒って",
+      "repository": "anatano_1byou",
+      "legacyKeys": [
+        "anatano_1byou"
+      ],
+      "prNumber": 15,
+      "head": "206d42c84c96486fa757f4f7c6d3441e4e45c37f",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "e59132815d15ac5dabfdab808ea0e27c0995f3a6",
+      "workflows": [
+        [
+          48738571068,
+          "Validate and deploy Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738571068,
+          "job": "deploy",
+          "step": "Deploy only the artifact from this validated commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "充電ｶﾞｯ",
+      "repository": "juuden_ga",
+      "legacyKeys": [
+        "juden_ga"
+      ],
+      "prNumber": 15,
+      "head": "07b02bfbc62b755a3268b3adde253730e26877e2",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "6fec752eac32e69bd7c1c6fd15d97f03631d3c5b",
+      "workflows": [
+        [
+          48738758447,
+          "Verify and publish game Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738758447,
+          "job": "publish",
+          "step": "Deploy only the artifact verified from this commit"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "水滴キャッチ",
+      "repository": "suitekicatch",
+      "legacyKeys": [
+        "suiteki_catch"
+      ],
+      "prNumber": 18,
+      "head": "c5ef9a9c868be6356e1ac44845eca8a102f5834b",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "00ea0b1e8b274b53d1aa0b0a621069ad2cf9d9bb",
+      "workflows": [
+        [
+          48738771153,
+          "Verify and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738771153,
+          "job": "deploy",
+          "step": "Deploy the verified commit artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "虎に優しく",
+      "repository": "toraniyasashiku",
+      "legacyKeys": [
+        "torani_yasashiku"
+      ],
+      "prNumber": 17,
+      "head": "3ea61757bdc4dbaa8c5e47322f892a2d7edbd13e",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "e1e3f88f53f0dff86dfafbdf2221495fcbb30444",
+      "workflows": [
+        [
+          48738667821,
+          "Verify and publish Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738667821,
+          "job": "deploy",
+          "step": "Deploy the verified commit artifact"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    },
+    {
+      "title": "お年玉チンチロ",
+      "repository": "otoshidama_chinchiro",
+      "legacyKeys": [
+        "otoshidama_chinchiro"
+      ],
+      "prNumber": 19,
+      "head": "794f0433c5d3640c42621ac168cb237385b08b0e",
+      "mergeState": "merged",
+      "base": "main",
+      "mergeSha": "0ca36a84865380f1d3898331a451f8e6649f6b09",
+      "workflows": [
+        [
+          48738779109,
+          "GitHub Pages",
+          "push",
+          "completed",
+          "success"
+        ]
+      ],
+      "repair": null,
+      "release": "deploy_step_success",
+      "deployEvidence": [
+        {
+          "id": 48738779109,
+          "job": "deploy",
+          "step": "Publish the tested build"
+        }
+      ],
+      "productionSupabase": "not_verified",
+      "iphone": "not_verified",
+      "postMergeChecks": "same_revision_success"
+    }
+  ]
+}
