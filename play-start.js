@@ -11,7 +11,7 @@ const officialOrigin = 'https://chameleonjp-lab.github.io';
 // accepting receiver have been proved. Existing V1 receipts never move to V2.
 const BATCH_MODES = Object.freeze({});
 const listModes = new Set(['elevator_jump_hard_ej6_lift5','elevator_jump_normal_ej6_lift5',
-  'galaxy_shark','liquid_reversi','mojisu_mahou','otoshidama_chinchiro','tsunawataru']);
+  'galaxy_shark','liquid_reversi','mojisu_mahou','otoshidama_chinchiro','rotation_reversi','tsunawataru']);
 let listUnavailableUntil = 0;
 const legacy = new Map();
 const ingress = new Map();

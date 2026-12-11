@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {chromium,webkit} from 'playwright';
 
 const modes = ['elevator_jump_hard_ej6_lift5','elevator_jump_normal_ej6_lift5','galaxy_shark',
-  'liquid_reversi','mojisu_mahou','otoshidama_chinchiro','tsunawataru'];
+  'liquid_reversi','mojisu_mahou','otoshidama_chinchiro','rotation_reversi','tsunawataru'];
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path,root),'utf8');
 const db = new PGlite();
@@ -72,7 +72,7 @@ try {
         measuredPosts+=calls.length;
         await page.close();
       }
-      console.log(engine.name()+': 56 starts, '+measuredPosts+' POSTs including 1 lost response retry, 56 distinct receipts.');
+      console.log(engine.name()+': 64 starts, '+measuredPosts+' POSTs including 1 lost response retry, 64 distinct receipts.');
     } finally {await browser.close();}
   }
 } finally {await db.close();}
