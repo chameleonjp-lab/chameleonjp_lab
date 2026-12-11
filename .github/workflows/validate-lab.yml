@@ -32,7 +32,7 @@ jobs:
       - name: Run complete Node regression suite including receipt privilege boundaries
         run: npm test
       - name: Verify Drive retention and public statistics
-        run: node --test scripts/test-drive-archive-purge.mjs scripts/test-lab-counted-totals.mjs scripts/test-publish-statistics.mjs
+        run: node --test scripts/test-drive-archive-purge.mjs scripts/test-lab-counted-totals.mjs scripts/test-publish-statistics.mjs scripts/test-rotation-list-window.mjs
       - name: Verify the counted-game inventory and synthetic overflow recovery
         run: node --test scripts/test-start-inventory-coverage.mjs scripts/test-start-batch-minute-recovery.mjs
       - name: Verify cumulative play-start deadline in WebKit
