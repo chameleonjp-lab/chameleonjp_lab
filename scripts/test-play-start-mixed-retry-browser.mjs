@@ -131,4 +131,59 @@ try{
  console.log('PASS only the independent receipt was sent; both disputed receipts preserved');
  await ctx.close();
  }
+
+ // A different IndexedDB receipt may exist even while startup code can read LocalStorage.
+ // Delay the journal module and exercise both the cold pump and an immediate pagehide.
+ {
+  const c=await browser.newContext({serviceWorkers:'block'}), requests=[];
+  const id='11111111-1111-4111-8111-111111111111', good='22222222-2222-4222-8222-222222222222';
+  const prefix='chameleonjp-lab:play-start-retained:v2:';
+  const modulePath='/play-start-backup.mjs';
+  let allowJournal;
+  const gate=new Promise(resolve=>{allowJournal=resolve;});
+  await c.routeWebSocket('**/*',socket=>socket.close());
+  await c.route('**/*',async route=>{
+   const request=route.request(), url=new URL(request.url());
+   if(url.origin!==origin)return route.abort();
+   if(url.pathname==='/seed')return route.fulfill({contentType:'text/html',body:'<!doctype html><p>seed</p>'});
+   if(url.pathname==='/read')return route.fulfill({contentType:'text/html',body:
+    '<!doctype html><script type=module>import {recordPlayStart} from "/start.js";window.testStart=recordPlayStart;</script>'});
+   if(url.pathname==='/start.js')return route.fulfill({contentType:'text/javascript',
+    body:files.get('play-start.js').replace(/^const path = .*;$/m,"const path = '/shim/';")});
+   if(url.pathname===modulePath){
+    if(!url.searchParams.has('seed'))await gate;
+    return route.fulfill({contentType:'text/javascript',body:files.get('play-start-backup.mjs')});
+   }
+   if(url.pathname==='/shim/lab_record_play_start_v1'&&request.method()==='POST'){
+    requests.push(request.postDataJSON());return route.fulfill({json:true});
+   }
+   return route.abort();
+  });
+  const page=await c.newPage();
+  try{
+   await page.goto(origin+'/seed');
+   await page.evaluate(async({id,good,prefix,modulePath})=>{
+    const journal=await import(modulePath+'?seed=1');
+    const start={id,slug:'game_a',mode:'default',time:Date.now()-180000};
+    await journal.saveFallback({...start,slug:'game_b',batch:false});
+    localStorage.setItem(prefix+id,JSON.stringify(start));
+    localStorage.setItem(prefix+good,JSON.stringify({...start,id:good,slug:'game_c',time:start.time+1}));
+   },{id,good,prefix,modulePath});
+   await page.goto(origin+'/read',{waitUntil:'commit'});
+   await page.waitForFunction(()=>typeof window.testStart==='function');
+   await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));
+   await page.waitForTimeout(180);
+   assert.deepEqual(requests,[],'must wait for the journal before startup or close sends');
+   allowJournal();
+   await page.waitForFunction(key=>localStorage.getItem(key)===null,prefix+good);
+   assert.deepEqual(requests,[{p_play_id:good,p_game_slug:'game_c'}]);
+   const kept=await page.evaluate(async({id,prefix,modulePath})=>{
+    const journal=await import(modulePath+'?seed=1');
+    return [JSON.parse(localStorage.getItem(prefix+id)).slug,(await journal.listFallback()).find(row=>row.id===id)?.slug];
+   },{id,prefix,modulePath});
+   assert.deepEqual(kept,['game_a','game_b']);
+   assert.equal(await page.evaluate(id=>window.testStart('game_a',{id}),id),false,'same ID cannot be handed off again');
+   console.log(engine.name()+' waited for the IndexedDB journal, preserved both conflicting originals, and sent only the independent receipt');
+  }finally{allowJournal();await c.close();}
+ }
 }finally{await browser.close();}
