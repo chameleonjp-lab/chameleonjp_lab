@@ -425,10 +425,29 @@ Object.defineProperties(recordPlayStart,{
   batchOnlyProtocol:{value:1},
   durable:{value:recordPlayStartDurable},
 });
+function resumePendingStarts() {
+  pump();
+  const remaining=ingressRetryAt-Date.now();
+  if(remaining>0&&!batchInstance&&!batchBusy&&(alreadyUsed||ingress.size)&&navigator.onLine!==false){
+    // An explicit wake during the import backoff may be the only wake we
+    // receive. Arm one retry at the deadline without resuming idle polling.
+    clearTimeout(batchImportTimer);
+    batchImportTimer=setTimeout(()=>{
+      if(navigator.onLine!==false)void drainBatch(false);
+    },remaining);
+  }
+  void recoverFallback();
+}
 if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
-  window.addEventListener('online',()=>{pump();void recoverFallback();});
-  window.addEventListener('pageshow',()=>void recoverFallback());
+  window.addEventListener('online',resumePendingStarts);
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted)resumePendingStarts();
+    else void recoverFallback();
+  });
   window.addEventListener('pagehide',()=>pump(true));
-  document.addEventListener('visibilitychange',()=>{pump(document.visibilityState==='hidden');if(document.visibilityState==='visible')void recoverFallback();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible')resumePendingStarts();
+    else pump(document.visibilityState==='hidden');
+  });
   pump();void recoverFallback();
 }

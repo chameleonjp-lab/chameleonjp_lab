@@ -3,7 +3,8 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const engine=process.argv.includes('--webkit')?webkit:chromium;
 const moduleBody=await readFile(new URL('../play-start-batch.mjs',import.meta.url));
 const listen=server=>new Promise((resolve,reject)=>{
  server.once('error',reject);server.listen(0,'127.0.0.1',resolve);
@@ -36,18 +37,20 @@ try {
  await Promise.all([listen(app),listen(away)]);
  const home='http://127.0.0.1:'+app.address().port+'/';
  const offsite='http://localhost:'+away.address().port+'/';
- browser=await chromium.launch({
+ browser=await engine.launch(engine===chromium?{
    ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:'chromium'}),
    ignoreDefaultArgs:['--disable-back-forward-cache'],
    args:['--no-sandbox','--site-per-process','--enable-features=BackForwardCache'],
- });
+ }:undefined);
  const ctx=await browser.newContext();
  // Do not add request interception: it can change history-cache eligibility.
  // Both servers, all fetches and the game module are loopback-only.
  const [a,b]=await Promise.all([ctx.newPage(),ctx.newPage()]);
- const cdp=await ctx.newCDPSession(a),reasons=[];
- await cdp.send('Page.enable');
- cdp.on('Page.backForwardCacheNotUsed',e=>reasons.push(...e.notRestoredExplanations.map(x=>x.reason)));
+ const cdp=engine===chromium?await ctx.newCDPSession(a):null,reasons=[];
+ if(cdp){
+  await cdp.send('Page.enable');
+  cdp.on('Page.backForwardCacheNotUsed',e=>reasons.push(...e.notRestoredExplanations.map(x=>x.reason)));
+ }
  for(const p of [a,b]){await p.goto(home);await p.waitForFunction(()=>window.outbox&&restoreEvents.length);}
  const t=Date.parse('2026-12-09T14:59:00Z');
  const append=(p,id,time)=>p.evaluate(([id,time])=>outbox.append('liquid_reversi',id,time),[id,time]);
@@ -67,10 +70,14 @@ try {
  await deliver(b,sent,t+61001);
  // A restored document may fire pageshow without a second load event.
  // Navigate to the actual session entry and wait for its own state instead.
- const history=await cdp.send('Page.getNavigationHistory');
- const previous=history.entries[history.currentIndex-1];
- assert.equal(previous?.url,home,'the prior navigation entry is the local test page');
- await cdp.send('Page.navigateToHistoryEntry',{entryId:previous.id});
+ if(cdp){
+  const history=await cdp.send('Page.getNavigationHistory');
+  const previous=history.entries[history.currentIndex-1];
+  assert.equal(previous?.url,home,'the prior navigation entry is the local test page');
+  await cdp.send('Page.navigateToHistoryEntry',{entryId:previous.id});
+ }else{
+  await a.goBack({waitUntil:'commit',timeout:10_000});
+ }
  await a.waitForFunction(({home,marker})=>location.href===home && window.outbox && window.restoreEvents?.length &&
    (window.docMarker!==marker || window.restoreEvents.length>1),{home,marker},{timeout:10_000});
  const found=await a.evaluate(()=>({marker:docMarker,events:restoreEvents,packet:window.retainedPacket}));
@@ -98,9 +105,9 @@ try {
  assert.equal([...totals.values()].reduce((n,x)=>n+x,0),2);
  assert.deepEqual(requestLog.map(x=>[x.delta,x.day]),[[1,'2026-12-09'],[0,'2026-12-09'],[1,'2026-12-10']]);
  assert.equal(await claim(a,t+500000,'after-confirmation'),null);
- if(restored)console.log('PASS: real BFCache restoration, stale total +0, subsequent new day +1.');
+ if(restored)console.log(engine.name()+': PASS real BFCache restoration, stale total +0, subsequent new day +1.');
  else {
-  const message='NOT VERIFIED: real BFCache restoration; cold navigation control passed. '+reasons.join(', ');
+  const message=engine.name()+': NOT VERIFIED: real BFCache restoration; cold navigation control passed. '+reasons.join(', ');
   if(!process.argv.includes('--allow-cold-control'))throw Error(message);
   console.log(message);
  }
