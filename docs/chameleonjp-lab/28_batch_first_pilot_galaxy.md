@@ -40,3 +40,54 @@
 - 旧1＋新2で通算3。新2は1POSTで発生時のJST日に受理。同じ送信元・日付・累計のやり直しは加算0。
 - 受理を停止して新1回を追加しても通算3。端末は控えを保持し、受理再開後に同じ送信元・日付・累計を再送して通算4。旧経路の送信は最初の1回だけ。
 - 停止状態から再開するケースでは、ブラウザの試験時計を進めて現行の再送待ちを越えた。実時間の計測、ランキング結果の実受付、iPhone実機、本番の構成・受理・無料枠は確認対象外。
+
+## 2026-12-11 JST：候補を切り替える前に配備版と再送修正を再照合
+
+ギャラクシーシャークは [#25のマージ版 `54cd2486`](https://github.com/chameleonjp-lab/galaxy_shark/commit/54cd2486740c8b1b7974806308ddb05c9f8a5ee4) を使用。[配備ジョブ](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48566930534) は成功。以下の隔離試験で使ったのは、この版のゲーム側ランキング・開始アダプターであり、公開URLへ合成試験を送ってはいない。
+
+| プロファイル | Lab側の固定入力 | 目的 |
+| --- | --- | --- |
+| `original`（既定） | 既存の固定ハッシュ。従来の試験結果を再現する。 | 過去の比較用。 |
+| `dec11-deployed` | [Lab main `2d3771f`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/2d3771f667c2fe9d4b95240501de18c0d4adbf8c) | マージ後のゲームアダプターと、候補を足す前のLabソースの組み合わせ。 |
+| `dec11-retry-candidates` | 上記に #179 `40a56eb5`、#180 `49a175c1`、#181 `28ba7f3a` の変更を合わせた検証用コピーのみ | 新旧の再送・無応答対応をまとめた影響確認。本番配備ではない。 |
+
+[再実行スクリプト](staged/galaxy-start-batch/verify-replay.mjs)は、指定されたプロファイルと9入力のSHA-256が合わなければDBの初期化・ブラウザ起動前に停止する。候補用コピーでは `play-start.js` を #180 の固定版から、`play-start-batch.mjs` を #179と#181の固定版の3方向マージで取得（共通祖先は上記Labの固定版）。他の入力、SQLは上記Lab固定版のまま。ゲーム側の `ranking-client.js` は配備対象コミットのファイル。Node 24・Playwright Chromium・PGliteを既存の隔離テストと同じように用意し、必要なら依存の絶対パスを `PLAYWRIGHT_MODULE`、`PGLITE_MODULE`、`CHROMIUM_PATH` で渡す。
+
+```sh
+REPLAY_PROFILE=dec11-deployed CASE=same-day EXPOSE=1 node verify-replay.mjs LAB_COPY GALAXY_RANKING_CLIENT_JS
+REPLAY_PROFILE=dec11-retry-candidates CASE=late-day EXPOSE=0 node verify-replay.mjs CANDIDATE_LAB_COPY GALAXY_RANKING_CLIENT_JS
+REPLAY_PROFILE=dec11-retry-candidates CASE=late-month EXPOSE=1 node verify-replay.mjs CANDIDATE_LAB_COPY GALAXY_RANKING_CLIENT_JS
+```
+
+- 隔離Chromium・PGliteで各組み合わせを確認。通算は旧1＋新2＝3。新2件は初回1 POST、応答喪失後に同じ累計2を再送しても通算は3。日付をまたぐ例では新方式2件は元のJST日・月、旧方式1件は受付日に計上した。名前付き結果の受付は模擬で、旧リトライを含めても結果1件・登録者1人。
+- 503の `Retry-After: 90` がブラウザから読める場合、候補版の固定サンプルでは仮想時刻で92.499秒は再送なし、92.500秒で再送。ヘッダーが読めない対照は59.999秒なし、60.000秒で再送。一切の本番通信なし。実時間計測や無料枠内での運用を示す値ではない。
+- 現物のブラウザ公開配信バイト、ランキング本番受付、iPhone実機は未確認。ゲーム画面自体の隔離確認は #25 の別検査で、この試験はアダプター→実受付SQL→集計読取を対象とする。この変更は有効化や切替の承認を意味しない。
+
+## 共通受け渡しの復帰修正版を固定して再照合
+
+[実験場 #184 の `02b67966`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/02b67966c47fe2665da5619fb1209c42b9439504) を単独で共通スクリプトに使う `REPLAY_PROFILE=dec11-resume-candidate` を追加した（その他のファイルは配備版比較と同じ固定値、#179〜#181との組み合わせではない）。既存と同じコマンドにこの環境変数を付け、`CASE=same-day`、`CASE=late-day`、`CASE=late-month` で各1回実行した。
+
+- 隔離Chromium・PGliteの3条件すべてで旧1＋新2＝通算3、受理後に返答を落としてからの再送は同一累計2で加算0。模擬ランキングは1人・1件（12,345点）。隔離外への通信は0件。
+- 日・月またぎでは、新経路の2回を元のJST日に保持し、旧経路1回は受理日に集計した。名前付き結果は通信を再送しても一件で、実ランキングRPCは模擬。
+- 90秒の再送待ちを下回らないことを試験時計で観測。カナリア側はブラウザを閉じて開き直すケースであり、BFCacheそのものは別の [#184のCI](https://github.com/chameleonjp-lab/chameleonjp_lab/actions/runs/48669741782) 参照。公開配備、受理設定、本番Supabase、iPhone実機は変更・検証していない。
+
+### 配備ファイルの開始ボタンから隔離DBまで
+
+[配備ジョブ](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48566930534)の `github-pages` ZIP（artifact 16415586407、SHA-256 `bd5ff207263d346cb2af846c72cc6f97d0f718f6a892dca968cc387fad412e6a`）を照合し、展開フォルダを第3引数、その中の `ranking-client.js` を第2引数に指定。`REPLAY_PROFILE=dec11-resume-candidate CASE=same-day node docs/chameleonjp-lab/staged/galaxy-start-batch/verify-replay.mjs LAB_ROOT PAGES_ROOT/ranking-client.js PAGES_ROOT`。同様に `late-day` と `late-month`。主要配布ファイルのハッシュが違えば停止する。第3引数を省くと従来のアダプター単体比較。
+
+- 隔離 Chromium 402×700。タイトル表示だけでは0。旧方式タブと試行タブそれぞれで実際の「ゲーム開始」を押し、HUDが出るまで待った。名前付き開始と結果登録はアダプターを直接呼ぶ模擬試験。試験タブ内だけ切替ONを模擬し、既定のOFFや配備ファイルは変更していない。
+- 3条件とも、実UIからの旧1・新1と模擬の名前付き新1で通算3。新経路の受理後に応答を失っても、閉じて開き直した再送で増えない。試験DBで日付を照合し、本番への通信なし。名前付きゲームの終局操作、WebKitとiPhone実機、本番受付は今回未確認。
+
+### 4修正を組み合わせた、配備版の結果画面からの確認
+
+`REPLAY_PROFILE=dec11-combined` の固定入力は基準 `2d3771f667c2fe9d4b95240501de18c0d4adbf8c` と以下の組み合わせ。リポジトリへのマージや配信はせず、一時フォルダでファイルを3方向比較して合成した。
+
+| ファイル | 基準との差分を適用する順番 |
+| --- | --- |
+| `play-start.js` | [#180 `49a175c1`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/49a175c1c411d9144a33e366cc29a6bc565600d8) → [#184 `02b67966`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/02b67966c47fe2665da5619fb1209c42b9439504) |
+| `play-start-batch.mjs` | [#179 `40a56eb5`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/40a56eb5f0e2182790bafc4c40989256d0c3fa1a) → [#181 `28ba7f3a`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/28ba7f3a037a02c71c8705b08cc8a7898d1b8fa7) |
+
+上記の2ファイルは、各段階で `git merge-file -p CURRENT BASE NEXT` を行い、終了成功を確認して出力を次のCURRENTにする。BASEはすべて固定基準の同じパス。その他のSQL・付帯ファイルは前のプロファイルと同じ固定版。前節と同じコマンドで環境変数を `REPLAY_PROFILE=dec11-combined RESULT_UI=1` に変更して、同日・日またぎ・月またぎを検証した。
+
+- 実UIで匿名開始は1件。通常ゲームのクリア画面だけをメソッドで出し、名前入力と記録の再送ボタンを操作。模擬ランク受理後の応答を落としても元のランキング用IDで1件。名前登録・記録再送・「銀河エンドレス遊泳」では開始が増えず、「もう一度遊ぶ」で新しい開始1件だけ追加。開始集計とランキングのIDは別で、同一IDと仮定せずそれぞれの控えを照合した。
+- Chromium・隔離PGliteの3条件すべて旧1＋新2＝3、受理後の切断・再送で加算0。固定乱数0.5では90秒指定に2.5秒だけ分散時間を加え、境界の直前は送らず境界以降に同一累計を再送した。正規のボス戦を通したクリアではなく、ランキングRPC、カナリアの有効化も試験内の模擬。本番接続・本番配備・iPhone実機はいずれも未実施。

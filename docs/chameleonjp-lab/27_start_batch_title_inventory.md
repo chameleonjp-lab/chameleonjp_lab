@@ -60,3 +60,21 @@
 | 水滴キャッチ | [suitekicatch](https://github.com/chameleonjp-lab/suitekicatch) | `suiteki_catch` | 版・検査の根拠は進捗台帳。 |
 | 虎に優しく | [toraniyasashiku](https://github.com/chameleonjp-lab/toraniyasashiku) | `torani_yasashiku` | 版・検査の根拠は進捗台帳。 |
 | お年玉チンチロ | [otoshidama_chinchiro](https://github.com/chameleonjp-lab/otoshidama_chinchiro) | `otoshidama_chinchiro` | 版・検査の根拠は進捗台帳。 |
+
+追補：[2026-12-11の開始記録チェックポイント](30_start_record_checkpoint_20261211.md)。端末保全・隔離CI・公開・本番受理の状態を区別する。
+
+## 旧台帳のスナップショットに載っていない5作品（12/11 JST）
+
+公開カードからは外さない。以下は固定ゲームソースに現れる集計キーと切替前の論点。本番の登録状態、各モードで実際に受理された回数、まとめ送信可否は未確認。
+
+| リポジトリ | 現行コードで確認したキー | 固定ソース | 切替前に照合すること |
+| --- | --- | --- | --- |
+| `takkeu` | `takkeu` | [固定ソース](https://github.com/chameleonjp-lab/takkeu/blob/6268e58632536d5c467ab62bcef30d8c98761b7e/tests/unit/ranking.test.ts) | ゲストと名前付きは専用開始を使う。移行前に両方の受理元を照合。#41の本番検査は保留。 |
+| `kakomare` | `kakomare` | [固定ソース](https://github.com/chameleonjp-lab/kakomare/blob/3525e345becccf8381efafda065e33e548ecadfa/src/app/start-capture.mjs) | 共通部品に渡す候補は既定OFF。名前だけの古い再開と新規開始を分ける。 |
+| `masumen` | `masumen` | [固定ソース](https://github.com/chameleonjp-lab/masumen/blob/7e96147210d97df826ea924a2b743fa5b2e12ef4/client/src/game/start-capture.mjs) | 共通部品への予備経路はこの基準版では既定OFF。既存の名前付き経路と重複させない。 |
+| `hanabin` | `hanabin` | [固定ソース](https://github.com/chameleonjp-lab/hanabin/blob/417985703cb962b0a97e03c2ec1d306748c6c0e0/src/game/start-capture.js) | 予備経路は既定OFF。ランキング側の `hanabin` と共通経路を両方受理する前に照合。 |
+| `saisupi` | `saisupi` | [固定ソース](https://github.com/chameleonjp-lab/saisupi/blob/0ad28daaf7cd6d983f7b833d5d9c507bc2f39827/js/saisupi-config.js) | ランキング側は `saisupi`。予備経路は既定OFF。名前付きと匿名の受理元を個別に確認。 |
+
+回転リバーシは上表の5作品とは別扱い。実験場側の[プレイ専用設定](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/2d3771f667c2fe9d4b95240501de18c0d4adbf8c/lab-catalog.js)に従い、今回の計測対象にしない。
+
+追補：[全作品の固定版・検査・配備の照合](31_start_count_evidence_snapshot_20261211.md)。個別の切替と本番受理は別判定。

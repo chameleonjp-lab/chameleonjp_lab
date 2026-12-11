@@ -1,0 +1,5 @@
+{"window":1,"requested":275,"credited":120,"stillQueued":155,"unrelatedTotal":1,"coldRoundtripMs":5.175}
+{"window":2,"requested":275,"credited":240,"stillQueued":35,"unrelatedTotal":2,"coldRoundtripMs":4.208}
+{"window":3,"requested":275,"credited":275,"stillQueued":0,"unrelatedTotal":3,"coldRoundtripMs":0.927}
+{"retries":6,"partials":2,"lostOrOldAckReplays":6,"realWaitMsAtLeast":120000,"acknowledged":275}
+{"fixture":"held-lock","oldDeadlineMs":250,"oldTimeoutSqlstate":"57014","oldRoundtripMs":251.385,"newAndIndependentRoundtripMs":4.461,"newRetryAfterSeconds":2,"unrelatedWhileLocked":1,"afterReplayHotTotal":2}

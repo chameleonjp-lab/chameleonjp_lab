@@ -13,8 +13,15 @@ export function tokyoPlayDay(ms) {
 }
 export function nextRetryAt(now, attempts, seconds = 0, random = Math.random) {
   const backoff = Math.min(15 * MINUTE, 15_000 * 2 ** Math.min(6, attempts));
-  return now + Math.max(backoff * (0.75 + Math.max(0, Math.min(1, random())) * 0.5),
-    Math.min(3600, Math.max(0, Number(seconds) || 0)) * 1000);
+  const sample = Math.max(0, Math.min(1, random()));
+  const localWait = backoff * (0.75 + sample * 0.5);
+  const maxServerWait = 3600_000;
+  const serverFloor = Math.min(maxServerWait, Math.max(0, (Number(seconds) || 0) * 1000));
+  if (localWait > serverFloor) return now + localWait;
+  // A server-imposed floor must not synchronize every waiting browser.
+  // Jitter only after that floor and keep the existing one-hour bound.
+  const spread = Math.min(5_000, serverFloor / 10, maxServerWait - serverFloor);
+  return now + serverFloor + Math.floor(spread * sample);
 }
 const req = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -171,34 +178,42 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
 }
 
 export async function sendCumulativePlay({fetch, endpoint, publishableKey}, row) {
-  const response = await fetch(endpoint, {
-    method:'POST', credentials:'omit', redirect:'error', keepalive:true,
-    headers:{apikey:publishableKey,'content-type':'application/json'},
-    signal:globalThis.AbortSignal?.timeout?.(8000),
-    body:JSON.stringify({
-      p_producer_id:row.producer, p_game_slug:row.slug, p_play_day:row.day, p_total:row.total,
-    }),
-  });
-  if (!response.ok) {
-    const header = response.headers?.get('retry-after');
-    const retrySeconds = /^\d+$/.test(header ?? '') ? Number(header)
-      : header ? Math.max(0, (Date.parse(header) - Date.now()) / 1000) : 0;
-    // Gateway or authentication errors may be transient during staged deployment.
-    // Only a recognized JSON result from a successful RPC can stop a journal entry.
-    return {status:'retry', retryAfterSeconds:[429,503].includes(response.status) ? retrySeconds : 0};
+  // Some Safari/WebView versions support aborting fetch but lack the static timeout helper.
+  const nativeSignal = globalThis.AbortSignal?.timeout?.(8000);
+  const controller = !nativeSignal && typeof AbortController === 'function' ? new AbortController() : null;
+  const deadline = controller ? setTimeout(() => controller.abort(), 8000) : undefined;
+  try {
+    const response = await fetch(endpoint, {
+      method:'POST', credentials:'omit', redirect:'error', keepalive:true,
+      headers:{apikey:publishableKey,'content-type':'application/json'},
+      signal:nativeSignal ?? controller?.signal,
+      body:JSON.stringify({
+        p_producer_id:row.producer, p_game_slug:row.slug, p_play_day:row.day, p_total:row.total,
+      }),
+    });
+    if (!response.ok) {
+      const header = response.headers?.get('retry-after');
+      const retrySeconds = /^\d+$/.test(header ?? '') ? Number(header)
+        : header ? Math.max(0, (Date.parse(header) - Date.now()) / 1000) : 0;
+      // Gateway or authentication errors may be transient during staged deployment.
+      // Only a recognized JSON result from a successful RPC can stop a journal entry.
+      return {status:'retry', retryAfterSeconds:[429,503].includes(response.status) ? retrySeconds : 0};
+    }
+    const data = await response.json();
+    const retryAfterSeconds = Number.isSafeInteger(data?.retry_after_seconds) ? data.retry_after_seconds : 0;
+    if (data?.status === 'accepted' && Number.isSafeInteger(data.accepted_total)
+        && data.accepted_total >= 0 && data.accepted_total <= MAX_TOTAL)
+      return {status:'accepted', acceptedTotal:data.accepted_total, retryAfterSeconds};
+    if (data?.status === 'invalid' && ['invalid_input','day_before_rollout'].includes(data.reason))
+      return {status:'invalid', reason:data.reason};
+    // Older servers used the same code for dates just ahead and before cutover.
+    // Retain the entry without guessing which reason the old server intended.
+    if (data?.status === 'invalid' && data.reason === 'day_outside_rollout')
+      return {status:'retry', retryAfterSeconds:Math.max(300,retryAfterSeconds)};
+    return {status:'retry', retryAfterSeconds:data?.status === 'disabled' ? Math.max(300,retryAfterSeconds) : retryAfterSeconds};
+  } finally {
+    if (deadline !== undefined) clearTimeout(deadline);
   }
-  const data = await response.json();
-  const retryAfterSeconds = Number.isSafeInteger(data?.retry_after_seconds) ? data.retry_after_seconds : 0;
-  if (data?.status === 'accepted' && Number.isSafeInteger(data.accepted_total)
-      && data.accepted_total >= 0 && data.accepted_total <= MAX_TOTAL)
-    return {status:'accepted', acceptedTotal:data.accepted_total, retryAfterSeconds};
-  if (data?.status === 'invalid' && ['invalid_input','day_before_rollout'].includes(data.reason))
-    return {status:'invalid', reason:data.reason};
-  // Older servers used the same code for dates just ahead and before cutover.
-  // Retain the entry without guessing which reason the old server intended.
-  if (data?.status === 'invalid' && data.reason === 'day_outside_rollout')
-    return {status:'retry', retryAfterSeconds:Math.max(300,retryAfterSeconds)};
-  return {status:'retry', retryAfterSeconds:data?.status === 'disabled' ? Math.max(300,retryAfterSeconds) : retryAfterSeconds};
 }
 
 export function createPlayBatchSender({store, send, now = Date.now, uuid, random = Math.random,

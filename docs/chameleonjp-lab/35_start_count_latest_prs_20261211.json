@@ -1,0 +1,1298 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-11T13:07:00+09:00",
+  "scope": "53 registered public game titles; 1 start-count PR per game; Rotation Reversi excluded",
+  "newEnrollmentEnabledByThisWork": false,
+  "productionSupabaseContacted": false,
+  "rows": [
+    {
+      "repository": "haken_no_santaclaus",
+      "title": "派遣のサンタクロース",
+      "legacyKeys": [
+        "haken_no_santaclaus"
+      ],
+      "prNumber": 45,
+      "prState": "open",
+      "checkedCommit": "822ee6cef3edb81f637dc4ad0491a090352c145a",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48724299928,
+          "event": "pull_request",
+          "workflow": "Test and publish Santa",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T06:00:46Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T15:09:00+09:00"
+    },
+    {
+      "repository": "tsunawataru",
+      "title": "ツナワタル",
+      "legacyKeys": [
+        "tsunawataru"
+      ],
+      "prNumber": 32,
+      "prState": "open",
+      "checkedCommit": "9a227cb978fe302620ec2ed37e594cdabe8cd530",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48684277541,
+          "event": "pull_request",
+          "workflow": "Check and publish Tsunawataru",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T00:48:31Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "mojisu_mahou",
+      "title": "文字数魔法",
+      "legacyKeys": [
+        "mojisu_mahou"
+      ],
+      "prNumber": 19,
+      "prState": "open",
+      "checkedCommit": "e07f5c194bd4a516c6067c6911f5a66d131e5dac",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48734924566,
+          "event": "pull_request",
+          "workflow": "Spellweaver game",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T07:18:00Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T16:20:00+09:00"
+    },
+    {
+      "repository": "galaxy_shark",
+      "title": "ギャラクシーシャーク",
+      "legacyKeys": [
+        "galaxy_shark"
+      ],
+      "prNumber": 25,
+      "prState": "merged",
+      "checkedCommit": "54cd2486740c8b1b7974806308ddb05c9f8a5ee4",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48566930534,
+          "event": "push",
+          "workflow": "Deploy GALAXY SHARK to GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T14:23:41Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "songen_wo_kakeyouka3",
+      "title": "尊厳を賭けようか3（オンライン対戦）",
+      "legacyKeys": [
+        "songen_wo_kakeyouka3_online"
+      ],
+      "prNumber": 47,
+      "prState": "open",
+      "checkedCommit": "e96f5ec29f9420a25f7a871461b3bce4a450ebbc",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48720436685,
+          "event": "pull_request",
+          "workflow": "CI",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T05:28:32Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T14:31:00+09:00"
+    },
+    {
+      "repository": "medjedshin_ha_mamotteru",
+      "title": "メジェド神は守ってる",
+      "legacyKeys": [
+        "medjedshin_ha_mamotteru"
+      ],
+      "prNumber": 30,
+      "prState": "open",
+      "checkedCommit": "5506136b224dc698012376399fab646b7cd2caea",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48725701268,
+          "event": "pull_request",
+          "workflow": "Deploy game to GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T06:07:12Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T15:09:00+09:00"
+    },
+    {
+      "repository": "junglegym_onigokko",
+      "title": "ジャングルジム鬼ごっこ",
+      "legacyKeys": [
+        "junglegym_onigokko"
+      ],
+      "prNumber": 21,
+      "prState": "open",
+      "checkedCommit": "ade90b9064daa80e244e90458dddfeb4d6f27919",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48690552319,
+          "event": "pull_request",
+          "workflow": "Validate jungle game package",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T01:30:24Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "ikagetto",
+      "title": "イカゲット",
+      "legacyKeys": [
+        "ikagetto"
+      ],
+      "prNumber": 24,
+      "prState": "open",
+      "checkedCommit": "c271a77b57e83a515a961435d2faba83c6f4b099",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48644480710,
+          "event": "pull_request",
+          "workflow": "Ikagetto CI",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T20:51:10Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "inubo",
+      "title": "イヌボー",
+      "legacyKeys": [
+        "inubo"
+      ],
+      "prNumber": 55,
+      "prState": "merged",
+      "checkedCommit": "ccfcf98f994d6e4b3a1bfc54d6b4044ebf08b8e1",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48566907499,
+          "event": "push",
+          "workflow": "Deploy Inubo to GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T14:24:36Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "takkeu",
+      "title": "タッケウ",
+      "legacyKeys": [],
+      "prNumber": 41,
+      "prState": "open",
+      "checkedCommit": "ce66d7e7229bf7946938ef18e5854326d40237dc",
+      "runStatus": "failure_or_hold",
+      "workflows": [
+        {
+          "id": 48575067138,
+          "event": "pull_request",
+          "workflow": "CI",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T15:17:41Z"
+        },
+        {
+          "id": 48575067118,
+          "event": "pull_request",
+          "workflow": "Production release readiness",
+          "status": "completed",
+          "conclusion": "failure",
+          "updated": "2026-12-10T15:02:02Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "faitofuraito",
+      "title": "ファイトフライト",
+      "legacyKeys": [
+        "faitofuraito_normal",
+        "faitofuraito_easy"
+      ],
+      "prNumber": 43,
+      "prState": "open",
+      "checkedCommit": "db40c2ec6cc420c3f562d445d51712faef8a345d",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48717732752,
+          "event": "pull_request",
+          "workflow": "Game checks",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T05:19:57Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T14:31:00+09:00"
+    },
+    {
+      "repository": "kakomare",
+      "title": "カコマレ",
+      "legacyKeys": [],
+      "prNumber": 55,
+      "prState": "open",
+      "checkedCommit": "5536973d1994e90a557fdcbbf68a0192fb5e57a4",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48703619502,
+          "event": "pull_request",
+          "workflow": "Quality",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:20:10Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "goriragouu",
+      "title": "ゴリラ豪雨",
+      "legacyKeys": [
+        "goriragouu"
+      ],
+      "prNumber": 27,
+      "prState": "open",
+      "checkedCommit": "6eb8bc452072c1c74ea88f740276fca76cbb4c07",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48715775828,
+          "event": "pull_request",
+          "workflow": "CI",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:50:26Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:50:00+09:00",
+      "previousPublicationEvidence": {
+        "prNumber": 26,
+        "checkedCommit": "d07e2b06077b88e1d031daad4f8d08177e34a6ed",
+        "workflows": [
+          {
+            "id": 48566869525,
+            "event": "push",
+            "workflow": "CI",
+            "status": "completed",
+            "conclusion": "success",
+            "updated": "2026-12-10T14:27:09Z"
+          },
+          {
+            "id": 48566869704,
+            "event": "push",
+            "workflow": "Deploy GitHub Pages",
+            "status": "completed",
+            "conclusion": "failure",
+            "updated": "2026-12-10T14:25:26Z"
+          },
+          {
+            "id": 48566867889,
+            "event": "dynamic",
+            "workflow": "pages build and deployment",
+            "status": "completed",
+            "conclusion": "success",
+            "updated": "2026-12-10T14:22:59Z"
+          }
+        ],
+        "note": "旧公開用のワークフローだけがlegacy sourceで拒否。新PRの隔離CIでは解消判定しない。"
+      }
+    },
+    {
+      "repository": "songen_wo_kakeyouka2",
+      "title": "尊厳を賭けようか2",
+      "legacyKeys": [
+        "songen_wo_kakeyouka2"
+      ],
+      "prNumber": 30,
+      "prState": "open",
+      "checkedCommit": "6aebd1bec9359cfc61f58f0f39e8365eaf5b5051",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48700784155,
+          "event": "pull_request",
+          "workflow": "Validate and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T02:52:14Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "koroshine",
+      "title": "コロシャイン",
+      "legacyKeys": [
+        "koroshine"
+      ],
+      "prNumber": 32,
+      "prState": "open",
+      "checkedCommit": "5b44df41787cf3f3298441275903347ed911ab60",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48702046309,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T02:58:34Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "uchikaeru",
+      "title": "うちかえる",
+      "legacyKeys": [
+        "uchikaeru"
+      ],
+      "prNumber": 47,
+      "prState": "open",
+      "checkedCommit": "2e6a47a4820e760337d03d286bba5d943396eaed",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48703071764,
+          "event": "pull_request",
+          "workflow": "Validate and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:06:53Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "kanijan",
+      "title": "カニジャン",
+      "legacyKeys": [
+        "kanijan"
+      ],
+      "prNumber": 22,
+      "prState": "open",
+      "checkedCommit": "8e35bbd77ef41a8bbe8c51c35ef7657e9db5c19b",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48703205749,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:08:18Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "johba",
+      "title": "ジョーバ",
+      "legacyKeys": [
+        "johba"
+      ],
+      "prNumber": 17,
+      "prState": "open",
+      "checkedCommit": "5e80c8be2204bd9a15d79d68da1cebd6ff4d4959",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48704429866,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:24:20Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "maron_hikou",
+      "title": "マロン飛行",
+      "legacyKeys": [
+        "maron_hikou"
+      ],
+      "prNumber": 20,
+      "prState": "open",
+      "checkedCommit": "9b686021400e52d9f2e0169f0075bf8fad4953c1",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48704913185,
+          "event": "pull_request",
+          "workflow": "Validate and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:21:43Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "hito_wo_yurusuna",
+      "title": "ヒトを許すな！",
+      "legacyKeys": [
+        "hito_wo_yurusuna"
+      ],
+      "prNumber": 16,
+      "prState": "open",
+      "checkedCommit": "d7e013e110a9f21de626ed282272c975d7d9a5b1",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48706823195,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:38:54Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "songen_wo_kakeyouka",
+      "title": "尊厳を賭けようか",
+      "legacyKeys": [
+        "songen_wo_kakeyouka"
+      ],
+      "prNumber": 21,
+      "prState": "open",
+      "checkedCommit": "229421311c6f7857cdfa07175215711f9d784c3c",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48567929524,
+          "event": "pull_request",
+          "workflow": "Validate",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T14:35:08Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "bekutoru",
+      "title": "ベク取る",
+      "legacyKeys": [
+        "bekutoru"
+      ],
+      "prNumber": 13,
+      "prState": "open",
+      "checkedCommit": "b5a98d0dcd391ce7caa1d81e3f50ed504893d80f",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48569028153,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T14:34:58Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "yume_wo_mitandakedosa",
+      "title": "夢を見たんだけどさ",
+      "legacyKeys": [
+        "yume_wo_mitandakedosa"
+      ],
+      "prNumber": 12,
+      "prState": "open",
+      "checkedCommit": "8943a475390b4a3caad87ef9a01918f15648dc00",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48645863304,
+          "event": "pull_request",
+          "workflow": "Validate and publish Yume wo mitandakedosa Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T20:58:29Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "himatubushi",
+      "title": "暇つぶし",
+      "legacyKeys": [
+        "nayuta_no_himatsubushi"
+      ],
+      "prNumber": 14,
+      "prState": "open",
+      "checkedCommit": "8af7cbac28da8a800d5f91309fe8b3b4346fb12f",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48708733246,
+          "event": "pull_request",
+          "workflow": "Validate and publish Himatubushi Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:51:18Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "liquid_reversi",
+      "title": "リキッドリバーシ",
+      "legacyKeys": [
+        "liquid_reversi"
+      ],
+      "prNumber": 41,
+      "prState": "open",
+      "checkedCommit": "748f3515b868e789e2345c226c025d70767dea75",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48710777850,
+          "event": "pull_request",
+          "workflow": "Publish and verify Liquid Reversi",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:24:51Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
+    },
+    {
+      "repository": "chameleol",
+      "title": "カメレオる",
+      "legacyKeys": [
+        "chameleol"
+      ],
+      "prNumber": 64,
+      "prState": "open",
+      "checkedCommit": "1a0bf1d801a58157e9b2e9ef55699358569f17ab",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48625965934,
+          "event": "pull_request",
+          "workflow": "CI",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T19:25:05Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "masumen",
+      "title": "マスメン",
+      "legacyKeys": [],
+      "prNumber": 83,
+      "prState": "open",
+      "checkedCommit": "0945b2f25258fda9d2e373d3659b0dcd1a8c770c",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48709771027,
+          "event": "pull_request",
+          "workflow": "Combat validation",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:06:26Z"
+        },
+        {
+          "id": 48709771001,
+          "event": "pull_request",
+          "workflow": "Deploy GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:59:43Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "sabasaba",
+      "title": "サバサバ",
+      "legacyKeys": [
+        "sabasaba_normal",
+        "sabasaba_endless"
+      ],
+      "prNumber": 76,
+      "prState": "open",
+      "checkedCommit": "a989e8c423dcc4135efe3bf82f1cb60aca5e98a3",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48709777834,
+          "event": "pull_request",
+          "workflow": "Deploy GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:59:39Z"
+        },
+        {
+          "id": 48709777825,
+          "event": "pull_request",
+          "workflow": "Result UI regression",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:05:43Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "sainome",
+      "title": "サイノメ",
+      "legacyKeys": [
+        "sainome_300_seconds"
+      ],
+      "prNumber": 99,
+      "prState": "open",
+      "checkedCommit": "74503ad52ca50bef07fb1585aaec829902d1a752",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48709787780,
+          "event": "pull_request",
+          "workflow": "Quality checks",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:02:46Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "tomatooku",
+      "title": "トマトオク",
+      "legacyKeys": [
+        "tomatoku_competition_v1"
+      ],
+      "prNumber": 50,
+      "prState": "open",
+      "checkedCommit": "3192617f5d8bc195e255c1ee1001821502974a34",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48712697709,
+          "event": "pull_request",
+          "workflow": "CI",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:26:42Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
+    },
+    {
+      "repository": "ironarabe",
+      "title": "イロナラベ",
+      "legacyKeys": [
+        "ironarabe"
+      ],
+      "prNumber": 43,
+      "prState": "open",
+      "checkedCommit": "a84dbb19d47e5f2e0ddd87e68caaa4477acc753c",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48661880273,
+          "event": "pull_request",
+          "workflow": "GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T22:28:54Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "binkarabin",
+      "title": "ビンカラビン",
+      "legacyKeys": [
+        "binkarabin"
+      ],
+      "prNumber": 26,
+      "prState": "open",
+      "checkedCommit": "835ec08141143dd72a4b87dfe11cc2ce555bbb5f",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48705080812,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:22:49Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "toremeshi",
+      "title": "トレメシ",
+      "legacyKeys": [
+        "toremeshi"
+      ],
+      "prNumber": 27,
+      "prState": "open",
+      "checkedCommit": "7cf9198d1b66d7ced4c9b4de060ca4276e4f1921",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48705278144,
+          "event": "pull_request",
+          "workflow": "Validate and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:27:10Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "sandoicchi",
+      "title": "3度一致",
+      "legacyKeys": [
+        "sandoicchi"
+      ],
+      "prNumber": 15,
+      "prState": "open",
+      "checkedCommit": "211675c1722c07c24e912dff9930586dce651829",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48705423917,
+          "event": "pull_request",
+          "workflow": "Validate and publish Game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:24:10Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "kuma_no_fpsagashi",
+      "title": "熊のFP探し",
+      "legacyKeys": [
+        "kuma_no_fpsagashi"
+      ],
+      "prNumber": 18,
+      "prState": "open",
+      "checkedCommit": "08514b0938e0b7011b2fb06f9e11394184b3aa9e",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48705343258,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:26:07Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "matigaimikke",
+      "title": "間違いみっけ",
+      "legacyKeys": [
+        "machigai_mikke_easy",
+        "machigai_mikke_hard",
+        "machigai_mikke_super_hard"
+      ],
+      "prNumber": 13,
+      "prState": "open",
+      "checkedCommit": "c1a228464bb7f7b047b3e26d188f5a380b39ed9f",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48705572198,
+          "event": "pull_request",
+          "workflow": "Verify and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:25:37Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "emojihiroi",
+      "title": "絵文字拾い",
+      "legacyKeys": [
+        "emojihiroi"
+      ],
+      "prNumber": 15,
+      "prState": "open",
+      "checkedCommit": "17c17ab3c0a449fb462a03b2e748559b971cb029",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48706414716,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:33:30Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "shiwakezaru",
+      "title": "仕分けざる",
+      "legacyKeys": [
+        "shiwakezaru"
+      ],
+      "prNumber": 13,
+      "prState": "open",
+      "checkedCommit": "6d3f73aa8e59bc382cf35a4cc60856684522268c",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48706546969,
+          "event": "pull_request",
+          "workflow": "Verify and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:33:15Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "kodomodemo_toketyau",
+      "title": "子供デモ解けちゃう",
+      "legacyKeys": [
+        "kodomo_demo_tokechau"
+      ],
+      "prNumber": 16,
+      "prState": "open",
+      "checkedCommit": "15e1f8d21615f79cf53a6586b740986aa8b8a64b",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48707320879,
+          "event": "pull_request",
+          "workflow": "Validate and publish game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:39:27Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "jouzunikakerukana",
+      "title": "上手に描けるかな？",
+      "legacyKeys": [
+        "jouzuni_kakerukana"
+      ],
+      "prNumber": 12,
+      "prState": "open",
+      "checkedCommit": "a671940b15225f1d127f4f808ff49060364dfcc9",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48708038412,
+          "event": "pull_request",
+          "workflow": "Verify and publish game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:45:18Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "iroate",
+      "title": "イロアテ",
+      "legacyKeys": [
+        "iroate"
+      ],
+      "prNumber": 20,
+      "prState": "open",
+      "checkedCommit": "91732c7ff106ff80dbcf3df46b3e93626ed7f475",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48666510716,
+          "event": "pull_request",
+          "workflow": "Test and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-10T22:55:21Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "elevator_jump",
+      "title": "エレベータージャンプ",
+      "legacyKeys": [
+        "elevator_jump_normal_ej6_lift5",
+        "elevator_jump_hard_ej6_lift5"
+      ],
+      "prNumber": 38,
+      "prState": "open",
+      "checkedCommit": "1a76bd20c66eb4adfd9d31c6f60fcf627e3037ad",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48709612504,
+          "event": "pull_request",
+          "workflow": "Build and verify Elevator Jump",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:03:33Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "hanabin",
+      "title": "ハナビン",
+      "legacyKeys": [],
+      "prNumber": 79,
+      "prState": "open",
+      "checkedCommit": "660b140433162f2bd51e3bed281d0f5871d04dfc",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48709881260,
+          "event": "pull_request",
+          "workflow": "CI Core",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:09:24Z"
+        },
+        {
+          "id": 48709881262,
+          "event": "pull_request",
+          "workflow": "CI Browser",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:04:17Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
+    },
+    {
+      "repository": "saisupi",
+      "title": "サイスピ",
+      "legacyKeys": [],
+      "prNumber": 28,
+      "prState": "open",
+      "checkedCommit": "13123c5f57c7e7c8c001754963a6c83d19e282a3",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48711551192,
+          "event": "pull_request",
+          "workflow": "Verify and deploy game",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:15:30Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
+    },
+    {
+      "repository": "paripari",
+      "title": "パリパリ",
+      "legacyKeys": [
+        "paripari"
+      ],
+      "prNumber": 31,
+      "prState": "open",
+      "checkedCommit": "cf9fd299abe51172a007364137d3dfdfa9019bb0",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48709933867,
+          "event": "pull_request",
+          "workflow": "Verify and deploy game",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:03:52Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "torebaiinoyo",
+      "title": "取ればいいのよ",
+      "legacyKeys": [
+        "toreba_iinoyo"
+      ],
+      "prNumber": 15,
+      "prState": "open",
+      "checkedCommit": "ff4a38543a45d53ab4a2c1b19d13f0e75b7299d8",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48706573780,
+          "event": "pull_request",
+          "workflow": "Validate and publish Game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:33:19Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "meoshi_wo_seisu",
+      "title": "目押しを制す",
+      "legacyKeys": [
+        "meoshi_wo_seisu_normal",
+        "meoshi_wo_seisu_hard"
+      ],
+      "prNumber": 16,
+      "prState": "open",
+      "checkedCommit": "a8c439ff47f0ddddaaaa5fa3430cde916207c5d4",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48706626875,
+          "event": "pull_request",
+          "workflow": "Validate and publish game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:33:50Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "maketara_omaenoseidakara",
+      "title": "負けたらお前のせいだから",
+      "legacyKeys": [
+        "maketara_omae_no_sei_dakara"
+      ],
+      "prNumber": 15,
+      "prState": "open",
+      "checkedCommit": "9dc92e2232864bcb62c0e51e265c68fc638c2f9d",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48707176470,
+          "event": "pull_request",
+          "workflow": "Validate and publish game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:38:26Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "anatano_1byou",
+      "title": "あなたの1秒って",
+      "legacyKeys": [
+        "anatano_1byou"
+      ],
+      "prNumber": 15,
+      "prState": "open",
+      "checkedCommit": "206d42c84c96486fa757f4f7c6d3441e4e45c37f",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48707640681,
+          "event": "pull_request",
+          "workflow": "Validate and deploy Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:42:58Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "juuden_ga",
+      "title": "充電ｶﾞｯ",
+      "legacyKeys": [
+        "juden_ga"
+      ],
+      "prNumber": 15,
+      "prState": "open",
+      "checkedCommit": "07b02bfbc62b755a3268b3adde253730e26877e2",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48707655992,
+          "event": "pull_request",
+          "workflow": "Verify and publish game Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:42:50Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "suitekicatch",
+      "title": "水滴キャッチ",
+      "legacyKeys": [
+        "suiteki_catch"
+      ],
+      "prNumber": 18,
+      "prState": "open",
+      "checkedCommit": "c5ef9a9c868be6356e1ac44845eca8a102f5834b",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48708068258,
+          "event": "pull_request",
+          "workflow": "Verify and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:45:49Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "toraniyasashiku",
+      "title": "虎に優しく",
+      "legacyKeys": [
+        "torani_yasashiku"
+      ],
+      "prNumber": 17,
+      "prState": "open",
+      "checkedCommit": "3ea61757bdc4dbaa8c5e47322f892a2d7edbd13e",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48708746482,
+          "event": "pull_request",
+          "workflow": "Verify and publish Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:51:14Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    },
+    {
+      "repository": "otoshidama_chinchiro",
+      "title": "お年玉チンチロ",
+      "legacyKeys": [
+        "otoshidama_chinchiro"
+      ],
+      "prNumber": 19,
+      "prState": "open",
+      "checkedCommit": "794f0433c5d3640c42621ac168cb237385b08b0e",
+      "runStatus": "successful_run_present",
+      "workflows": [
+        {
+          "id": 48708998622,
+          "event": "pull_request",
+          "workflow": "GitHub Pages",
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T03:52:43Z"
+        }
+      ],
+      "productionAcceptance": "not_verified",
+      "physicalIPhone": "not_verified"
+    }
+  ],
+  "updatedAt": "2026-12-11T16:20:00+09:00"
+}
