@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {publishDetail,writeRanking} from './publish-detail.mjs';
 
 const slugPattern = /^[a-z0-9][a-z0-9_]{0,95}$/;
 const validCount = value => Number.isSafeInteger(value) && value >= 0;
@@ -49,7 +50,7 @@ export async function publishStatistics(stage, request = fetch) {
       });
       tabs[type]={rows,more:tab.more};
     }
-    await writeFile(join(stage,'boards',slug+'.json'),JSON.stringify({generated_at:board.generated_at,tabs}),{flag:'wx'});
+    await writeRanking(stage,'boards/'+slug+'.json',board.generated_at,{generated_at:board.generated_at,tabs});
   }
   const pick = (obj, keys) => Object.fromEntries(keys.map(key => [key,obj[key]]));
   const games = snapshot.games.map(game => pick(game, [
@@ -69,7 +70,8 @@ export async function publishStatistics(stage, request = fetch) {
       monthly,liquid:stats.liquid_reversi.total_play_count-580000};
     await writeFile(process.env.LAB_LEGACY_COUNTS_OUTPUT,JSON.stringify(compatible));
   }
-  for (const name of ['index.html','ranking.html']) {
+  await publishDetail(stage,api,key,request,publicDocument);
+  for (const name of ['index.html','ranking.html','inubo-ranking.html']) {
     const path=join(stage,name);
     const html=await readFile(path,'utf8');
     if (!html.includes('</head>')) throw new Error('Missing document head');

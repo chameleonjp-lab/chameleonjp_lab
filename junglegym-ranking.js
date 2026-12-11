@@ -30,7 +30,7 @@ export function mountSantaRanking(host, { gameUrl, request }) {
       const rows = await request('santa_ranking_page_v1', {
         p_offset: offset, p_limit: limit,
       });
-      return rows.map(row => ({ rank: row.rank_no, display_name: row.display_name, score: row.score }));
+      return rows.map(row => ({ rank: row.rank_no, display_name: row.display_name, score: row.score, has_more: row.has_more }));
     },
   });
 }
@@ -51,7 +51,7 @@ export function mountChinchiroRanking(host, { gameUrl, request, share }) {
       return rows.map(row => {
         const rounds = row.wins + row.losses + row.draws;
         const score = mode === 'rounds' ? rounds : row[fields[mode]];
-        return { rank: row.rank_no, display_name: row.display_name, score,
+        return { rank: row.rank_no, display_name: row.display_name, score, has_more: row.has_more,
           scoreText: mode === 'rounds' || mode === 'streak' ? number.format(score) : yen.format(score),
           details: mode === 'rounds' ? [
             ['勝ち', number.format(row.wins)], ['負け', number.format(row.losses)],
@@ -89,7 +89,9 @@ export function mountChinchiroRanking(host, { gameUrl, request, share }) {
 function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', explicitPlayLanguage = false, stats, board, modes = [], labels = [], parameter = 'difficulty', groupLabel = '難易度', unit, minScore, maxScore, showWave = false }) {
   const requested = new URL(location.href).searchParams.get(parameter);
   let mode = modes.includes(requested) ? requested : modes[0];
+  const firstSize = document.querySelector('meta[name="lab-public-statistics"]') ? 100 : PAGE_SIZE;
   let page = 0;
+  let shown = null;
   let token = 0;
 
   host.innerHTML = `
@@ -161,20 +163,22 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
       button.setAttribute('aria-pressed', String(selected));
       button.classList.toggle('secondary', !selected);
     }
-    by('board').replaceChildren();
+    if (mode !== shown?.mode) { by('board').replaceChildren(); shown=null; }
+    const offset = page ? firstSize + (page-1)*PAGE_SIZE : 0;
+    const size = page ? PAGE_SIZE : firstSize;
     by('status').textContent = '読み込み中';
     by('prev').hidden = by('next').hidden = by('retry').hidden = true;
     try {
-      const rows = await board(mode, page * PAGE_SIZE, PAGE_SIZE + 1);
+      const rows = await board(mode, offset, size + 1);
       if (current !== token) return;
-      if (!Array.isArray(rows) || rows.length > PAGE_SIZE + 1 || rows.some(row =>
+      if (!Array.isArray(rows) || rows.length > size + 1 || rows.some(row =>
         !Number.isSafeInteger(row.rank) || row.rank < 1 || typeof row.display_name !== 'string' ||
         !Number.isInteger(row.score) || row.score < minScore || row.score > maxScore ||
         (showWave && (!Number.isInteger(row.wave) || row.wave < 1 || row.wave > 40)))) {
         throw new Error('Invalid ranking');
       }
       const fragment = document.createDocumentFragment();
-      for (const row of rows.slice(0, PAGE_SIZE)) {
+      for (const row of rows.slice(0, size)) {
         const item = document.createElement('li');
         item.className = 'detail-row';
         const name = document.createElement('span');
@@ -209,23 +213,27 @@ function mountPagedRanking(host, { gameUrl, share, shareLabel = 'シェア', exp
         }
         fragment.append(item);
       }
-      by('board').append(fragment);
-      const from = page * PAGE_SIZE + 1;
+      by('board').replaceChildren(fragment);
+      const from = offset + 1;
+      shown = {page,mode,more:rows.length>size || rows[0]?.has_more===true};
       by('status').textContent = rows.length
-        ? `${from.toLocaleString()} – ${(from + Math.min(rows.length, PAGE_SIZE) - 1).toLocaleString()}`
+        ? `${from.toLocaleString()} – ${(from + Math.min(rows.length, size) - 1).toLocaleString()}`
         : '記録はまだありません';
-      by('next').hidden = rows.length <= PAGE_SIZE;
+      by('next').hidden = !shown.more;
     } catch (error) {
       if (current !== token) return;
       by('status').textContent = '取得できませんでした';
       by('retry').hidden = false;
+      const failed = page;
+      if (shown) { page=shown.page; by('next').hidden=!shown.more; }
+      by('retry').onclick = () => { page=failed; loadBoard(); };
     }
     by('prev').hidden = page === 0;
   }
 
   by('prev').addEventListener('click', () => { page -= 1; loadBoard(); });
   by('next').addEventListener('click', () => { page += 1; loadBoard(); });
-  by('retry').addEventListener('click', loadBoard);
+
   by('stats-retry')?.addEventListener('click', loadStats);
   loadStats();
   loadBoard();
