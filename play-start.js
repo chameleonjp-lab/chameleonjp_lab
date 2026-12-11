@@ -13,6 +13,7 @@ const BATCH_MODES = Object.freeze({});
 const legacy = new Map();
 const ingress = new Map();
 const saved = new Set();
+const disputedLegacy = new Set();
 const minute = 60_000;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validSegment = /^[a-z0-9][a-z0-9_-]{0,79}$/;
@@ -74,6 +75,7 @@ function recoverFallback(){
     const retry=await module.readLegacyRetry();
     if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
     for(const row of rows){
+      if(disputedLegacy.has(row.id))continue;
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
         typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
         typeof row.batch!=='boolean')continue;
@@ -126,12 +128,29 @@ function recover() {
   try {
     alreadyUsed ||= localStorage.getItem(batchUsed)==='1';
     const snapshot=Array.from({length:localStorage.length},(_,n)=>localStorage.key(n));
+    const existingKeys=new Set(snapshot);
     for (const key of snapshot) {
       const pair=key&&routes(key);
       if (!pair) continue;
       const [map,prefix]=pair;
       const id=key.slice(prefix.length);
       const exact=readStoredStart(key,id,map===ingress);
+      if(map===legacy){
+        const original=prefix===legacyPrefix?exact:
+          existingKeys.has(legacyPrefix+id)?readStoredStart(legacyPrefix+id,id):null;
+        const shadow=prefix===legacyShadow?exact:
+          existingKeys.has(legacyShadow+id)?readStoredStart(legacyShadow+id,id):null;
+        if(original&&shadow&&(original.slug!==shadow.slug||
+          (original.mode??'default')!==(shadow.mode??'default'))){
+          if(!disputedLegacy.has(id))emit('start_identity_conflict');
+          disputedLegacy.add(id);
+        }
+        if(disputedLegacy.has(id)){
+          legacy.delete(id);
+          if(exact)keys.add(key);
+          continue;
+        }
+      }
       // Prefer a valid retained copy; an unreadable shadow must not mask the
       // valid original from an older tab or be marked as a durable receipt.
       const value=prefix===legacyPrefix ? readStoredStart(legacyShadow+id,id)??exact : exact;
@@ -312,6 +331,7 @@ async function drainBatch(closing) {
       batchInstance=startPlayBatchInBrowser({window,endpoint:path+'lab_record_play_start_batch_v1',publishableKey,report:({code})=>emit(code)});
     }
     for(const play of [...ingress.values()]){
+      if(disputedLegacy.has(play.id))continue;
       await batchInstance.record(play.slug,play.id,play.time,play.mode);
       // Persist a wake marker only after the canonical outbox commit. A later
       // tab can then rediscover any unacknowledged count without localStorage.
@@ -364,6 +384,7 @@ function identifyStart(slug,options) {
     emit('start_time_invalid');return false;
   }
   recover();
+  if(disputedLegacy.has(id)){emit('start_identity_conflict');return false;}
   const legacyOwned=options?.legacyOwned===true;
   const legacyPrevious=legacy.get(id), batchPrevious=ingress.get(id);
   const previous=legacyPrevious??batchPrevious;
