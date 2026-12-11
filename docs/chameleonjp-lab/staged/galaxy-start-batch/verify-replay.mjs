@@ -78,6 +78,10 @@ const total=async()=>Number((await q("select total_play_count from public.get_ga
 assert.ok(local['ranking-client.js'].includes('const GALAXY_BATCH_CANDIDATE = false'));
 assert.ok(local['play-start.js'].includes('const BATCH_MODES = Object.freeze({});'));
 let t=Date.now(),drop=true;
+const ownership=process.env.OWNERSHIP, attempts=[];
+if(ownership)assert.ok(profile==='dec12-pilot-main'&&!assetsRoot&&!resultUi&&
+ ['race','legacy-first','batch-first'].includes(ownership),'unsupported ownership fixture');
+let blocked=!!ownership;
 const scenario=process.env.CASE||'same-day';
 assert.ok(['same-day','late-day','late-month'].includes(scenario));
 const jstDay=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
@@ -158,6 +162,10 @@ try{
     if(dropScore){dropScore=false;return route.fulfill({headers,status:503,body:'isolated lost ranking ack'});}
     return route.fulfill({headers,json:[{accepted:true,result_submission_id:p.p_submission_id,result_play_id:p.p_play_id}]});
    }
+   if(ownership&&method.startsWith('lab_record_play_start_')){
+    attempts.push({method,blocked,body:p});
+    if(blocked)return route.fulfill({headers,status:503,body:'isolated outage before acceptance'});
+   }
    if(method==='lab_record_play_start_v1'){
     const r=await q('select public.lab_record_play_start_v1($1,$2) as v',[p.p_play_id,p.p_game_slug]);
     logs.push({mode:'legacy',p,v:r.v});return route.fulfill({headers,json:r.v});
@@ -184,6 +192,39 @@ try{
   await p.locator('#play-btn').click();
   await p.locator('#hud.active').waitFor();
  };
+ if(ownership){
+  drop=false;
+  const tabs=await Promise.all([open('?old'),open('?pilot')]);
+  const same='12245678-1234-4123-8123-123456789012',other='12345678-1234-4123-8123-123456789013';
+  const handoff=(tab,id,route)=>tab.evaluate(async({id,route,t})=>{
+    const {recordPlayStart}=await import('/chameleonjp_lab/play-start.js');
+    return recordPlayStart.durable('galaxy_shark',{id,startedAt:t,...(route==='legacy'?{legacyOwned:true}:{requireBatch:true})});
+  },{id,route,t});
+  const received=ownership==='race'?await Promise.all([handoff(tabs[0],same,'legacy'),handoff(tabs[1],same,'batch')]):
+   await (async()=>{if(ownership==='legacy-first'){const a=await handoff(tabs[0],same,'legacy');return [a,await handoff(tabs[1],same,'batch')];}const b=await handoff(tabs[1],same,'batch');return [await handoff(tabs[0],same,'legacy'),b];})();
+  assert.equal(received.filter(Boolean).length,1);
+  const winner=received[0]?'legacy':'batch';
+  assert.equal(await handoff(tabs[0],other,winner==='legacy'?'batch':'legacy'),true);
+  await new Promise(r=>setTimeout(r,250));
+  for(const tab of tabs)await expire(tab,61000);
+  await until(()=>new Set(attempts.map(v=>v.method)).size===2,'both routes face an outage');
+  assert.equal(await total(),0);
+  await Promise.all(tabs.map(x=>x.close()));
+  const reopened=await open('?off');
+  blocked=false;
+  for(const offset of [130000,210000,350000]){
+    if(await total()===2)break;
+    await expire(reopened,offset);
+    await reopened.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    await new Promise(r=>setTimeout(r,350));
+  }
+  await until(async()=>await total()===2,'only two valid starts should be counted after reopen');
+  assert.deepEqual(logs.map(x=>x.mode).sort(),['batch','legacy']);
+  assert.equal(logs.find(x=>x.mode==='legacy').p.p_play_id,winner==='legacy'?same:other);
+  assert.equal(logs.find(x=>x.mode==='batch').p.p_total,1);
+  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({ownership,winner,total:await total(),attempts,accepted:logs}));
+ } else {
  const dispatchOld=async()=>{
    const old=await open('?old');await startGuest(old);
    await new Promise(r=>setTimeout(r,250));await expire(old,61000);
@@ -277,4 +318,5 @@ try{
   }
  }
  console.log(JSON.stringify({profile,scenario,order,source:resultUi?'packaged-result-ui':assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:batchLogs[0].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
+ }
 }finally{await browser.close();await db.close();}
