@@ -67,3 +67,27 @@
 | [間違いみっけ #13](https://github.com/chameleonjp-lab/matigaimikke/pull/13) | `c1a228464bb7f7b047b3e26d188f5a380b39ed9f`／[CIログ実行](https://github.com/chameleonjp-lab/matigaimikke/actions/runs/48705572198/job/149715747409) | イージー／ハード／超ハードすべてで開始控え競合を確認。 |
 
 元の受付設定は変更していない。ここで測定したのはゲームから共有部品への引き渡しの回数であり、実データの受付件数・iPhone実機・実際の通信量ではない。
+
+## 12:55 JST：同時障害からの回復と混雑時の再送
+
+以下は非公開の隔離入力・テスト通信で検証したPR。端末保全の行はChromiumとWebKitの実ブラウザ、通信単体の行は実際の送信関数を呼ぶ隔離試験。公開済み・本番受理済みの件数には加えない。
+
+| PR | 検査したコミット・ログ | 追加確認 |
+| --- | --- | --- |
+| [絵文字拾い #15](https://github.com/chameleonjp-lab/emojihiroi/pull/15) | `17c17ab3c0a449fb462a03b2e748559b971cb029`／[CIログ](https://github.com/chameleonjp-lab/emojihiroi/actions/runs/48706414716/job/149718621513) | 控えの差し替え、読み取り失敗後に同じIDで回復。 |
+| [仕分けざる #13](https://github.com/chameleonjp-lab/shiwakezaru/pull/13) | `6d3f73aa8e59bc382cf35a4cc60856684522268c`／[CIログ](https://github.com/chameleonjp-lab/shiwakezaru/actions/runs/48706546969/job/149719082548) | IndexedDBとLocalStorageの両方で先に確定した控えを再送しない。 |
+| [取ればいいのよ #15](https://github.com/chameleonjp-lab/torebaiinoyo/pull/15) | `ff4a38543a45d53ab4a2c1b19d13f0e75b7299d8`／[CIログ](https://github.com/chameleonjp-lab/torebaiinoyo/actions/runs/48706573780/job/149719156152) | 再訪2タブと控え置換・読み取り失敗からの回復。 |
+| [目押しを制す #16](https://github.com/chameleonjp-lab/meoshi_wo_seisu/pull/16) | `a8c439ff47f0ddddaaaa5fa3430cde916207c5d4`／[CIログ](https://github.com/chameleonjp-lab/meoshi_wo_seisu/actions/runs/48706626875/job/149719328489) | 通常／ハードの両方で再訪2タブ。 |
+| [ヒトを許すな！ #16](https://github.com/chameleonjp-lab/hito_wo_yurusuna/pull/16) | `d7e013e110a9f21de626ed282272c975d7d9a5b1`／[CIログ](https://github.com/chameleonjp-lab/hito_wo_yurusuna/actions/runs/48706823195/job/149719995378) | IndexedDBとLocalStorageの両方で再訪2タブ。 |
+| [負けたらお前のせいだから #15](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/pull/15) | `9dc92e2232864bcb62c0e51e265c68fc638c2f9d`／[CIログ](https://github.com/chameleonjp-lab/maketara_omaenoseidakara/actions/runs/48707176470/job/149721179267) | 保存・読込の同時障害、再訪、30件制限と後続繰り送り。 |
+| [子供デモ解けちゃう #16](https://github.com/chameleonjp-lab/kodomodemo_toketyau/pull/16) | `15e1f8d21615f79cf53a6586b740986aa8b8a64b`／[CIログ](https://github.com/chameleonjp-lab/kodomodemo_toketyau/actions/runs/48707320879/job/149721675525) | 同時障害と再訪2タブ、元ID・JST日時保全。 |
+| [あなたの1秒って #15](https://github.com/chameleonjp-lab/anatano_1byou/pull/15) | `206d42c84c96486fa757f4f7c6d3441e4e45c37f`／[CIログ](https://github.com/chameleonjp-lab/anatano_1byou/actions/runs/48707640681/job/149722734177) | 同時障害と再訪2タブ、元ID・JST日時保全。 |
+| [充電ｶﾞｯ #15](https://github.com/chameleonjp-lab/juuden_ga/pull/15) | `07b02bfbc62b755a3268b3adde253730e26877e2`／[CIログ](https://github.com/chameleonjp-lab/juuden_ga/actions/runs/48707655992/job/149722783286) | 同時障害と再訪2タブ、元ID・JST日時保全。 |
+| [暇つぶし #14](https://github.com/chameleonjp-lab/himatubushi/pull/14) | `8af7cbac28da8a800d5f91309fe8b3b4346fb12f`／[CIログ](https://github.com/chameleonjp-lab/himatubushi/actions/runs/48708733246/job/149726395179) | 候補の整合性SHAを確認し再検査。既存の30件制限と元日付を維持。 |
+| [上手に描けるかな？ #12](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/12) | `a671940b15225f1d127f4f808ff49060364dfcc9`／[CIログ](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/48708038412/job/149724051618) | 同時障害と再訪2タブ、元ID・JST日時保全。 |
+| [虎に優しく #17](https://github.com/chameleonjp-lab/toraniyasashiku/pull/17) | `3ea61757bdc4dbaa8c5e47322f892a2d7edbd13e`／[CIログ](https://github.com/chameleonjp-lab/toraniyasashiku/actions/runs/48708746482/job/149726436567) | 候補の整合性SHAと、同時障害から再訪後に一度だけ回復することを確認。 |
+| [水滴キャッチ #18](https://github.com/chameleonjp-lab/suitekicatch/pull/18) | `c5ef9a9c868be6356e1ac44845eca8a102f5834b`／[CIログ](https://github.com/chameleonjp-lab/suitekicatch/actions/runs/48708068258/job/149724153075) | 同時障害と再訪2タブ。実ゲームの旧受付指定を維持。 |
+| [トマトオク #50](https://github.com/chameleonjp-lab/tomatooku/pull/50) | `e03e2ab2deb3b524754453e26be70a4acf09cab8`／[CIログ](https://github.com/chameleonjp-lab/tomatooku/actions/runs/48708788464/job/149726571024) | 匿名の隔離テストで小数時刻の控え・600秒待機・本文停止・別タブの新規開始を検査。 |
+| [お年玉チンチロ #19](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/19) | `794f0433c5d3640c42621ac168cb237385b08b0e`／[CIログ](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48708998622/job/149727267992) | 隔離した送信関数で429の秒、503の日付、本文停止を検査。 |
+
+実機iPhoneと本番Supabaseは未確認。既存の開始ルートとランキングを維持し、更新したハッシュはPR候補の現物との照合値であり、公開許可や本番受理を示さない。
