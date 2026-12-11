@@ -3744,6 +3744,22 @@
       }
     }
 
+    const publishedBoards = Boolean(document.querySelector('meta[name="lab-public-statistics"]'));
+    const boardRequests = new Map();
+    function readPublishedBoard(slug) {
+      if (!boardRequests.has(slug)) {
+        const read = fetch("./boards/" + encodeURIComponent(slug) + ".json", {
+          cache:"no-cache", signal:AbortSignal.timeout(8000)
+        }).then(async response => {
+          if (!response.ok) return null;
+          const board = await response.json();
+          return board?.tabs && Number.isFinite(Date.parse(board.generated_at)) ? board : null;
+        }).catch(() => null);
+        boardRequests.set(slug, read);
+      }
+      return boardRequests.get(slug);
+    }
+
     function loadRankingPanel(container, game, tab, renderRows, stats, token) {
       const panel = container.parentElement;
       const pager = panel.querySelector("[data-ranking-pager]");
@@ -3757,13 +3773,34 @@
       let hasMore = false;
       let pending = false;
 
-      async function load(targetOffset) {
+      const firstPageSize = publishedBoards ? 100 : DETAIL_PAGE_SIZE;
+      let hasDisplayedRows = false;
+      let lastRevision = null;
+
+      async function load(targetOffset, live = false) {
+        const pageSize = targetOffset === 0 ? firstPageSize : DETAIL_PAGE_SIZE;
         if (pending || token !== currentLoadToken) return;
         pending = true;
         previous.disabled = next.disabled = true;
         retry.hidden = true;
         status.textContent = targetOffset === 0 && pager.hidden ? "" : "読み込み中";
         try {
+          if (publishedBoards && targetOffset === 0 && !live) {
+            const board = await readPublishedBoard(game.slug);
+            const saved = board?.tabs[tab];
+            if (token !== currentLoadToken) return;
+            if (Array.isArray(saved?.rows) && saved.rows.length <= pageSize && typeof saved.more === "boolean") {
+              container.innerHTML = renderRows(saved.rows, game, stats);
+              offset = 0;
+              hasMore = saved.more;
+              hasDisplayedRows = true;
+              lastRevision = board.generated_at;
+              pager.hidden = !hasMore;
+              pageLabel.textContent = "1ページ";
+              status.textContent = "";
+              return;
+            }
+          }
           await waitForSupabaseSetup();
           if (token !== currentLoadToken) return;
           if (!supabaseClient || isKeyUnset) throw new Error("Ranking client unavailable");
@@ -3771,22 +3808,23 @@
             p_game_slug: game.slug,
             p_tab: tab,
             p_offset: targetOffset,
-            p_limit: DETAIL_PAGE_SIZE + 1
+            p_limit: pageSize + 1
           }));
           if (token !== currentLoadToken) return;
           if (error) throw error;
-          if (!Array.isArray(data) || data.length > DETAIL_PAGE_SIZE + 1) throw new Error("Invalid ranking page");
+          if (!Array.isArray(data) || data.length > pageSize + 1) throw new Error("Invalid ranking page");
+          hasDisplayedRows = true;
           offset = targetOffset;
-          hasMore = data.length > DETAIL_PAGE_SIZE;
-          container.innerHTML = renderRows(data.slice(0, DETAIL_PAGE_SIZE), game, stats);
-          pageLabel.textContent = (offset / DETAIL_PAGE_SIZE + 1) + "ページ";
+          hasMore = data.length > pageSize;
+          container.innerHTML = renderRows(data.slice(0, pageSize), game, stats);
+          pageLabel.textContent = (offset === 0 ? 1 : 2 + (offset-firstPageSize) / DETAIL_PAGE_SIZE) + "ページ";
           pager.hidden = offset === 0 && !hasMore;
           status.textContent = "";
         } catch (error) {
           if (token !== currentLoadToken) return;
           console.error("ranking page load error:", game.slug, tab, error);
           failedOffset = targetOffset;
-          if (pager.hidden) container.replaceChildren();
+          if (!hasDisplayedRows && pager.hidden) container.replaceChildren();
           status.textContent = "ランキングを取得できませんでした。";
           retry.hidden = false;
         } finally {
@@ -3796,9 +3834,27 @@
         }
       }
 
-      previous.addEventListener("click", () => void load(offset - DETAIL_PAGE_SIZE));
-      next.addEventListener("click", () => void load(offset + DETAIL_PAGE_SIZE));
+      previous.addEventListener("click", () => void load(offset <= firstPageSize ? 0 : offset - DETAIL_PAGE_SIZE));
+      next.addEventListener("click", () => void load(offset === 0 ? firstPageSize : offset + DETAIL_PAGE_SIZE));
       retry.addEventListener("click", () => void load(failedOffset));
+      if (publishedBoards) {
+        let checking = false;
+        const timer = window.setInterval(async () => {
+          if (token !== currentLoadToken || !container.isConnected) { clearInterval(timer); return; }
+          if (document.hidden || container.closest("[hidden]") || offset !== 0 || pending || checking || !navigator.onLine) return;
+          checking = true;
+          try {
+            const client = await waitForSupabaseSetup();
+            if (!client) return;
+            const {data, error} = await readDetailRankingPage(() => client.rpc("lab_common_score_revision_v1", {p_game_slug:game.slug}));
+            if (error || !data || token !== currentLoadToken || document.hidden || container.closest("[hidden]")) return;
+            if (lastRevision === null || Date.parse(data) > Date.parse(lastRevision)) {
+              await load(0, true);
+              if (retry.hidden && token === currentLoadToken) lastRevision = data;
+            }
+          } catch { /* Keep the last successful board during a network outage. */ } finally { checking = false; }
+        }, 120000);
+      }
       return load(0);
     }
 
