@@ -104,3 +104,35 @@ test('browser paces an actual start, retries the same V1 ID, and only sends slug
   await new Promise(setImmediate);
   assert.notEqual(calls[2].p_play_id,calls[0].p_play_id);
 });
+
+test('list responses acknowledge only exact IDs and a missing list receiver falls back with the original ID', async () => {
+  const source = (await readFile(new URL('../play-start.js',import.meta.url),'utf8'))
+    .replace('export const PLAY_START_DURABLE_HANDOFF','const PLAY_START_DURABLE_HANDOFF').replace('export function','function');
+  const shadow = 'chameleonjp-lab:play-start-retained:v2:';
+  for (const responseType of ['partial','unknown-id','404']) {
+    const map = new Map(), calls = [], ids = [randomUUID(),randomUUID(),randomUUID()];
+    let now = Date.now();
+    const ctx = {crypto:{randomUUID}, AbortSignal, Date:class extends Date {static now(){return now;}},
+      navigator:{onLine:true},location:{origin:'https://chameleonjp-lab.github.io'},
+      setTimeout(){},clearTimeout(){},localStorage:{get length(){return map.size;},key:i=>[...map.keys()][i],
+        getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)},
+      fetch:async(url,init)=>{
+        calls.push([url,JSON.parse(init.body)]);
+        if(calls.length===1)return {status:responseType==='404'?404:200, ok:responseType!=='404',
+          json:async()=>responseType==='partial'?[ids[2]]:[randomUUID()]};
+        return {status:200,ok:true,json:async()=>true};
+      },
+    };
+    runInNewContext(source,ctx);
+    for(const id of ids)ctx.recordPlayStart('galaxy_shark',{id});
+    now+=61000;ctx.pump();await new Promise(setImmediate);
+    assert.equal(calls.length,1);assert.deepEqual(calls[0][1].p_play_ids,ids);
+    assert.equal(map.has(shadow+ids[0]),true);assert.equal(map.has(shadow+ids[1]),true);
+    assert.equal(map.has(shadow+ids[2]),responseType!=='partial');
+    if(responseType==='404'){
+      now+=180000;ctx.pump();await new Promise(setImmediate);
+      assert.ok(calls[1][0].endsWith('/lab_record_play_start_v1'));assert.equal(calls[1][1].p_play_id,ids[0]);
+      assert.ok(!map.has(shadow+ids[0]) && map.has(shadow+ids[1]) && map.has(shadow+ids[2]));
+    }
+  }
+});

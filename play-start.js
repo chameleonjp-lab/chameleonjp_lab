@@ -10,6 +10,9 @@ const officialOrigin = 'https://chameleonjp-lab.github.io';
 // Every game is off until its actual start hooks, mode mapping, receipts and the
 // accepting receiver have been proved. Existing V1 receipts never move to V2.
 const BATCH_MODES = Object.freeze({});
+const listModes = new Set(['elevator_jump_hard_ej6_lift5','elevator_jump_normal_ej6_lift5',
+  'galaxy_shark','liquid_reversi','mojisu_mahou','otoshidama_chinchiro','tsunawataru']);
+let listUnavailableUntil = 0;
 const legacy = new Map();
 const ingress = new Map();
 const saved = new Set();
@@ -213,6 +216,28 @@ function legacyRetryDelay(attempt,retryAfter) {
 function canSendLegacy(now,closing) {
   return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
 }
+function storedIdentityMatches(play) {
+  const matching = [];
+  for (const prefix of [legacyShadow,legacyPrefix]) {
+    const row = readStoredStart(prefix+play.id,play.id);
+    if (row) matching.push(row);
+  }
+  return matching.length > 0 && matching.every(row => row.slug === play.slug && row.time === play.time &&
+    (row.mode??'default') === (play.mode??'default'));
+}
+function matchingStarts(first, now) {
+  if (!listModes.has(first.slug) || now < listUnavailableUntil || journalLegacy.has(first.id) ||
+      !storedIdentityMatches(first)) return [first];
+  const group = [first], ids = new Set([first.id.toLowerCase()]);
+  for (const play of legacy.values()) {
+    if (group.length === 16) break;
+    if (play.slug !== first.slug || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) ||
+        play.retryNotBefore > now || !storedIdentityMatches(play)) continue;
+    group.push(play);
+    ids.add(play.id.toLowerCase());
+  }
+  return group;
+}
 async function sendOneV1(closing) {
   recover();
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
@@ -240,23 +265,39 @@ async function sendOneV1(closing) {
   // Clear the never-attempted marker before any request. Subsequent close
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
+  const group = claim ? [next] : matchingStarts(next, now);
+  const useList = group.length > 1;
   let retryAfter=0, ambiguousFalse=false, accepted=false;
   // Keep the legacy slot available when older WebViews lack the static timeout helper.
   const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
   const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
   const deadline=controller?setTimeout(()=>controller.abort(),8000):undefined;
   try {
-    const response=await fetch(path+'lab_record_play_start_v1',{
+    const response=await fetch(path+(useList?'lab_record_play_start_list_v1':'lab_record_play_start_v1'),{
       method:'POST',credentials:'omit',redirect:'error',keepalive:true,
       headers:{apikey:publishableKey,'content-type':'application/json'},
       signal:nativeSignal??controller?.signal,
-      body:JSON.stringify({p_play_id:next.id,p_game_slug:next.slug}),
+      body:JSON.stringify(useList ? {p_game_slug:next.slug,p_play_ids:group.map(play=>play.id)} :
+        {p_game_slug:next.slug,p_play_id:next.id}),
     });
     const h=response.headers?.get('retry-after')??'';
     retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
     const decision=response.ok ? await response.json() : null;
-    ambiguousFalse=decision===false;
-    accepted=decision===true;
+    if (useList) {
+      if (response.status === 404) listUnavailableUntil = Date.now()+60*minute;
+      const sent = new Set(group.map(play=>play.id.toLowerCase()));
+      if (Array.isArray(decision) && decision.every(id=>typeof id==='string' && sent.has(id))) {
+        const acknowledged = new Set(decision);
+        for (const play of group.slice(1)) {
+          if (acknowledged.has(play.id.toLowerCase()) && storedIdentityMatches(play)) remove(play,false);
+        }
+        accepted = acknowledged.has(next.id.toLowerCase()) && storedIdentityMatches(next);
+        ambiguousFalse = !acknowledged.has(next.id.toLowerCase());
+      }
+    } else {
+      ambiguousFalse=decision===false;
+      accepted=decision===true;
+    }
     // A legacy false conflates admission pressure and invalid inputs; never
     // discard a valid recorded start just because the server returned false.
   } catch {} finally {
