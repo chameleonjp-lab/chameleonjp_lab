@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=4971a00b9dfe" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=032d135a1f78" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -161,7 +161,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=4971a00b9dfe"></script>
+  <script src="./lab-catalog.js?v=032d135a1f78"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1571,7 +1571,32 @@
       return supabaseClient;
     }
 
+    const publishedStats = Boolean(document.querySelector('meta[name="lab-public-statistics"]'));
+    let snapshotPromise = null;
+    let snapshotHour = -1;
+    let previousSnapshot = null;
+    async function readPublishedStats() {
+      const hour = Math.floor(Date.now() / 3600000);
+      if (!snapshotPromise || hour !== snapshotHour) {
+        snapshotHour = hour;
+        snapshotPromise = fetch("./public-stats.json", {cache: "no-cache", signal: AbortSignal.timeout(8000)})
+          .then(async response => {
+            if (!response.ok) throw new Error("Statistics unavailable");
+            const data = await response.json();
+            if (data?.schema_version !== 1 || !data.summary || !data.stats || !Number.isFinite(Date.parse(data.generated_at)) || !Array.isArray(data.games)) throw new Error("Invalid statistics");
+            previousSnapshot = data;
+            return data;
+          }).catch(error => {
+            if (previousSnapshot) return previousSnapshot;
+            throw error;
+          });
+      }
+      return snapshotPromise;
+    }
+
     async function requestGameStats(name, args) {
+      if (publishedStats && name === "lab_play_summary_v1") return [(await readPublishedStats()).summary];
+      if (publishedStats && name === "lab_monthly_game_plays_v1") return (await readPublishedStats()).monthly;
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
         method: args === undefined ? "GET" : "POST",
         headers: { apikey: getSupabasePublishableKey(), ...(args === undefined ? {} : { "content-type": "application/json" }) },
@@ -1585,6 +1610,45 @@
       return response.json();
     }
 
+    const rotationReportedPlays = 65000;
+    const liquidUnmeasuredPlays = 580000;
+    const countSnapshotUrl = "https://raw.githubusercontent.com/chameleonjp-lab/chameleonjp_lab/lab-public-counts/play-counts.json";
+    let countSnapshot = null;
+    let countSnapshotRequest = null;
+    let lastSnapshotAttempt = -Infinity;
+    function publicCounts() {
+      if (publishedStats) return readPublishedStats().then(doc => {
+        countSnapshot = {asOf:doc.generated_at, summary:doc.summary, monthly:doc.monthly,
+          liquid:doc.stats.liquid_reversi.total_play_count};
+        return countSnapshot;
+      });
+      if (countSnapshotRequest) return countSnapshotRequest;
+      const now = Date.now();
+      const fresh = countSnapshot && tokyoDay(now) === tokyoDay(Date.parse(countSnapshot.asOf)) &&
+        now - Date.parse(countSnapshot.asOf) < 3600000;
+      if (fresh || now - lastSnapshotAttempt < 60000) return Promise.resolve(countSnapshot);
+      lastSnapshotAttempt = now;
+      countSnapshotRequest = (async () => {
+        try {
+          const res = await fetch(countSnapshotUrl, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(3000) });
+          if (!res.ok) return countSnapshot;
+          const data = await res.json();
+          const valid = n => Number.isSafeInteger(n) && n >= 0;
+          const at = Date.parse(data?.asOf);
+          if (data?.version === 1 && Number.isFinite(at) && at <= Date.now() + 60000 &&
+              [data.liquid, ...Array.from(summaryValues, el => data.summary?.[el.dataset.count])].every(valid) &&
+              Array.isArray(data.monthly) && data.monthly.every(r => typeof r?.game_slug === "string" && valid(r.play_count))) {
+            countSnapshot = data;
+          }
+        } catch { /* A previously fetched copy can still show its timestamp. */ }
+        return countSnapshot;
+      })().finally(() => { countSnapshotRequest = null; });
+      return countSnapshotRequest;
+    }
+    function currentWindow(snapshot) {
+      return snapshot && tokyoDay(Date.now()) === tokyoDay(Date.parse(snapshot.asOf));
+    }
+
     const summaryList = document.getElementById("playSummary");
     const summaryStatus = document.getElementById("summaryStatus");
     const summaryRetry = document.getElementById("summaryRetry");
@@ -1594,6 +1658,16 @@
     let summaryRequestedAt = 0;
     let summaryMidnightTimer;
 
+    function displaySummary(row, asOf, showPeriods = true) {
+      for (const el of summaryValues) {
+        const field = el.dataset.count;
+        const cumulative = field === "total_plays" || field === "ranked_players";
+        const extra = field === "total_plays" && !publishedStats ? rotationReportedPlays + liquidUnmeasuredPlays : 0;
+        el.textContent = showPeriods || cumulative ? formatNumber(row[field] + extra) : "—";
+      }
+      summaryStatus.textContent = asOf ? new Date(asOf).toLocaleString(undefined, { timeZone: "Asia/Tokyo" }) + " JST" : "";
+    }
+
     async function loadPlaySummary() {
       if (summaryLoading || document.hidden) return;
       summaryLoading = true;
@@ -1602,17 +1676,22 @@
       summaryRetry.hidden = true;
       summaryStatus.textContent = "読み込み中…";
       try {
-        const rows = await requestGameStats("lab_play_summary_v1");
+        const snapshot = await publicCounts();
+        const fromSnapshot = currentWindow(snapshot);
+        const rows = fromSnapshot ? [snapshot.summary] : await requestGameStats("lab_play_summary_v1");
         if (!Array.isArray(rows) || rows.length !== 1 ||
             !Array.from(summaryValues).every(el => {
               const n = rows[0]?.[el.dataset.count];
               return Number.isSafeInteger(n) && n >= 0;
             })) throw new Error("Invalid play summary");
-        for (const el of summaryValues) el.textContent = formatNumber(rows[0][el.dataset.count]);
-        summaryStatus.textContent = "";
+        displaySummary(rows[0], snapshot && (fromSnapshot || publishedStats) ? snapshot.asOf : null, !publishedStats || currentWindow(snapshot));
       } catch {
-        for (const el of summaryValues) el.textContent = "—";
-        summaryStatus.textContent = "取得できませんでした";
+        if (countSnapshot) {
+          displaySummary(countSnapshot.summary, countSnapshot.asOf, currentWindow(countSnapshot));
+        } else {
+          for (const el of summaryValues) el.textContent = "—";
+          summaryStatus.textContent = "取得できませんでした";
+        }
         summaryRetry.hidden = false;
       } finally {
         summaryLoading = false;
@@ -1620,12 +1699,12 @@
         // Date windows change at Tokyo midnight, including on an open page.
         clearTimeout(summaryMidnightTimer);
         const nextMidnight = (tokyoDay(summaryRequestedAt) + 1) * 86400000 - 9 * 3600000;
-        summaryMidnightTimer = setTimeout(loadPlaySummary, Math.max(0, nextMidnight - Date.now()));
+        summaryMidnightTimer = setTimeout(loadPlaySummary, Math.max(0, Math.min(3600000, nextMidnight - Date.now())));
       }
     }
-    summaryRetry.addEventListener("click", loadPlaySummary);
+    summaryRetry.addEventListener("click", () => { snapshotPromise = null; void loadPlaySummary(); });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && (Date.now() - summaryRequestedAt > 60000 ||
+      if (!document.hidden && (Date.now() - summaryRequestedAt >= 3600000 ||
           tokyoDay(Date.now()) !== tokyoDay(summaryRequestedAt))) loadPlaySummary();
     });
 
@@ -1640,6 +1719,13 @@
     async function fetchSingleGameStats(slug) {
       const normalizedSlug = cleanText(slug);
       if (!normalizedSlug) return null;
+      if (publishedStats) {
+        try {
+          const row = (await readPublishedStats()).stats[normalizedSlug];
+          const stats = normalizeStats(row);
+          return stats && normalizedSlug === "chameleol" ? {...stats, clearerCount:stats.playerCount} : stats;
+        } catch { return null; }
+      }
       if (normalizedSlug === "chameleol") {
         try {
           const { reader } = await import("./chameleol-ranking.js?v=20261121-ta-v1");
@@ -1702,11 +1788,21 @@
     }
 
     async function fetchGameStats(game) {
+      if (publishedStats && ["rotation_reversi","liquid_reversi"].includes(game?.slug)) {
+        const stats = await fetchSingleGameStats(game.slug);
+        return stats && {...stats, playerCount:null};
+      }
+      if (game?.slug === "rotation_reversi") return { totalPlayCount: rotationReportedPlays, playerCount: null };
+      if (game?.slug === "liquid_reversi") {
+        const snapshot = await publicCounts();
+        const stats = snapshot ? { totalPlayCount: snapshot.liquid } : await fetchSingleGameStats(game.slug);
+        return stats && { totalPlayCount: stats.totalPlayCount + liquidUnmeasuredPlays, playerCount: null };
+      }
       if (!game || game.playOnly) return null;
       if (game.slug === "chameleol") return fetchSingleGameStats(game.slug);
       const slugs = getStatsSlugs(game);
       const statsKey = JSON.stringify(slugs);
-      if (gameStatsCache.has(statsKey)) return gameStatsCache.get(statsKey);
+      if (!publishedStats && gameStatsCache.has(statsKey)) return gameStatsCache.get(statsKey);
       const statsList = await Promise.all(slugs.map((slug) => fetchSingleGameStats(slug)));
       if (!statsList.length || statsList.some((item) => item === null)) return null;
       const stats = statsList.reduce(
@@ -1728,7 +1824,7 @@
       if (!playsEl || !playersEl || !stats) return false;
       const players = game.slug === "chameleol" ? stats.clearerCount : stats.playerCount;
       playsEl.textContent = formatNumber(stats.totalPlayCount) + "回";
-      playersEl.textContent = formatNumber(players) + "人";
+      if (players !== null) playersEl.textContent = formatNumber(players) + "人";
       return true;
     }
 
@@ -1891,6 +1987,10 @@
     }
 
     async function loadGamesFromSupabase() {
+      if (publishedStats) {
+        try { return buildGamesFromRows((await readPublishedStats()).games, SABASABA_CARD).map(withVerifiedPlayUrl); }
+        catch { return null; }
+      }
       if (isKeyUnset) return null;
 
       try {
@@ -2034,7 +2134,8 @@
     }
 
     function statsHtml(game) {
-      if (game.playOnly) return "";
+      if (!publishedStats && game.slug === "rotation_reversi") return `<div class="stats"><div class="stat-box"><span class="stat-label">2026-12-12</span><span class="stat-value" id="plays-rotation_reversi">${formatNumber(rotationReportedPlays)}回</span></div></div>`;
+      if (game.playOnly && !(publishedStats && game.slug === "rotation_reversi")) return "";
       const grouped = isGroupedGame(game);
       const playLabel = game.slug === "ikagetto" ? "釣りのプレイ回数"
         : game.slug === "chameleol" ? "通常モードのプレイ回数" : grouped ? "合計プレイ回数（合算）" : "合計プレイ回数";
@@ -2048,7 +2149,7 @@
             <span class="stat-label">${escapeHtml(playLabel)}</span>
             <span class="stat-value" id="plays-${escapeHtml(game.slug)}">確認中</span>
           </div>
-          <div class="stat-box" id="players-box-${escapeHtml(game.slug)}"${game.slug === "liquid_reversi" ? " hidden" : ""}>
+          <div class="stat-box" id="players-box-${escapeHtml(game.slug)}"${game.playOnly || game.slug === "liquid_reversi" ? " hidden" : ""}>
             <span class="stat-label">${escapeHtml(playerLabel)}</span>
             <span class="stat-value" id="players-${escapeHtml(game.slug)}">確認中</span>
           </div>
@@ -2174,7 +2275,8 @@
       applyDirectoryFilters();
       focusDirectory();
       try {
-        const rows = await requestGameStats("lab_monthly_game_plays_v1", {});
+        const snapshot = await publicCounts();
+        const rows = currentWindow(snapshot) ? snapshot.monthly : await requestGameStats("lab_monthly_game_plays_v1", {});
         if (request !== popularRequest) return;
         applyPopularResults(rows);
         sortGameCards();
