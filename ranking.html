@@ -2572,6 +2572,7 @@
     const isKeyUnset = !hasSupabasePublishableKey();
     let supabaseClient = null;
     let currentLoadToken = 0;
+    let loadSelectedRanking = null;
     let hofController = null;
     let timeAttackController = null;
 
@@ -3392,6 +3393,7 @@
         }
         if (panel) panel.hidden = !isActive;
       });
+      loadSelectedRanking?.(activeTab);
       const hofSelected = activeTab === "hall" && chameleol;
       document.body.classList.toggle("hof-active", hofSelected);
       hofController?.onTabChange(hofSelected);
@@ -3865,11 +3867,18 @@
         await loadBest();
         return;
       }
-      await Promise.all([
-        loadRankingPanel(firstRankingEl, game, "first", buildFirstRankingRows, stats, token),
-        loadRankingPanel(bestRankingEl, game, "best", buildBestRankingRows, stats, token),
-        loadRankingPanel(playsRankingEl, game, "plays", buildPlayCountRankingRows, stats, token)
+      const panels = new Map([
+        ["first", [firstRankingEl, buildFirstRankingRows]],
+        ["best", [bestRankingEl, buildBestRankingRows]],
+        ["plays", [playsRankingEl, buildPlayCountRankingRows]]
       ]);
+      loadSelectedRanking = (name) => {
+        const panel = panels.get(name);
+        if (!panel || token !== currentLoadToken) return;
+        panels.delete(name);
+        void loadRankingPanel(panel[0], game, name, panel[1], stats, token);
+      };
+      loadSelectedRanking(document.querySelector('[data-ranking-tab][aria-selected="true"]')?.dataset.rankingTab);
     }
 
     async function loadDisqualifiedEntries(game, token) {
@@ -3917,6 +3926,7 @@
     async function showGamePage(page, baseGame) {
       page = withVerifiedPlayUrl(page);
       const token = ++currentLoadToken;
+      loadSelectedRanking = null;
       const hydratedGame = await loadGameMetadata(baseGame);
       if (token !== currentLoadToken) return;
 

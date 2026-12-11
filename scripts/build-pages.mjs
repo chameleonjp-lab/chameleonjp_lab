@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { publishedRows, renderGuide } from './game-guide.mjs';
 
 // Explicit allowlist: never publish repository metadata, tests, SQL or secrets.
-const rootFiles = ['index.html', 'games.html', 'sitemap.xml', 'lab-catalog.js', 'lab-directory.css', 'arcade-at-dusk.webp', 'park-map.webp', 'game-posters.webp', 'game-list.png', 'ranking.html', 'terms.html', 'play-start.js', 'play-start-batch.mjs', 'play-start-backup.mjs', 'play-start-retain.js', 'lab-audio.js', 'midnight-carousel.mp3', 'ikagetto-ranking.js', 'junglegym-ranking.js', 'songen3-online-ranking.js', 'inubo-ranking.html', 'inubo-ranking.js', 'inubo-data.js', 'chameleol-ranking.js', 'chameleol-hof.css', 'chameleol-hof.js', 'IMG_7589.JPG', 'banner'];
+const rootFiles = ['index.html', 'games.html', 'sitemap.xml', 'lab-catalog.js', 'lab-directory.css', 'arcade-at-dusk.webp', 'park-map.webp', 'game-posters.webp', 'game-list.png', 'ranking.html', 'ranking-archive.html', 'ranking-archive.mjs', 'ranking-archive-worker.js', 'terms.html', 'play-start.js', 'play-start-batch.mjs', 'play-start-backup.mjs', 'play-start-retain.js', 'lab-audio.js', 'midnight-carousel.mp3', 'ikagetto-ranking.js', 'junglegym-ranking.js', 'songen3-online-ranking.js', 'inubo-ranking.html', 'inubo-ranking.js', 'inubo-data.js', 'chameleol-ranking.js', 'chameleol-hof.css', 'chameleol-hof.js', 'IMG_7589.JPG', 'banner'];
 const translations = [
   'common.js', 'ranking.js', 'games-1.js', 'games-2.js', 'games-3.js',
   'extras.js', 'hall.js', 'chameleol-time-attack.js', 'terms-1.js', 'terms-2.js', 'terms-3.js',
