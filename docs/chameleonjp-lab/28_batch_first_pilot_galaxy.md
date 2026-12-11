@@ -104,4 +104,4 @@ REPLAY_PROFILE=dec11-retry-candidates CASE=late-month EXPOSE=1 node verify-repla
 
 6条件とも登録者1、ランキング結果1で、想定外の通信0。90秒の指定を読み取れた場合は固定乱数のばらつき2.5秒を含め92.500秒で再送し、読めない場合は60.000秒。前の1msでは送らないことを試験時計で確認。このプロファイルはアダプターだけを起動するため、ゲーム実画面を対象とした旧プロファイルは上書きしない。
 
-再現: `REPLAY_PROFILE=dec12-pilot-main CASE=late-month EXPOSE=1 node verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS`。 `CASE` は `same-day` / `late-day` / `late-month`、`EXPOSE=0` がヘッダー不可。旧順と新順の片方だけで合格にしない。本番版のJSハッシュ照合、実機iPhone、実際のDB構成と切替承認は依然として別ゲートで、本番に問い合わせない。
+再現: `REPLAY_PROFILE=dec12-pilot-main CASE=late-month EXPOSE=1 node verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS`。 `CASE` は `same-day` / `late-day` / `late-month`、`EXPOSE=0` がヘッダー不可。PR差分の再検証では、両経路が独立していることを確かめるため、日またぎ・ヘッダー不可と月またぎ・ヘッダー取得可に `REPLAY_ORDER=batch-first` を追加。新の2件を先に受け付けて旧1件が後着した場合も通算3。再試行での増分は0。既定は `legacy-first`。本番版のJSハッシュ照合、実機iPhone、実際のDB構成と切替承認は依然として別ゲートで、本番に問い合わせない。
