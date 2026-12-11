@@ -25,6 +25,8 @@ const originalHashes={
 const profile=process.env.REPLAY_PROFILE||'original';
 assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate','dec11-combined','dec12-pilot-main'].includes(profile),'unknown pinned replay profile');
 const current=profile!=='original';
+const order=process.env.REPLAY_ORDER||'legacy-first';
+assert.ok(order==='legacy-first'||(profile==='dec12-pilot-main'&&order==='batch-first'),'unknown or unsupported replay order');
 const retryCandidates=['dec11-retry-candidates','dec11-combined','dec12-pilot-main'].includes(profile);
 assert.ok(profile!=='dec12-pilot-main'||!assetsRoot,'current profile pins the adapter and Lab only; packaged UI needs separate proof');
 const expected={...originalHashes,
@@ -182,9 +184,14 @@ try{
   await p.locator('#play-btn').click();
   await p.locator('#hud.active').waitFor();
  };
- const old=await open('?old');assert.equal(await total(),0);await startGuest(old);await new Promise(r=>setTimeout(r,250));await expire(old,61000);
- await until(()=>logs.some(v=>v.mode==='legacy'),'old begin');
- assert.equal(await total(),1);await old.close();
+ const dispatchOld=async()=>{
+   const old=await open('?old');await startGuest(old);
+   await new Promise(r=>setTimeout(r,250));await expire(old,61000);
+   await until(()=>logs.some(v=>v.mode==='legacy'),'old begin');
+   await old.close();
+ };
+ assert.equal(await total(),0);
+ if(order==='legacy-first'){await dispatchOld();assert.equal(await total(),1);}
  const page=await open('?pilot');await startGuest(page);
  const starts=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
    const req=indexedDB.open('chameleonjp-lab-play-start-batch-v2',1);
@@ -240,7 +247,9 @@ try{
  const close=()=>{window.dispatchEvent(new PageTransitionEvent('pagehide'));document.dispatchEvent(new Event('visibilitychange'));};
  await expire(page,61000);await page.evaluate(close);
  await until(()=>logs.filter(x=>x.mode==='batch').length===1,'batch commits before lost ack');
- assert.equal(logs.at(-1).p.p_total,2);assert.equal(await total(),3);
+ assert.equal(logs.at(-1).p.p_total,2);
+ if(order==='batch-first'){assert.equal(await total(),2);await dispatchOld();}
+ assert.equal(await total(),3);
  await new Promise(r=>setTimeout(r,250));await page.close();
  const reopened=await open('?off');
  await until(async()=>!(await reopened.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId)),'same named result ack on reopen');
@@ -251,14 +260,15 @@ try{
  await expire(reopened,beforeRetry);
  await new Promise(r=>setTimeout(r,170));assert.equal(logs.filter(x=>x.mode==='batch').length,1,'server wait floor');
  await expire(reopened,atRetry);await until(()=>logs.filter(x=>x.mode==='batch').length===2,'reopened sends same total');
- assert.deepEqual(logs.at(-1).p,logs.at(-2).p);assert.equal(await total(),3);
- assert.deepEqual(logs.map(v=>v.mode),['legacy','batch','batch']);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+ const batchLogs=logs.filter(v=>v.mode==='batch');
+ assert.deepEqual(batchLogs[1].p,batchLogs[0].p);assert.equal(await total(),3);
+ assert.deepEqual(logs.map(v=>v.mode),order==='legacy-first'?['legacy','batch','batch']:['batch','legacy','batch']);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  const stat=await q("select total_play_count,player_count from public.get_game_play_stats('galaxy_shark')");
  assert.equal(Number(stat.player_count),1);assert.equal(Number(stat.total_play_count),3);
  if(scenario!=='same-day'){
   const count=async(a,b)=>Number((await q("select play_count from lab_ranking_private.game_plays_between(($1::date::timestamp at time zone 'Asia/Tokyo'),($2::date::timestamp at time zone 'Asia/Tokyo')) where game_slug='galaxy_shark'",[a,b]))?.play_count??0);
   const next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-  assert.equal(logs[1].p.p_play_day,jstDay(t));
+  assert.equal(batchLogs[0].p.p_play_day,jstDay(t));
   assert.deepEqual([await count(jstDay(t),next(jstDay(t))),await count(serverDay,next(serverDay))],[2,1]);
   if(scenario==='late-month'){
    const priorMonth=jstDay(t).slice(0,7)+'-01', thisMonth=serverDay.slice(0,7)+'-01';
@@ -266,5 +276,5 @@ try{
    assert.deepEqual([await count(priorMonth,thisMonth),await count(thisMonth,nextMonth)],[2,1]);
   }
  }
- console.log(JSON.stringify({profile,scenario,source:resultUi?'packaged-result-ui':assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
+ console.log(JSON.stringify({profile,scenario,order,source:resultUi?'packaged-result-ui':assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:batchLogs[0].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
 }finally{await browser.close();await db.close();}
