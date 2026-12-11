@@ -60,12 +60,22 @@ for(const recover of [true,false,"cold"]){
    assert.deepEqual(assets,[]);
    assert.deepEqual(calls,[]);
    assert.equal(count,1,'schedule one cold storage retry even on a quiet reopen');
+   const duringSecondDenial=await p.evaluate(async()=>{
+     coldTimers.shift()();
+     await new Promise(r=>setTimeout(r,0));
+     return coldTimers.length;
+   });
+   assert.equal(duringSecondDenial,1,'a second denial keeps one next storage retry');
+   assert.deepEqual(assets,[]);
+   assert.deepEqual(calls,[]);
    await p.evaluate(()=>{coldDeny=false;coldTimers.shift()();});
    for(let i=0;i<100&&!calls.length;i++)await new Promise(r=>setTimeout(r,25));
    assert.deepEqual(calls,[{p_game_slug:receipt.slug,p_play_id:receipt.id}]);
    assert.deepEqual(assets,['']);
-   const rows=await p.evaluate(async()=>(await import('/play-start-backup.mjs')).listFallback());
-   assert.deepEqual(rows,[]);
+   await p.waitForFunction(async()=>!(await (await import('/play-start-backup.mjs')).listFallback()).length);
+   const remaining=await p.evaluate(()=>coldTimers.length);
+   assert.equal(remaining,0);
+   console.log('PASS: quiet revisit waits through repeated getter denials and sends one stored ID');
  }else if(recover){
    for(let i=0;i<240&&!calls.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
    await p.waitForFunction(id=>!localStorage.getItem('chameleonjp-lab:play-start-retained:v2:'+id),receipt.id);
