@@ -1,6 +1,6 @@
 # 開始回数：対象53作品の代表PR・最終コミット照合
 
-2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。13:50 JSTにゴリラ豪雨の代表を再修正版 #27 に更新した。14:31 JSTにファイトフライトと尊厳を賭けようか3の最終版へ更新した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
+2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。13:50 JSTにゴリラ豪雨の代表を再修正版 #27 に更新した。14:31 JSTにファイトフライトと尊厳を賭けようか3の最終版へ更新した。14:49 JSTにメジェド神を再確認した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
 
 - 固定した代表PRはオープン51件、マージ済み2件。以前の版でのマージ数とは別のものを数えている。新しい修正PRがある場合はそちらを代表にし、古い公開版を上書き扱いにしない。
 - 同じコミットのActionsで、成功実行あり52、失敗・保留1、実行中0。各ワークフローの最新実行を照合。少なくとも一つの成功実行があり、同じコミットの対象実行に失敗や未完了がないものを「成功実行あり」と表記する。スキップされたジョブを配備成功や本番合格と扱わない。
@@ -20,7 +20,7 @@
 | [文字数魔法 #19](https://github.com/chameleonjp-lab/mojisu_mahou/pull/19) | PR `d12abd19d6c4` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/mojisu_mahou/actions/runs/48709161063) | `mojisu_mahou` |
 | [ギャラクシーシャーク #25](https://github.com/chameleonjp-lab/galaxy_shark/pull/25) | マージ `54cd2486740c` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/galaxy_shark/actions/runs/48566930534) | `galaxy_shark` |
 | [尊厳を賭けようか3（オンライン対戦） #47](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/47) | PR `e96f5ec29f94` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48720436685) | `songen_wo_kakeyouka3_online` |
-| [メジェド神は守ってる #30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) | PR `60f115be287e` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48686418545) | `medjedshin_ha_mamotteru` |
+| [メジェド神は守ってる #30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) | PR `307a9d861e70` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48722630448) | `medjedshin_ha_mamotteru` |
 | [ジャングルジム鬼ごっこ #21](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/21) | PR `ade90b9064da` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48690552319) | `junglegym_onigokko` |
 | [イカゲット #24](https://github.com/chameleonjp-lab/ikagetto/pull/24) | PR `c271a77b57e8` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/ikagetto/actions/runs/48644480710) | `ikagetto` |
 | [イヌボー #55](https://github.com/chameleonjp-lab/inubo/pull/55) | マージ `ccfcf98f994d` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/inubo/actions/runs/48566907499) | `inubo` |

@@ -91,3 +91,14 @@
 | [お年玉チンチロ #19](https://github.com/chameleonjp-lab/otoshidama_chinchiro/pull/19) | `794f0433c5d3640c42621ac168cb237385b08b0e`／[CIログ](https://github.com/chameleonjp-lab/otoshidama_chinchiro/actions/runs/48708998622/job/149727267992) | 隔離した送信関数で429の秒、503の日付、本文停止を検査。 |
 
 実機iPhoneと本番Supabaseは未確認。既存の開始ルートとランキングを維持し、更新したハッシュはPR候補の現物との照合値であり、公開許可や本番受理を示さない。
+
+
+## 14:49 JST：実画面・再送期限・タブ間の引き渡し
+
+| 作品 | 版と隔離検査 | 実際に確かめたこと | 本番で未確認の点 |
+| --- | --- | --- | --- |
+| リキッドリバーシ | [#41](https://github.com/chameleonjp-lab/liquid_reversi/pull/41) `748f3515b868`・[CI](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48710777850) | 配布画面相当で3テーマの開始とオンライン再戦を確認。同一ラウンドを2タブから扱っても同じID。対戦操作・ルーム再利用も合格。 | DB受理、古い別IDの照合、物理端末。 |
+| ゴリラ豪雨 | [#27](https://github.com/chameleonjp-lab/goriragouu/pull/27) `6eb8bc452072`・[CI](https://github.com/chameleonjp-lab/goriragouu/actions/runs/48715775828) | 両ブラウザ。IDB控えを先に渡した別タブがあれば遅いタブは送らない。控えが変わった場合は旧内容を送らず変更後の控えを保存。 | 旧公開設定は変更なし。DB受理、物理端末。 |
+| ファイトフライト | [#43](https://github.com/chameleonjp-lab/faitofuraito/pull/43) `db40c2ec6cc4`・[CI](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48717732752) | 両ブラウザで通常・易しいの実画面、開始1、再オープン後に期限まで待機。同じ開始IDを再送。新方式候補の停止応答は隔離単体検査。 | 新方式の本番有効化、DB受理、物理端末。 |
+| 尊厳を賭けようか3 | [#47](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/47) `e96f5ec29f94`・[CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48720436685) | 旧オンライン受付の待機を隔離ワーカー検査。待機中でも別試合の確定済み結果は送信可能。同じ試合の未受理開始がある結果を先送しない。 | 本番ワーカー配備、DB受理、物理端末。 |
+| メジェド神は守ってる | [#30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) `307a9d861e70`・[CI](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48722630448) | 両ブラウザの受付差し替えで旧開始の429／503、再オープン、手動の結果処理と自動再送を確認。期限前は送らず、期限時に元IDで開始→結果。 | DB受理、物理端末。この旧受付のテストから日別の本番集計日は判断しない。 |

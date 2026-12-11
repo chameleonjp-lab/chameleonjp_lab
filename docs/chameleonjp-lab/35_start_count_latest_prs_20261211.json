@@ -129,20 +129,21 @@
       ],
       "prNumber": 30,
       "prState": "open",
-      "checkedCommit": "60f115be287edb0160b159616ec4b9f11186e3a2",
+      "checkedCommit": "307a9d861e7065b509b4031f4899fa07bda9f95e",
       "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48686418545,
+          "id": 48722630448,
           "event": "pull_request",
           "workflow": "Deploy game to GitHub Pages",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-11T01:00:42Z"
+          "updated": "2026-12-11T05:42:51Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T14:49:00+09:00"
     },
     {
       "repository": "junglegym_onigokko",
@@ -1291,5 +1292,5 @@
       "physicalIPhone": "not_verified"
     }
   ],
-  "updatedAt": "2026-12-11T14:31:00+09:00"
+  "updatedAt": "2026-12-11T14:49:00+09:00"
 }
