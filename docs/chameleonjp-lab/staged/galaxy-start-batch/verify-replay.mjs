@@ -23,16 +23,28 @@ const originalHashes={
  'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql':'95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095',
 };
 const profile=process.env.REPLAY_PROFILE||'original';
-assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate','dec11-combined'].includes(profile),'unknown pinned replay profile');
+assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate','dec11-combined','dec12-pilot-main'].includes(profile),'unknown pinned replay profile');
 const current=profile!=='original';
-const retryCandidates=['dec11-retry-candidates','dec11-combined'].includes(profile);
+const retryCandidates=['dec11-retry-candidates','dec11-combined','dec12-pilot-main'].includes(profile);
+assert.ok(profile!=='dec12-pilot-main'||!assetsRoot,'current profile pins the adapter and Lab only; packaged UI needs separate proof');
 const expected={...originalHashes,
  ...(current?{'ranking-client.js':'8c464c4bfbfcf89c6f96ab736fc31e0ed20a9c37fcb5714f0cb278fe3e893732'}:{}),
  ...(profile==='dec11-resume-candidate'?{'play-start.js':'692f62a8dce946da285da71b9f67fb7948719ab709d638a67874e1cc01770ee1'}:{}),
  ...(retryCandidates?{
   'play-start.js':profile==='dec11-combined'?'3d2de05d98fecbb8876a3fcc6d9212e4fa1c404ad7682c2362307dee5ee04207':'059f82df9d42e280a839bc79b6b3f7759c35be9e64e81583a0e5c4fadc7c1939',
   'play-start-batch.mjs':'fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa',
- }:{})
+ }:{}),
+ ...(profile==='dec12-pilot-main'?{
+  "ranking-client.js": "e752c59dd5c8c191a2d3db1d9ee2867d3d7a105eb9f019236de2e7f6a1712c0b",
+  "play-start.js": "3d2de05d98fecbb8876a3fcc6d9212e4fa1c404ad7682c2362307dee5ee04207",
+  "play-start-backup.mjs": "33bc11e5ea939270e989b6e961da596c5caf64ec70effa67534c1b01d56b9f9f",
+  "play-start-batch.mjs": "fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa",
+  "scripts/test-lab-play-start-batch.mjs": "876b3d19d74e2dda8829146eb2fb0c39e5f619b2a34f2c431a842115bc4c39dc",
+  "docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql": "08e737b1d8f081f534260672f3fe856a847b9296dc4b73e10ef9582872ee88f7",
+  "docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql": "ed3e3ce9e5523f7cf03dda212d96e75899a50cd61fdc3ca7af4cb00c08522593",
+  "docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql": "ff9290659cc6752936eb081296b82a8bc1e44f0eb33e0732d032b73f2b2df25e",
+  "docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql": "95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095"
+}:{})
 };
 async function pinned(name) {
  const p=name==='ranking-client.js'?resolve(gameFile):resolve(labRoot,name);
