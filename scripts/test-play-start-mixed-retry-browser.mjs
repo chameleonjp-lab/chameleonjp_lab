@@ -91,7 +91,7 @@ try{
     ' did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
   await c.close();
  }
- for(const modeConflict of [false,true]){
+ for(const [modeConflict,maskLocal] of [[false,false],[true,false],[false,true]]){
  const ctx=await browser.newContext({serviceWorkers:'block'});
  const requests=[];
  await ctx.routeWebSocket('**/*',s=>s.close());
@@ -107,7 +107,7 @@ try{
  const id='11111111-1111-4111-8111-111111111111', ready='22222222-2222-4222-8222-222222222222';
  const old='chameleonjp-lab:play-start:v1:', retained='chameleonjp-lab:play-start-retained:v2:';
  const before=Date.parse('2026-12-06T14:59:59Z');
- await ctx.addInitScript(({id,ready,old,retained,before,modeConflict})=>{
+ await ctx.addInitScript(({id,ready,old,retained,before,modeConflict,maskLocal})=>{
   window.online=false;
   Object.defineProperty(navigator,'onLine',{get(){return window.online;}});
   Object.defineProperty(window,'indexedDB',{get(){return undefined;}});
@@ -115,12 +115,23 @@ try{
   localStorage.setItem(old+id,JSON.stringify({slug:'game_a',mode:'default',time:before,id}));
   localStorage.setItem(retained+id,JSON.stringify({slug:modeConflict?'game_a':'game_b',mode:modeConflict?'hard':'default',time:before,id}));
   localStorage.setItem(retained+ready,JSON.stringify({slug:'game_c',mode:'default',time:before+1,id:ready}));
- },{id,ready,old,retained,before,modeConflict});
+  const get=Storage.prototype.getItem;
+  let blocked=maskLocal;
+  Storage.prototype.getItem=function(k){
+   if(blocked&&k===retained+id)throw new DOMException('Temporarily denied a local twin','SecurityError');
+   return get.call(this,k);
+  };
+  window.unmaskLocal=()=>{blocked=false;};
+ },{id,ready,old,retained,before,modeConflict,maskLocal});
  const p=await ctx.newPage();
  await p.goto(origin+'/fixture');await p.waitForFunction(()=>window.ready);
  await p.evaluate(()=>{window.online=true;dispatchEvent(new Event('online'));});
  for(let i=0;i<100&&!requests.length;i++)await new Promise(r=>setTimeout(r,25));
  assert.deepEqual(requests,[{p_play_id:ready,p_game_slug:'game_c'}]);
+ if(maskLocal){
+  assert.equal(await p.evaluate(id=>window.disputedStart('game_a',{id}),id),false);
+  await p.evaluate(()=>{window.unmaskLocal();dispatchEvent(new Event('online'));});
+ }
  const left=await p.evaluate(([k,q])=>[JSON.parse(localStorage.getItem(k)),JSON.parse(localStorage.getItem(q))],[old+id,retained+id]);
  assert.equal(left[0].slug,'game_a');
  assert.equal(left[1].slug,modeConflict?'game_a':'game_b');
