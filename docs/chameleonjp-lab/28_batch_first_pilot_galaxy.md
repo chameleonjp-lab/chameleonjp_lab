@@ -91,3 +91,17 @@ REPLAY_PROFILE=dec11-retry-candidates CASE=late-month EXPOSE=1 node verify-repla
 
 - 実UIで匿名開始は1件。通常ゲームのクリア画面だけをメソッドで出し、名前入力と記録の再送ボタンを操作。模擬ランク受理後の応答を落としても元のランキング用IDで1件。名前登録・記録再送・「銀河エンドレス遊泳」では開始が増えず、「もう一度遊ぶ」で新しい開始1件だけ追加。開始集計とランキングのIDは別で、同一IDと仮定せずそれぞれの控えを照合した。
 - Chromium・隔離PGliteの3条件すべて旧1＋新2＝3、受理後の切断・再送で加算0。固定乱数0.5では90秒指定に2.5秒だけ分散時間を加え、境界の直前は送らず境界以降に同一累計を再送した。正規のボス戦を通したクリアではなく、ランキングRPC、カナリアの有効化も試験内の模擬。本番接続・本番配備・iPhone実機はいずれも未実施。
+
+## 2026-12-12 04:08 JST：最新2版のアダプター・受理・集計の再照合
+
+再実行プロファイル `dec12-pilot-main` はゲーム配備ブランチのマージ版 [`b74d3aa27`](https://github.com/chameleonjp-lab/galaxy_shark/commit/b74d3aa27ecebb5d46a363f2fe1c4af5836152d2) の `ranking-client.js` と、実験場main [`7662c2160`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/7662c2160c361d5534904816e678a9f2e3497e43) の共通JSとSQLを固定する。GitHub取得時のblob一致に加え、実行前にアダプター、JS、試験fixture、4 SQLの9ファイルのSHA-256を照合する。試験内のファイル以外で切替フラグを変更しない。試験時の受理先はルートで隔離し、PostgreSQL互換のメモリDBだけで集計した。
+
+| 再送時点 | Retry-Afterを取得できる/できない | 通算 | 受理後に応答が失われた場合 |
+| --- | --- | --- | --- |
+| 同日 | 2条件 | 旧1＋新2＝3 | 再訪時も同じ累計2。増分0 |
+| JSTの日またぎ | 2条件 | 旧1＋新2＝3 | 元のJST日の記録。増分0 |
+| JSTの月またぎ | 2条件 | 旧1＋新2＝3 | 元のJST日の記録。増分0 |
+
+6条件とも登録者1、ランキング結果1で、想定外の通信0。90秒の指定を読み取れた場合は固定乱数のばらつき2.5秒を含め92.500秒で再送し、読めない場合は60.000秒。前の1msでは送らないことを試験時計で確認。このプロファイルはアダプターだけを起動するため、ゲーム実画面を対象とした旧プロファイルは上書きしない。
+
+再現: `REPLAY_PROFILE=dec12-pilot-main CASE=late-month EXPOSE=1 node verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS`。 `CASE` は `same-day` / `late-day` / `late-month`、`EXPOSE=0` がヘッダー不可。旧順と新順の片方だけで合格にしない。本番版のJSハッシュ照合、実機iPhone、実際のDB構成と切替承認は依然として別ゲートで、本番に問い合わせない。
