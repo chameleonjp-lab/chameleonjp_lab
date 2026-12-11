@@ -587,19 +587,20 @@
       "prNumber": 41,
       "prState": "open",
       "checkedCommit": "748f3515b868e789e2345c226c025d70767dea75",
-      "runStatus": "in_progress",
+      "runStatus": "successful_run_present",
       "workflows": [
         {
           "id": 48710777850,
           "event": "pull_request",
           "workflow": "Publish and verify Liquid Reversi",
-          "status": "in_progress",
-          "conclusion": null,
-          "updated": "2026-12-11T04:06:54Z"
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:24:51Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
     },
     {
       "repository": "chameleol",
@@ -716,20 +717,21 @@
       ],
       "prNumber": 50,
       "prState": "open",
-      "checkedCommit": "e03e2ab2deb3b524754453e26be70a4acf09cab8",
+      "checkedCommit": "3192617f5d8bc195e255c1ee1001821502974a34",
       "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48708788464,
+          "id": 48712697709,
           "event": "pull_request",
           "workflow": "CI",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-11T03:54:12Z"
+          "updated": "2026-12-11T04:26:42Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
     },
     {
       "repository": "ironarabe",
@@ -1017,15 +1019,15 @@
       "prNumber": 79,
       "prState": "open",
       "checkedCommit": "660b140433162f2bd51e3bed281d0f5871d04dfc",
-      "runStatus": "in_progress",
+      "runStatus": "successful_run_present",
       "workflows": [
         {
           "id": 48709881260,
           "event": "pull_request",
           "workflow": "CI Core",
-          "status": "in_progress",
-          "conclusion": null,
-          "updated": "2026-12-11T03:59:48Z"
+          "status": "completed",
+          "conclusion": "success",
+          "updated": "2026-12-11T04:09:24Z"
         },
         {
           "id": 48709881262,
@@ -1037,7 +1039,8 @@
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
     },
     {
       "repository": "saisupi",
@@ -1045,20 +1048,21 @@
       "legacyKeys": [],
       "prNumber": 28,
       "prState": "open",
-      "checkedCommit": "28dff1fbb3d86bd1aed3929266f268edfee4da2a",
+      "checkedCommit": "13123c5f57c7e7c8c001754963a6c83d19e282a3",
       "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48709875400,
+          "id": 48711551192,
           "event": "pull_request",
           "workflow": "Verify and deploy game",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-11T04:01:49Z"
+          "updated": "2026-12-11T04:15:30Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T13:31:00+09:00"
     },
     {
       "repository": "paripari",
@@ -1268,5 +1272,6 @@
       "productionAcceptance": "not_verified",
       "physicalIPhone": "not_verified"
     }
-  ]
+  ],
+  "updatedAt": "2026-12-11T13:31:00+09:00"
 }

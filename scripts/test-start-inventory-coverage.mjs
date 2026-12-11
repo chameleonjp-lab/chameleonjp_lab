@@ -201,3 +201,35 @@ test('second followup separates browser success, pending simulation and deployme
  }
  assert.throws(()=>verifyRealFlow(JSON.parse(raw),visible.replace(/(\[成功\]\([^)]+\/actions\/runs\/)\d+/, '$11'),catalog),/displayed run/);
 });
+
+
+test('representative table matches the catalog, exact recorded run links, and success totals', async()=>{
+ const root='docs/chameleonjp-lab/35_start_count_latest_prs_20261211';
+ const [source, md, html]=await Promise.all([read(root+'.json'),read(root+'.md'),read('games.html')]);
+ const snapshot=JSON.parse(source);
+ const catalog=scopeFrom(html);
+ assert.ok(catalog.delete('rotation_reversi'));
+ assert.equal(snapshot.rows.length,catalog.size);
+ assert.equal(snapshot.newEnrollmentEnabledByThisWork,false);
+ assert.equal(snapshot.productionSupabaseContacted,false);
+ const visible=md.split('\n').filter(l=>l.startsWith('| [')&&l.includes('/pull/'));
+ assert.equal(visible.length,snapshot.rows.length);
+ const counts={successful_run_present:0,failure_or_hold:0,in_progress:0};
+ for (const [i,row] of snapshot.rows.entries()) {
+  assert.ok(catalog.delete(row.repository),'missing repository or duplicate');
+  assert.match(row.checkedCommit,/^[a-f0-9]{40}$/);
+  assert.equal(row.productionAcceptance,'not_verified');
+  assert.equal(row.physicalIPhone,'not_verified');
+  assert.ok(row.workflows.length);
+  const computed=row.workflows.some(w=>w.status==='completed'&&!['success','skipped','neutral'].includes(w.conclusion))?'failure_or_hold'
+   :row.workflows.some(w=>w.status!=='completed')?'in_progress'
+   :row.workflows.some(w=>w.conclusion==='success')?'successful_run_present':'failure_or_hold';
+  assert.equal(row.runStatus,computed);
+  counts[computed]++;
+  const base='https://github.com/chameleonjp-lab/'+row.repository;
+  assert.ok(visible[i].includes(base+'/pull/'+row.prNumber+')'));
+  assert.ok(visible[i].includes(row.checkedCommit.slice(0,12)));
+  assert.deepEqual([...visible[i].matchAll(/\/actions\/runs\/(\d+)/g)].map(m=>Number(m[1])),row.workflows.map(w=>w.id));
+ }
+ assert.ok(md.includes('成功実行あり'+counts.successful_run_present+'、失敗・保留'+counts.failure_or_hold+'、実行中'+counts.in_progress));
+});

@@ -1,9 +1,9 @@
 # 開始回数：対象53作品の代表PR・最終コミット照合
 
-2026-12-11 13:07 JSTのスナップショット。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
+2026-12-11 13:07 JSTのスナップショット。13:31 JSTにリキッドリバーシ、トマトオク、ハナビン、サイスピの4作品を再確認し、該当行だけ更新した。[対象台帳](27_start_batch_title_inventory.md)の順序・53作品に合わせ、各作品につき開始回数に関する代表PRを1件選んだ。[機械参照用のJSON](35_start_count_latest_prs_20261211.json)に同じ版とワークフローの状態を保存する。回転リバーシのプレイ専用カードは集計対象外。
 
 - 固定した代表PRはオープン50件、マージ済み3件。以前の版でのマージ数とは別のものを数えている。新しい修正PRがある場合はそちらを代表にし、古い公開版を上書き扱いにしない。
-- 同じコミットのActionsで、成功実行あり49、失敗・保留2、実行中2。各ワークフローの最新実行を照合。少なくとも一つの成功実行があり、同じコミットの対象実行に失敗や未完了がないものを「成功実行あり」と表記する。スキップされたジョブを配備成功や本番合格と扱わない。
+- 同じコミットのActionsで、成功実行あり51、失敗・保留2、実行中0。各ワークフローの最新実行を照合。少なくとも一つの成功実行があり、同じコミットの対象実行に失敗や未完了がないものを「成功実行あり」と表記する。スキップされたジョブを配備成功や本番合格と扱わない。
 - この表のキーは旧カタログの集計単位。複数の対戦方法が同じキーを共有する作品があり、全モードの動作確認数ではない。個別のブラウザ、開始境界、端末復旧は[詳細の証拠](34_start_count_deployed_checks_20261211.md)と各PRを参照。
 - 本番Supabaseでの受理とiPhone実機は全行で未確認。新方式を有効化した表ではない。マージ・SQL適用・本番への試験送信はしていない。
 
@@ -11,7 +11,7 @@
 
 - タッケウ：隔離CIは合格。本番準備は接続前の停止で失敗扱い。過去の `readonly_routines` 不一致は無料枠と別の未解決事項。
 - ゴリラ豪雨：専用Actionsは旧公開方式のため配備を拒否した。同コミットの標準Pages公開とCIは成功。設定は変更していない。
-- 実行中の行は最終結果で置き換えるまで合格扱いにしない。パリパリ・イロアテ・イロナラベの旧新併用の重複防止は旧受付の記録と同じ開始IDで照合できるまで切り替えない。
+- オープン中の代表PRを公開済みと扱わない。パリパリ・イロアテ・イロナラベの旧新併用の重複防止は旧受付の記録と同じ開始IDで照合できるまで切り替えない。
 
 | 作品とPR | 選んだ版 | 同じ版のActions | 旧集計キー |
 | --- | --- | --- | --- |
@@ -39,12 +39,12 @@
 | [ベク取る #13](https://github.com/chameleonjp-lab/bekutoru/pull/13) | PR `b5a98d0dcd39` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/bekutoru/actions/runs/48569028153) | `bekutoru` |
 | [夢を見たんだけどさ #12](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/pull/12) | PR `8943a475390b` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/yume_wo_mitandakedosa/actions/runs/48645863304) | `yume_wo_mitandakedosa` |
 | [暇つぶし #14](https://github.com/chameleonjp-lab/himatubushi/pull/14) | PR `8af7cbac28da` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/himatubushi/actions/runs/48708733246) | `nayuta_no_himatsubushi` |
-| [リキッドリバーシ #41](https://github.com/chameleonjp-lab/liquid_reversi/pull/41) | PR `748f3515b868` | 実行中： [実行中 1](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48710777850) | `liquid_reversi` |
+| [リキッドリバーシ #41](https://github.com/chameleonjp-lab/liquid_reversi/pull/41) | PR `748f3515b868` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/liquid_reversi/actions/runs/48710777850) | `liquid_reversi` |
 | [カメレオる #64](https://github.com/chameleonjp-lab/chameleol/pull/64) | PR `1a0bf1d801a5` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/chameleol/actions/runs/48625965934) | `chameleol` |
 | [マスメン #83](https://github.com/chameleonjp-lab/masumen/pull/83) | PR `0945b2f25258` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/masumen/actions/runs/48709771027)・[成功 2](https://github.com/chameleonjp-lab/masumen/actions/runs/48709771001) | 旧台帳なし（対象台帳を参照） |
 | [サバサバ #76](https://github.com/chameleonjp-lab/sabasaba/pull/76) | PR `a989e8c423dc` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48709777834)・[成功 2](https://github.com/chameleonjp-lab/sabasaba/actions/runs/48709777825) | `sabasaba_normal`、`sabasaba_endless` |
 | [サイノメ #99](https://github.com/chameleonjp-lab/sainome/pull/99) | PR `74503ad52ca5` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/sainome/actions/runs/48709787780) | `sainome_300_seconds` |
-| [トマトオク #50](https://github.com/chameleonjp-lab/tomatooku/pull/50) | PR `e03e2ab2deb3` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/tomatooku/actions/runs/48708788464) | `tomatoku_competition_v1` |
+| [トマトオク #50](https://github.com/chameleonjp-lab/tomatooku/pull/50) | PR `3192617f5d8b` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/tomatooku/actions/runs/48712697709) | `tomatoku_competition_v1` |
 | [イロナラベ #43](https://github.com/chameleonjp-lab/ironarabe/pull/43) | PR `a84dbb19d47e` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/ironarabe/actions/runs/48661880273) | `ironarabe` |
 | [ビンカラビン #26](https://github.com/chameleonjp-lab/binkarabin/pull/26) | PR `835ec0814114` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/binkarabin/actions/runs/48705080812) | `binkarabin` |
 | [トレメシ #27](https://github.com/chameleonjp-lab/toremeshi/pull/27) | PR `7cf9198d1b66` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/toremeshi/actions/runs/48705278144) | `toremeshi` |
@@ -57,8 +57,8 @@
 | [上手に描けるかな？ #12](https://github.com/chameleonjp-lab/jouzunikakerukana/pull/12) | PR `a671940b1522` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/jouzunikakerukana/actions/runs/48708038412) | `jouzuni_kakerukana` |
 | [イロアテ #20](https://github.com/chameleonjp-lab/iroate/pull/20) | PR `91732c7ff106` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/iroate/actions/runs/48666510716) | `iroate` |
 | [エレベータージャンプ #38](https://github.com/chameleonjp-lab/elevator_jump/pull/38) | PR `1a76bd20c66e` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/elevator_jump/actions/runs/48709612504) | `elevator_jump_normal_ej6_lift5`、`elevator_jump_hard_ej6_lift5` |
-| [ハナビン #79](https://github.com/chameleonjp-lab/hanabin/pull/79) | PR `660b14043316` | 実行中： [実行中 1](https://github.com/chameleonjp-lab/hanabin/actions/runs/48709881260)・[成功 2](https://github.com/chameleonjp-lab/hanabin/actions/runs/48709881262) | 旧台帳なし（対象台帳を参照） |
-| [サイスピ #28](https://github.com/chameleonjp-lab/saisupi/pull/28) | PR `28dff1fbb3d8` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/saisupi/actions/runs/48709875400) | 旧台帳なし（対象台帳を参照） |
+| [ハナビン #79](https://github.com/chameleonjp-lab/hanabin/pull/79) | PR `660b14043316` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/hanabin/actions/runs/48709881260)・[成功 2](https://github.com/chameleonjp-lab/hanabin/actions/runs/48709881262) | 旧台帳なし（対象台帳を参照） |
+| [サイスピ #28](https://github.com/chameleonjp-lab/saisupi/pull/28) | PR `13123c5f57c7` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/saisupi/actions/runs/48711551192) | 旧台帳なし（対象台帳を参照） |
 | [パリパリ #31](https://github.com/chameleonjp-lab/paripari/pull/31) | PR `cf9fd299abe5` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/paripari/actions/runs/48709933867) | `paripari` |
 | [取ればいいのよ #15](https://github.com/chameleonjp-lab/torebaiinoyo/pull/15) | PR `ff4a38543a45` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/torebaiinoyo/actions/runs/48706573780) | `toreba_iinoyo` |
 | [目押しを制す #16](https://github.com/chameleonjp-lab/meoshi_wo_seisu/pull/16) | PR `a8c439ff47f0` | 成功実行あり： [成功 1](https://github.com/chameleonjp-lab/meoshi_wo_seisu/actions/runs/48706626875) | `meoshi_wo_seisu_normal`、`meoshi_wo_seisu_hard` |
