@@ -37,3 +37,16 @@
 | [ジャングルジム鬼ごっこ #21](https://github.com/chameleonjp-lab/junglegym_onigokko/pull/21) | `ade90b9064daa80e244e90458dddfeb4d6f27919`：[Chromium／WebKit](https://github.com/chameleonjp-lab/junglegym_onigokko/actions/runs/48690552319) 成功、未配備。 | 旧ブラウザのタイムアウト代替、通常・ハードの期限待ちと鬼ハードの独立受理、期限時の2タブ復帰を隔離確認。 |
 
 いずれも本番DBへの通信・受付設定の変更はしていない。公開方式の切り替えと受理方式の切り替えは別の承認・作業。
+
+## 12:15 JST：保存・取込みの同時障害と再訪2タブ
+
+次の4件はPR上の隔離検証結果であり、配備一覧・全体集計の完了数には加えない。
+
+| PR | コミット／成功した CI | 今回確認できた範囲 |
+| --- | --- | --- |
+| [尊厳を賭けようか2 #30](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/pull/30) | `6aebd1bec9359cfc61f58f0f39e8365eaf5b5051`／[ブラウザログ](https://github.com/chameleonjp-lab/songen_wo_kakeyouka2/actions/runs/48700784155/job/149699568321) | 共通部品の初回読込とLocalStorageが同時に失敗。IndexedDBから再訪時に元ID・日時を保って回収。2タブへの所有権競合もChromium・WebKitで確認。 |
+| [コロシャイン #32](https://github.com/chameleonjp-lab/koroshine/pull/32) | `5b44df41787cf3f3298441275903347ed911ab60`／[ブラウザログ](https://github.com/chameleonjp-lab/koroshine/actions/runs/48702046309/job/149703839181) | 2タブが同じ控えを読み、後のタブが先行タブの確定後に進む順序。隔離で引き渡し2→1。途中で変わった控えを残すこともChromium・WebKitで確認。 |
+| [うちかえる #47](https://github.com/chameleonjp-lab/uchikaeru/pull/47) | `2e6a47a4820e760337d03d286bba5d943396eaed`／[ブラウザログ](https://github.com/chameleonjp-lab/uchikaeru/actions/runs/48703071764/job/149707347680) | 2タブ・控え置換・一時読込エラーをChromium・WebKitで検査。一時障害では削除せず、再読込後に旧日付の控えを1回引き渡す。 |
+| [カニジャン #22](https://github.com/chameleonjp-lab/kanijan/pull/22) | `8e35bbd77ef41a8bbe8c51c35ef7657e9db5c19b`／[ブラウザログ](https://github.com/chameleonjp-lab/kanijan/actions/runs/48703205749/job/149707675884) | 実IndexedDBを使う2タブ検査、控え置換・一時読込エラー、元のID・開始日時の保全をChromium・WebKitで確認。 |
+
+引き渡し2回の再現は本番集計が2回増えた証拠ではない。Web Locksがない環境での同時引き渡しを一回に制限できる証拠や、本番Supabaseの受理・iPhone実機を示す証拠としては扱わない。どのPRも受付の新規有効化ではない。
