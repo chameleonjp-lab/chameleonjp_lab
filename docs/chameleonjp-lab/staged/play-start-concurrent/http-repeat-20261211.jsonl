@@ -1,0 +1,6 @@
+{"turn":1,"batch":false,"starts":80,"requests":96,"lostAcks":16,"admissionRetries":0,"sentWire":26820,"receivedWire":15968,"sentBody":7680,"receivedBody":896,"dbRoundtripP95Ms":40.91,"dbRoundtripSumMs":624.179}
+{"turn":1,"batch":true,"starts":80,"requests":70,"lostAcks":16,"admissionRetries":38,"sentWire":23123,"receivedWire":15202,"sentBody":8680,"receivedBody":4080,"dbRoundtripP95Ms":7.415,"dbRoundtripSumMs":195.605}
+{"turn":2,"batch":true,"starts":80,"requests":47,"lostAcks":16,"admissionRetries":15,"sentWire":15529,"receivedWire":10165,"sentBody":5828,"receivedBody":2608,"dbRoundtripP95Ms":3.758,"dbRoundtripSumMs":73.657}
+{"turn":2,"batch":false,"starts":80,"requests":96,"lostAcks":16,"admissionRetries":0,"sentWire":26820,"receivedWire":15968,"sentBody":7680,"receivedBody":896,"dbRoundtripP95Ms":3.718,"dbRoundtripSumMs":168.9}
+{"turn":3,"batch":false,"starts":80,"requests":96,"lostAcks":16,"admissionRetries":0,"sentWire":26820,"receivedWire":15968,"sentBody":7680,"receivedBody":896,"dbRoundtripP95Ms":2.342,"dbRoundtripSumMs":104.46}
+{"turn":3,"batch":true,"starts":80,"requests":49,"lostAcks":16,"admissionRetries":17,"sentWire":16190,"receivedWire":10603,"sentBody":6076,"receivedBody":2736,"dbRoundtripP95Ms":3.341,"dbRoundtripSumMs":55.174}
