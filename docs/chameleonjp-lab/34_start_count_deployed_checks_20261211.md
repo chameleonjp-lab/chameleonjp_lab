@@ -102,3 +102,8 @@
 | ファイトフライト | [#43](https://github.com/chameleonjp-lab/faitofuraito/pull/43) `db40c2ec6cc4`・[CI](https://github.com/chameleonjp-lab/faitofuraito/actions/runs/48717732752) | 両ブラウザで通常・易しいの実画面、開始1、再オープン後に期限まで待機。同じ開始IDを再送。新方式候補の停止応答は隔離単体検査。 | 新方式の本番有効化、DB受理、物理端末。 |
 | 尊厳を賭けようか3 | [#47](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/pull/47) `e96f5ec29f94`・[CI](https://github.com/chameleonjp-lab/songen_wo_kakeyouka3/actions/runs/48720436685) | 旧オンライン受付の待機を隔離ワーカー検査。待機中でも別試合の確定済み結果は送信可能。同じ試合の未受理開始がある結果を先送しない。 | 本番ワーカー配備、DB受理、物理端末。 |
 | メジェド神は守ってる | [#30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) `307a9d861e70`・[CI](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48722630448) | 両ブラウザの受付差し替えで旧開始の429／503、再オープン、手動の結果処理と自動再送を確認。期限前は送らず、期限時に元IDで開始→結果。 | DB受理、物理端末。この旧受付のテストから日別の本番集計日は判断しない。 |
+
+
+## 15:09 JST：3種別の開始と遅延応答を追加確認
+- 派遣のサンタクロース [#45](https://github.com/chameleonjp-lab/haken_no_santaclaus/pull/45) `822ee6cef3ed` の [CI](https://github.com/chameleonjp-lab/haken_no_santaclaus/actions/runs/48724299928)：実画面のレンタルで小型・中型・大型を選び、実際の開始にだけ1件、3種別とIDが一致しIDの重複なし。選び直し、途中終了、再選択画面は増えない。両ブラウザ。端末の控えを検証したものでDBの計上ではない。
+- メジェド神 [#30](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/pull/30) `5506136b224d` の [CI](https://github.com/chameleonjp-lab/medjedshin_ha_mamotteru/actions/runs/48725701268)：別タブの結果確定後に旧開始の遅延503が返っても、控えが復活せず、期限後の余計な送信なし。真に未送信の控えは繰り返し規定の待機を守る。両ブラウザの隔離通信。旧版の再送が本番で二重計上されたとする結果ではない。

@@ -13,20 +13,21 @@
       ],
       "prNumber": 45,
       "prState": "open",
-      "checkedCommit": "4bb484f4b603e6310cf407a734c4cda064ad736e",
+      "checkedCommit": "822ee6cef3edb81f637dc4ad0491a090352c145a",
       "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48687395250,
+          "id": 48724299928,
           "event": "pull_request",
           "workflow": "Test and publish Santa",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-11T01:12:53Z"
+          "updated": "2026-12-11T06:00:46Z"
         }
       ],
       "productionAcceptance": "not_verified",
-      "physicalIPhone": "not_verified"
+      "physicalIPhone": "not_verified",
+      "checkedAt": "2026-12-11T15:09:00+09:00"
     },
     {
       "repository": "tsunawataru",
@@ -129,21 +130,21 @@
       ],
       "prNumber": 30,
       "prState": "open",
-      "checkedCommit": "307a9d861e7065b509b4031f4899fa07bda9f95e",
+      "checkedCommit": "5506136b224dc698012376399fab646b7cd2caea",
       "runStatus": "successful_run_present",
       "workflows": [
         {
-          "id": 48722630448,
+          "id": 48725701268,
           "event": "pull_request",
           "workflow": "Deploy game to GitHub Pages",
           "status": "completed",
           "conclusion": "success",
-          "updated": "2026-12-11T05:42:51Z"
+          "updated": "2026-12-11T06:07:12Z"
         }
       ],
       "productionAcceptance": "not_verified",
       "physicalIPhone": "not_verified",
-      "checkedAt": "2026-12-11T14:49:00+09:00"
+      "checkedAt": "2026-12-11T15:09:00+09:00"
     },
     {
       "repository": "junglegym_onigokko",
@@ -1292,5 +1293,5 @@
       "physicalIPhone": "not_verified"
     }
   ],
-  "updatedAt": "2026-12-11T14:49:00+09:00"
+  "updatedAt": "2026-12-11T15:09:00+09:00"
 }
