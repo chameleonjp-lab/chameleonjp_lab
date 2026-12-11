@@ -91,4 +91,39 @@ try{
     ' did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
   await c.close();
  }
+ {
+ const ctx=await browser.newContext({serviceWorkers:'block'});
+ const requests=[];
+ await ctx.routeWebSocket('**/*',s=>s.close());
+ await ctx.route('**/*',r=>{
+  const req=r.request(),u=new URL(req.url());
+  if(u.origin===origin&&u.pathname==='/fixture')return r.fulfill({contentType:'text/html',body:'<script type="module">import "/start.js";window.ready=true;</script>'});
+  if(u.origin===origin&&u.pathname==='/start.js')return r.fulfill({contentType:'text/javascript',body:files.get('play-start.js').replace(/^const path = .*;$/m,"const path = '/fixture/';")});
+  if(u.origin===origin&&u.pathname.endsWith('/lab_record_play_start_v1')&&req.method()==='POST'){
+   requests.push(req.postDataJSON());return r.fulfill({json:true});
+  }
+  return r.abort();
+ });
+ const id='11111111-1111-4111-8111-111111111111', ready='22222222-2222-4222-8222-222222222222';
+ const old='chameleonjp-lab:play-start:v1:', retained='chameleonjp-lab:play-start-retained:v2:';
+ const before=Date.parse('2026-12-06T14:59:59Z');
+ await ctx.addInitScript(({id,ready,old,retained,before})=>{
+  window.online=false;
+  Object.defineProperty(navigator,'onLine',{get(){return window.online;}});
+  Object.defineProperty(window,'indexedDB',{get(){return undefined;}});
+  Date.now=()=>before+61000;
+  localStorage.setItem(old+id,JSON.stringify({slug:'game_a',mode:'default',time:before,id}));
+  localStorage.setItem(retained+id,JSON.stringify({slug:'game_b',mode:'default',time:before,id}));
+  localStorage.setItem(retained+ready,JSON.stringify({slug:'game_c',mode:'default',time:before+1,id:ready}));
+ },{id,ready,old,retained,before});
+ const p=await ctx.newPage();
+ await p.goto(origin+'/fixture');await p.waitForFunction(()=>window.ready);
+ await p.evaluate(()=>{window.online=true;dispatchEvent(new Event('online'));});
+ for(let i=0;i<100&&!requests.length;i++)await new Promise(r=>setTimeout(r,25));
+ assert.deepEqual(requests,[{p_play_id:ready,p_game_slug:'game_c'}]);
+ const left=await p.evaluate(([k,q])=>[JSON.parse(localStorage.getItem(k)),JSON.parse(localStorage.getItem(q))],[old+id,retained+id]);
+ assert.equal(left[0].slug,'game_a');assert.equal(left[1].slug,'game_b');
+ console.log('PASS only the independent receipt was sent; both disputed receipts preserved');
+ await ctx.close();
+ }
 }finally{await browser.close();}
