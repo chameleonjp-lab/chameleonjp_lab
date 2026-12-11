@@ -1,6 +1,7 @@
 // B01 rehearsal only. Production activation requires a separate reviewed change.
 const productionRef = 'mlpnjgezrnhdxsxolyzj';
 const maxBody = 64 * 1024;
+const maxResponse = 2 * 1024 * 1024;
 const reads = new Set(['lab_play_summary_v1', 'lab_monthly_game_plays_v1']);
 const pilot = new Set([
   'lab_record_play_start_v1', 'start_game_play_v1', 'finish_game_play_v1',
@@ -39,7 +40,7 @@ function failure(status, code, origin) {
   return new Response(JSON.stringify({ code }), { status, headers });
 }
 
-async function readBody(request, signal) {
+async function readBody(request, signal, limit = maxBody, tooLarge = 'body_too_large') {
   if (!request.body) throw new Error('invalid_json');
   const reader = request.body.getReader();
   const chunks = [];
@@ -53,9 +54,12 @@ async function readBody(request, signal) {
       signal.throwIfAborted();
       if (done) break;
       size += value.byteLength;
-      if (size > maxBody) { cancel(); throw new Error('body_too_large'); }
+      if (size > limit) { cancel(); throw new Error(tooLarge); }
       chunks.push(value);
     }
+  } catch (error) {
+    cancel();
+    throw error;
   } finally {
     signal.removeEventListener('abort', cancel);
     reader.releaseLock();
@@ -117,6 +121,7 @@ export function createGateway(fetchUpstream = (...args) => globalThis.fetch(...a
         }
         const headers = new Headers();
         for (const name of requestHeaders) if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+        signal.throwIfAborted();
         // No cookies, privileged credentials, alternate schemas, or forwarded IPs.
         const upstream = await fetchUpstream(config.SOURCE_ORIGIN + url.pathname, {
           method: request.method, headers, body, signal, redirect: 'manual', credentials: 'omit', cache: 'no-store',
@@ -126,7 +131,9 @@ export function createGateway(fetchUpstream = (...args) => globalThis.fetch(...a
           return failure(502, 'upstream_redirect_refused', corsOrigin);
         }
         // Consume under the same deadline: do not return a truncated receipt as success.
-        const bytes = await upstream.arrayBuffer();
+        const bytes = upstream.body
+          ? await readBody(upstream, signal, maxResponse, 'upstream_response_too_large')
+          : new Uint8Array();
         signal.throwIfAborted();
         const response = headersFor(corsOrigin);
         for (const name of responseHeaders) if (upstream.headers.has(name)) response.set(name, upstream.headers.get(name));

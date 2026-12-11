@@ -155,3 +155,36 @@ test('cancelled callers receive no successful receipt', async () => {
   assert.equal((await worker.fetch(request(undefined, { signal: controller.signal }), env)).status, 503);
   assert.equal(calls.length, 0);
 });
+
+test('cancelled summary reads also stop before contacting the source', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const { worker, calls } = harness();
+  assert.equal((await worker.fetch(request('lab_play_summary_v1', { method: 'GET', body: undefined, signal: controller.signal }), env)).status, 503);
+  assert.equal(calls.length, 0);
+});
+
+test('oversized source response is cancelled, not buffered indefinitely or returned as success', async () => {
+  let cancelled = false;
+  const { worker, calls } = harness(() => new Response(new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(1024 * 1024)); },
+    cancel() { cancelled = true; },
+  })));
+  const result = await worker.fetch(request(), env);
+  assert.equal(result.status, 503);
+  assert.equal((await result.json()).code, 'upstream_outcome_unknown');
+  assert.equal(cancelled, true);
+  assert.equal(calls.length, 1);
+});
+
+test('caller cancellation during a stalled response cancels its stream and keeps outcome unknown', async () => {
+  let cancelled = false;
+  const controller = new AbortController();
+  const { worker } = harness(() => {
+    setTimeout(() => controller.abort(), 5);
+    return new Response(new ReadableStream({ cancel() { cancelled = true; } }));
+  });
+  const result = await worker.fetch(request(undefined, { signal: controller.signal }), env);
+  assert.equal(result.status, 503);
+  assert.equal(cancelled, true);
+});
