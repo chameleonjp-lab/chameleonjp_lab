@@ -4,8 +4,10 @@ import {createRequire} from 'node:module';
 import {extname,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 
+const resultUi=process.env.RESULT_UI==='1';
 const [labRoot,gameFile,assetsRoot]=process.argv.slice(2);
 if(!labRoot||!gameFile) throw Error('Usage: node verify-replay.mjs LAB_ROOT GALAXY_RANKING_CLIENT_JS [PAGES_ARTIFACT_ROOT]');
+assert.ok(!resultUi||assetsRoot,'result UI requires the verified packaged game');
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const files=['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql','lab-play-start-batch-v1.sql'];
@@ -21,14 +23,14 @@ const originalHashes={
  'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql':'95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095',
 };
 const profile=process.env.REPLAY_PROFILE||'original';
-assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate'].includes(profile),'unknown pinned replay profile');
+assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate','dec11-combined'].includes(profile),'unknown pinned replay profile');
 const current=profile!=='original';
-const retryCandidates=profile==='dec11-retry-candidates';
+const retryCandidates=['dec11-retry-candidates','dec11-combined'].includes(profile);
 const expected={...originalHashes,
  ...(current?{'ranking-client.js':'8c464c4bfbfcf89c6f96ab736fc31e0ed20a9c37fcb5714f0cb278fe3e893732'}:{}),
  ...(profile==='dec11-resume-candidate'?{'play-start.js':'692f62a8dce946da285da71b9f67fb7948719ab709d638a67874e1cc01770ee1'}:{}),
  ...(retryCandidates?{
-  'play-start.js':'059f82df9d42e280a839bc79b6b3f7759c35be9e64e81583a0e5c4fadc7c1939',
+  'play-start.js':profile==='dec11-combined'?'3d2de05d98fecbb8876a3fcc6d9212e4fa1c404ad7682c2362307dee5ee04207':'059f82df9d42e280a839bc79b6b3f7759c35be9e64e81583a0e5c4fadc7c1939',
   'play-start-batch.mjs':'fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa',
  }:{})
 };
@@ -151,9 +153,10 @@ try{
    if(drop){drop=false;return route.fulfill({status:503,headers:{...headers,'retry-after':'90'},body:'isolated lost ack'});}
    return route.fulfill({headers,json:r.v});
   }
-  if(assetsRoot&&u.hostname==='fixture-rpc.invalid'&&u.pathname==='/rest/v1/rpc/get_game_play_stats'&&['POST','OPTIONS'].includes(request.method())){
+  if(assetsRoot&&u.hostname==='fixture-rpc.invalid'&&['/rest/v1/rpc/get_game_play_stats','/rest/v1/rpc/lab_ranking_page_v1'].includes(u.pathname)&&['POST','OPTIONS'].includes(request.method())){
     const headers={'access-control-allow-origin':tenant,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,content-type'};
     if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(u.pathname.endsWith('/lab_ranking_page_v1'))return route.fulfill({headers,json:[...rankScore.values()].map(z=>({rank_no:1,display_name:'fixture-name',best_score:z.p_score}))});
     return route.fulfill({headers,json:[{total_play_count:await total()}]});
   }
   unexpected.push(u.pathname);return route.abort();
@@ -171,13 +174,56 @@ try{
  await until(()=>logs.some(v=>v.mode==='legacy'),'old begin');
  assert.equal(await total(),1);await old.close();
  const page=await open('?pilot');await startGuest(page);
- const rankRunId=await page.evaluate(async()=>{
-   const named=GalaxyRanking.begin('fixture-name');
-   await GalaxyRanking.finish(named,'clear',5,12345)().catch(()=>{});
-   return named.id;
- });
- assert.equal(rankScore.size,1);
- assert.equal(await page.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId),true);
+ const starts=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
+   const req=indexedDB.open('chameleonjp-lab-play-start-batch-v2',1);
+   req.onupgradeneeded=()=>req.transaction.abort();
+   req.onerror=()=>reject(req.error);
+   req.onsuccess=()=>{
+     const db=req.result;
+     const read=db.transaction('starts','readonly').objectStore('starts').getAllKeys();
+     read.onerror=()=>{db.close();reject(read.error);};
+     read.onsuccess=()=>{db.close();resolve(read.result.sort());};
+   };
+ }));
+ let rankRunId;
+ if(resultUi){
+   rankRunId=await page.evaluate(()=>{
+    const game=window.__galaxyShark, run=game.rankingRun;
+    if(game.usedDebug||run.name)throw Error('must start as a normal guest');
+    game.showResult(true);
+    return run.id;
+   });
+   await until(async()=>(await starts().catch(()=>[])).length===1,'guest start alone was not journaled exactly once');
+   const guestKeys=await starts();
+   await page.locator('#ranking-clear-name').fill('fixture-name');
+   await page.locator('#ranking-clear-form button[type=submit]').click();
+   await page.locator('#ranking-submit-retry').waitFor();
+   assert.equal(rankScore.size,1);
+   assert.equal(rankStart.has(rankRunId),true,'the result must use the guest start identity');
+   assert.equal(await page.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId),true);
+   await page.locator('#ranking-submit-retry').click();
+   await page.locator('#ranking-rows').getByText('fixture-name',{exact:true}).waitFor();
+   assert.equal(await page.locator('#ranking-rows li').count(),1);
+   assert.equal(await page.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId),false);
+   assert.deepEqual(await starts(),guestKeys,'naming and score retry may not create a start');
+   await page.locator('#res-endless-btn').click();
+   await page.locator('#hud.active').waitFor();
+   assert.deepEqual(await starts(),guestKeys,'endless continues the same start');
+   await page.evaluate(()=>window.__galaxyShark.showResult(false));
+   await page.locator('#res-retry-btn').click();
+   await page.locator('#hud.active').waitFor();
+   const retryId=await page.evaluate(()=>window.__galaxyShark.rankingRun.id);
+   assert.notEqual(retryId,rankRunId);
+   await until(async()=>{const keys=await starts();return keys.length===2&&keys.includes(guestKeys[0]);},'retry must add one distinct journal key and preserve the guest key');
+ }else{
+   rankRunId=await page.evaluate(async()=>{
+    const named=GalaxyRanking.begin('fixture-name');
+    await GalaxyRanking.finish(named,'clear',5,12345)().catch(()=>{});
+    return named.id;
+   });
+   assert.equal(rankScore.size,1);
+   assert.equal(await page.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId),true);
+ }
  await new Promise(r=>setTimeout(r,200));
  const close=()=>{window.dispatchEvent(new PageTransitionEvent('pagehide'));document.dispatchEvent(new Event('visibilitychange'));};
  await expire(page,61000);await page.evaluate(close);
@@ -208,5 +254,5 @@ try{
    assert.deepEqual([await count(priorMonth,thisMonth),await count(thisMonth,nextMonth)],[2,1]);
   }
  }
- console.log(JSON.stringify({profile,scenario,source:assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
+ console.log(JSON.stringify({profile,scenario,source:resultUi?'packaged-result-ui':assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
 }finally{await browser.close();await db.close();}

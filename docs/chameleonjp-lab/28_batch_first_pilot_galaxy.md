@@ -77,3 +77,17 @@ REPLAY_PROFILE=dec11-retry-candidates CASE=late-month EXPOSE=1 node verify-repla
 
 - 隔離 Chromium 402×700。タイトル表示だけでは0。旧方式タブと試行タブそれぞれで実際の「ゲーム開始」を押し、HUDが出るまで待った。名前付き開始と結果登録はアダプターを直接呼ぶ模擬試験。試験タブ内だけ切替ONを模擬し、既定のOFFや配備ファイルは変更していない。
 - 3条件とも、実UIからの旧1・新1と模擬の名前付き新1で通算3。新経路の受理後に応答を失っても、閉じて開き直した再送で増えない。試験DBで日付を照合し、本番への通信なし。名前付きゲームの終局操作、WebKitとiPhone実機、本番受付は今回未確認。
+
+### 4修正を組み合わせた、配備版の結果画面からの確認
+
+`REPLAY_PROFILE=dec11-combined` の固定入力は基準 `2d3771f667c2fe9d4b95240501de18c0d4adbf8c` と以下の組み合わせ。リポジトリへのマージや配信はせず、一時フォルダでファイルを3方向比較して合成した。
+
+| ファイル | 基準との差分を適用する順番 |
+| --- | --- |
+| `play-start.js` | [#180 `49a175c1`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/49a175c1c411d9144a33e366cc29a6bc565600d8) → [#184 `02b67966`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/02b67966c47fe2665da5619fb1209c42b9439504) |
+| `play-start-batch.mjs` | [#179 `40a56eb5`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/40a56eb5f0e2182790bafc4c40989256d0c3fa1a) → [#181 `28ba7f3a`](https://github.com/chameleonjp-lab/chameleonjp_lab/commit/28ba7f3a037a02c71c8705b08cc8a7898d1b8fa7) |
+
+上記の2ファイルは、各段階で `git merge-file -p CURRENT BASE NEXT` を行い、終了成功を確認して出力を次のCURRENTにする。BASEはすべて固定基準の同じパス。その他のSQL・付帯ファイルは前のプロファイルと同じ固定版。前節と同じコマンドで環境変数を `REPLAY_PROFILE=dec11-combined RESULT_UI=1` に変更して、同日・日またぎ・月またぎを検証した。
+
+- 実UIで匿名開始は1件。通常ゲームのクリア画面だけをメソッドで出し、名前入力と記録の再送ボタンを操作。模擬ランク受理後の応答を落としても元のランキング用IDで1件。名前登録・記録再送・「銀河エンドレス遊泳」では開始が増えず、「もう一度遊ぶ」で新しい開始1件だけ追加。開始集計とランキングのIDは別で、同一IDと仮定せずそれぞれの控えを照合した。
+- Chromium・隔離PGliteの3条件すべて旧1＋新2＝3、受理後の切断・再送で加算0。固定乱数0.5では90秒指定に2.5秒だけ分散時間を加え、境界の直前は送らず境界以降に同一累計を再送した。正規のボス戦を通したクリアではなく、ランキングRPC、カナリアの有効化も試験内の模擬。本番接続・本番配備・iPhone実機はいずれも未実施。
