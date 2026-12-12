@@ -24,6 +24,7 @@ jobs:
           node-version: '24'
       - name: Build Pages and read the two prepared public documents
         env:
+          LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
           LAB_PUBLISH_STATISTICS: '1'
           LAB_LEGACY_COUNTS_OUTPUT: ${{ runner.temp }}/play-counts.json
         run: npm run build

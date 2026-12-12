@@ -78,3 +78,13 @@ test('the catalog accepts canonical game links only, without credentials, ports 
     assert.equal(isCatalogGameUrl(site.replace('https://', 'https://user@') + '/game/'), false);
   }
 });
+
+test('both Pages builds default to GitHub Pages and honor the same release variable', async () => {
+  const setting = "LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}";
+  for (const workflow of ['public-play-counts', 'validate-lab']) {
+    const yaml = await source('.github/workflows/' + workflow + '.yml');
+    const build = yaml.split(/^      - /m).filter(step => step.includes('run: npm run build'));
+    assert.equal(build.length, 1, workflow);
+    assert.ok(build[0].includes('        env:\n          ' + setting + '\n'), workflow);
+  }
+});
