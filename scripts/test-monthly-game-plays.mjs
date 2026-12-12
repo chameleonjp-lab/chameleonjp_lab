@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { validateRecentPlayPeriods } from '../docs/chameleonjp-lab/staged/jst-play-periods/validate.mjs';
+import LabCatalog from '../lab-catalog.js';
+import { projectRecentPlayCards, validateRecentPlayPeriods } from '../docs/chameleonjp-lab/staged/jst-play-periods/validate.mjs';
 
 const db = new PGlite();
 try {
@@ -172,6 +173,30 @@ try {
   assert.doesNotThrow(() => validateRecentPlayPeriods(snapshot,eligible,nowMs,Date.parse(captured)));
   assert.doesNotThrow(() => verify(snapshot, eligible, Date.parse(captured)+3*3600000));
   assert.doesNotThrow(() => verify(snapshot, eligible, Date.parse(captured)-60000));
+
+  // Reuse the Lab catalog's grouped card rather than treating route names as card IDs.
+  const modes = ['sabasaba_normal','sabasaba_endless'];
+  const card = {slug:'sabasaba',title:'サバサバ',detailSlug:'sabasaba',statsSlugs:modes};
+  const games = LabCatalog.buildGamesFromRows(
+    [...modes].reverse().map(game_slug => ({game_slug,is_active:true})), card);
+  assert.deepEqual(games.map(({slug,statsSlugs}) => ({slug,statsSlugs})), [{slug:'sabasaba',statsSlugs:modes}]);
+  const unmatched = {game_slug:'dedicated_no_card',last_7_plays:1,last_30_plays:2};
+  const groupedSource = {
+    ...snapshot,
+    summary:{...snapshot.summary,last_7_plays:15,last_30_plays:25},
+    play_periods:{...snapshot.play_periods,rows:[
+      {game_slug:modes[0],last_7_plays:11,last_30_plays:20},
+      {game_slug:modes[1],last_7_plays:3,last_30_plays:3},
+      unmatched,
+    ]},
+  };
+  const grouped = verify(groupedSource, [...modes,unmatched.game_slug]);
+  assert.deepEqual(projectRecentPlayCards(grouped,games), {
+    cards:[{game_slug:'sabasaba',last_7_plays:14,last_30_plays:23}],
+    unassigned:[unmatched],last_7_plays:15,last_30_plays:25,
+  });
+  assert.throws(() => projectRecentPlayCards(grouped, [...games,{slug:modes[0]}]), /assigned more than once/);
+  assert.throws(() => projectRecentPlayCards(grouped, [{...card,statsSlugs:[...modes,modes[0]]}]), /assigned more than once/);
 
   // At JST midnight only earlier play dates are eligible; the UTC date is still December 5.
   const midCapture = '2026-12-05T15:00:00+00:00';
