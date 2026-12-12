@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 
 const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
+const homeUrl = 'https://chameleonjp.com/';
 const dist = new URL('../dist/', import.meta.url);
 const { games } = JSON.parse(await readFile(new URL('../catalog/games.json', import.meta.url), 'utf8'));
 const liveRows = games.filter(game => ['iroate', 'liquid_reversi'].includes(game.game_slug));
@@ -20,6 +21,7 @@ async function verifySponsor(browser, serve, phone) {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
+    if (url.href === homeUrl) return route.fulfill({ contentType: 'text/html', body: '<title>Chameleon JP</title>' });
     if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
     if (url.href === 'https://fixture.invalid/creative.js') {
       return route.fulfill({ contentType: 'application/javascript',
@@ -56,6 +58,9 @@ async function verifySponsor(browser, serve, phone) {
     return self.origin === 'null' && blocked(() => top.document) && blocked(() => localStorage.length);
   }), 'the ad must not be able to read the page or player storage');
   await slot.locator('iframe[title="Advertisement"]').waitFor({ timeout: 3000 });
+  const home = page.locator('#supporterList').getByRole('link', { name: 'Chameleon JP Home', exact: true });
+  assert.equal(await home.count(), 1);
+  assert.equal(await home.getAttribute('href'), homeUrl);
   for (const [w, h] of (phone ? [[402,874], [320,568], [390,844], [430,932], [874,402]] : [[1280,800], [728,600]])) {
     await page.setViewportSize({ width: w, height: h });
     await frame.scrollIntoViewIfNeeded();
@@ -70,6 +75,10 @@ async function verifySponsor(browser, serve, phone) {
     for (const id of ['diagnosis-banner-card', 'supporter-static-aruku']) {
       assert.ok((await page.locator('#' + id).boundingBox()).y >= box.y + height + 20);
     }
+    const lastCard = await page.locator('#supporter-static-aruku').boundingBox();
+    const link = await home.boundingBox();
+    assert.ok(link.y >= lastCard.y + lastCard.height && link.height >= 44);
+    assert.ok(link.x >= 0 && link.x + link.width <= w);
   }
   await page.setViewportSize({ width: width - 1, height: 568 });
   await frame.waitFor({ state: 'hidden', timeout: 3000 });
@@ -77,6 +86,9 @@ async function verifySponsor(browser, serve, phone) {
   await banner.waitFor({ timeout: 3000 });
   assert.deepEqual(errors, []);
   assert.deepEqual(requests, ['https://adm.shinobi.jp/s/' + tag]);
+  if (phone) await home.tap();
+  else await home.click();
+  await page.waitForURL(homeUrl, { timeout: 3000 });
   await page.close();
 }
 
@@ -196,6 +208,9 @@ for (const engine of [chromium, webkit]) {
     await blocked;
     await brokenPage.locator('#supporterAd').waitFor({ state: 'detached', timeout: 3000 });
     assert.equal(await brokenPage.locator('#supporterList > article a:visible').count(), 2);
+    const home = brokenPage.locator('#supporterList').getByRole('link', { name: 'カメレオンJPのホームへ' });
+    assert.ok(await home.isVisible());
+    assert.equal(await home.getAttribute('href'), homeUrl);
     const fallback = brokenPage.locator('#directoryFallback');
     await fallback.waitFor();
     assert.equal(await fallback.getAttribute('href'), 'games.html');

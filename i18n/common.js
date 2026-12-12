@@ -1,5 +1,6 @@
 // Site-localized UI strings. Column order: ja,en,es,pt-BR,zh-Hans,fr,de,ko,ru,it,zh-Hant,id,tr,vi,th.
 window.LabI18nRows = (window.LabI18nRows || []).concat([
+["カメレオンJPのホームへ","Chameleon JP Home","Inicio de Chameleon JP","Início do Chameleon JP","变色龙JP首页","Accueil de Chameleon JP","Chameleon JP Startseite","카멜레온 JP 홈","Главная страница Chameleon JP","Home di Chameleon JP","變色龍JP首頁","Beranda Chameleon JP","Chameleon JP Ana Sayfası","Trang chủ Chameleon JP","หน้าหลัก Chameleon JP"],
 ["広告","Advertisement","Publicidad","Publicidade","广告","Publicité","Werbung","광고","Реклама","Pubblicità","廣告","Iklan","Reklam","Quảng cáo","โฆษณา"],
 ["タッケウ", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu"],
 ["ハナビン", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin"],
