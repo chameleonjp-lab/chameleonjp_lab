@@ -26,3 +26,7 @@ node scripts/test-rotation-idb-list-browser.mjs
 部分受理後に開き直したタブでは、残り2件を削除する途中で2件目だけ書込み失敗にし、1件目と予約記録も元に戻るか検査する。解除後に同じ受理応答を再処理し、2件とも消せることを確認する。検証用にブラウザ内の書込みを打ち切る負例で、本番データは使わない。
 
 続報：実験場 #193 の未マージ固定版に、[リスト受付SQL](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/3e56036d1785598cea5092c12686731c45a2c9ba/docs/chameleonjp-lab/sql/legacy-start-receipt-list-v1.sql#L1-L22)を確認した。各開始IDを[同じ単件受付](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/3e56036d1785598cea5092c12686731c45a2c9ba/docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql#L11-L65)へ渡すため、この版では初回受理時の時刻が保存され、再送で受理済みの時刻を変えない。[日別・期間別読取](https://github.com/chameleonjp-lab/chameleonjp_lab/blob/3e56036d1785598cea5092c12686731c45a2c9ba/docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql#L49-L97)はその時刻を使う。本番に同じ版があるかは未確認。JSTの日付境界で同じ3開始を比較する隔離モデルでは、順次受理は前日1・翌日2、前日の一括受理は前日3・翌日0、オフラインで翌日に初めて一括受理は前日0・翌日3。前日受理済みで応答を失い翌日に再送しても前日3・翌日0。全条件で累計は3のまま。これはSQLを読んだうえでの時計モデルで、実DB計測ではない。受付時刻は60秒の受付制限にも使うため元日付で書き換えない。日付を明示する累計経路は別契約として扱う。
+
+### 固定SQLを使った追加検査
+
+#193の公開ブランチに入ったリスト受付と個別受付のSQLを、既存のローカルPGlite依存で実行する検査を加えた。未受理3件の一括受付が同じ受理時刻の3行になること、以前受理したと設定した3行に対する翌日相当の再送・順序逆転・同一ID重複で、3行と元のJST日付が変わらないことを検査する。保存日の固定は比較用に隔離DBの行だけを変更する。サーバー時計を仮の過去に変えた測定ではなく、本番やネットワークには接続しない。既存のブラウザ検査・版を維持する。

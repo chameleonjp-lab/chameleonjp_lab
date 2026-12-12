@@ -43,6 +43,16 @@ for (const file of files) {
 const stage = await mkdtemp(join(root, '.lab-pages-build-'));
 console.log(`Build staging retained on failure: ${stage}`);
 await mkdir(join(stage, 'i18n'));
+// Keep test data and operational scripts out of the Pages artifact.
+const transfer = new URL('./domain-transfer/', import.meta.url);
+if (!(await lstat(transfer)).isDirectory()) throw new Error('Unsafe transfer directory');
+await mkdir(join(stage, 'records'));
+const recordFiles = ['index.html', 'indexed.mjs', 'records.mjs', 'page.mjs', 'languages.mjs', 'style.css'];
+for (const name of recordFiles) {
+  const file = new URL(name, transfer);
+  if (!(await lstat(file)).isFile()) throw new Error('Unsafe transfer source: ' + name);
+  await copyFile(file, join(stage, 'records', name), constants.COPYFILE_EXCL);
+}
 for (const file of files) await copyFile(join(root, file), join(stage, file), constants.COPYFILE_EXCL);
 // Publication refreshes the guide from the same active records as the home page.
 if (process.env.LAB_REFRESH_GAME_GUIDE === '1') {
@@ -88,4 +98,4 @@ if (current) {
 }
 // If this fails, old output remains in its retained directory; no deletion/overwrite recovery.
 await rename(stage, destination);
-console.log(`Built ${files.length} runtime files for ${commit}`);
+console.log(`Built ${files.length + recordFiles.length} runtime files for ${commit}`);

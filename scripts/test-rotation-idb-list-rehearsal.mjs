@@ -186,3 +186,36 @@ test('receipt-day model: midnight changes the day split, not the lifetime count'
  assert.deepEqual(compare([offlineAfter]),{before:0,after:3,total:3});
  assert.deepEqual(compare([group,offlineAfter]),{before:3,after:0,total:3});
 });
+
+test('PostgreSQL: fresh group uses one receipt timestamp, lost ACK does not re-date the originals',async()=>{
+ const {PGlite}=await import('@electric-sql/pglite');
+ const {readFileSync}=await import('node:fs');
+ const db=await PGlite.create();
+ const keys=[id(101),id(102),id(103)];
+ const previous='2026-12-09T23:59:59+09:00';
+ try {
+  await db.exec(`create schema private; create role anon; create role authenticated;
+    create table public.games(game_slug text primary key,is_active boolean not null);
+    create function private.get_game_player_counts_v1(text) returns table(play_count int) language sql as 'select 0';
+    create table private.takkeu_guest_plays_v1(id int);
+    create table private.iroate_guest_plays_v1(id int);
+    create table private.ironarabe_guest_plays_v1(id int);`);
+  for(const name of ['lab-counted-starts-v1','legacy-start-receipt-list-v1']){
+   await db.exec(readFileSync(new URL('../docs/chameleonjp-lab/sql/'+name+'.sql',import.meta.url),'utf8'));
+  }
+  await db.exec(`insert into public.games values ('rotation_reversi',true);
+   insert into private.lab_counted_start_modes_v1(game_slug,legacy_play_count) values ('rotation_reversi',0);`);
+  const receive=async(ids)=>(await db.query('select public.lab_record_play_start_list_v1($1,$2::uuid[]) as reply',['rotation_reversi',ids])).rows[0].reply;
+  assert.deepEqual(await receive(keys),keys);
+  const first=(await db.query("select count(*)::int as total,count(distinct started_at)::int as receipt_stamps from private.lab_counted_starts_v1")).rows[0];
+  assert.deepEqual(first,{total:3,receipt_stamps:1});
+  // Fixture age represents IDs previously accepted before a Tokyo midnight.
+  // Only the test ages rows; the receiver uses its unchanged real SQL clock.
+  await db.query("update private.lab_counted_starts_v1 set started_at=$1::timestamptz",[previous]);
+  const before=(await db.query("select play_id, (started_at at time zone 'Asia/Tokyo')::date::text as jst_day from private.lab_counted_starts_v1 order by play_id")).rows;
+  assert.deepEqual(await receive([keys[2],keys[0],keys[1],keys[2]]),[keys[2],keys[0],keys[1]]);
+  const after=(await db.query("select play_id, (started_at at time zone 'Asia/Tokyo')::date::text as jst_day from private.lab_counted_starts_v1 order by play_id")).rows;
+  assert.deepEqual(before,keys.map(play_id=>({play_id,jst_day:'2026-12-09'})));
+  assert.deepEqual(after,before);
+ } finally {await db.close();}
+});
