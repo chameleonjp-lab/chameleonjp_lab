@@ -12,6 +12,8 @@
 
 ## 開発・運用資料
 
+[順位表の毎時配信とログの調査範囲](docs/chameleonjp-lab/ranking-pages-operations.md)
+
 このリポジトリは、カメレオンJPの実験場、詳細ランキング、Supabase連携、新規ゲーム登録の共通仕様を置く場所です。
 
 最終更新: 2026-08-29

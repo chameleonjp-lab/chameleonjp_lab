@@ -129,6 +129,7 @@ export function mountSongen3OnlineRanking(host, { gameUrl, request, share }) {
       : '記録はまだありません';
   }
 
+  let shown;
   async function loadBoard() {
     const current = ++requestToken;
     const tab = tabs[active];
@@ -137,8 +138,11 @@ export function mountSongen3OnlineRanking(host, { gameUrl, request, share }) {
     const prev = panel.querySelector('[data-prev]');
     const next = panel.querySelector('[data-next]');
     const retry = panel.querySelector('[data-retry]');
-    visibleRows = null;
-    panel.querySelector('ol').replaceChildren();
+    if (shown?.tab !== tab) {
+      shown = null;
+      visibleRows = null;
+      panel.querySelector('ol').replaceChildren();
+    }
     status.textContent = '読み込み中';
     prev.hidden = next.hidden = retry.hidden = true;
     try {
@@ -149,11 +153,15 @@ export function mountSongen3OnlineRanking(host, { gameUrl, request, share }) {
       }
       visibleRows = rows;
       renderRows();
-      next.hidden = rows.length <= PAGE_SIZE;
+      next.hidden = rows.length <= PAGE_SIZE && !rows[0]?.has_more;
+      shown = {page,tab,more:!next.hidden};
     } catch {
       if (current !== requestToken) return;
       status.textContent = '取得できませんでした';
       retry.hidden = false;
+      const failed = page;
+      if (shown) { page=shown.page; next.hidden=!shown.more; }
+      retry.onclick = () => { page=failed; loadBoard(); };
     }
     prev.hidden = page === 0;
   }
@@ -194,7 +202,7 @@ export function mountSongen3OnlineRanking(host, { gameUrl, request, share }) {
     const panel = panels[index];
     panel.querySelector('[data-prev]').addEventListener('click', () => { page -= 1; loadBoard(); });
     panel.querySelector('[data-next]').addEventListener('click', () => { page += 1; loadBoard(); });
-    panel.querySelector('[data-retry]').addEventListener('click', loadBoard);
+
   });
   byId('share').addEventListener('click', share);
   byId('stats-retry').addEventListener('click', loadStats);

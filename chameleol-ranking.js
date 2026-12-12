@@ -1,5 +1,5 @@
 // The production game's release file selects the same API used by its own screens.
-const releaseUrl = 'https://chameleonjp-lab.github.io/chameleol/release.json';
+const releaseUrl = (globalThis.location?.origin === "https://chameleonjp.com" ? 'https://chameleonjp.com/chameleol/release.json' : 'https://chameleonjp-lab.github.io/chameleol/release.json');
 const integer = (value, min, max = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(value) && value >= min && value <= max;
 const timeAttackMode = 'chameleol_time_attack';
@@ -250,7 +250,17 @@ export function createReader(fetchImpl = (...args) => fetch(...args)) {
     timeAttackAvailable, timeAttackSettings, timeAttackStats, timeAttackPage};
 }
 
-export const reader = createReader();
+// Continuations retain the public API version and its restart semantics.
+async function publicRead(url,init) {
+  if (typeof document === 'undefined' || !document.querySelector('meta[name="lab-public-statistics"]') ||
+      new URL(url).searchParams.has('after')) return fetch(url,init);
+  const pages = await (await import('./ranking-files.mjs?v=1')).special('chameleol');
+  const base = pages.release.rankingApi + '/';
+  const key = url === releaseUrl ? 'release' : url.startsWith(base) ? url.slice(base.length) : null;
+  if (!key || !Object.hasOwn(pages,key)) throw Error('Missing published Chameleol page');
+  return {ok:true,json:async()=>pages[key]};
+}
+export const reader = createReader(publicRead);
 
 export function renderRanking(container, table, append = false) {
   if (!append || table.restarted) container.replaceChildren();

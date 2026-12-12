@@ -16,7 +16,7 @@
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
   <script src="./i18n/common.js?v=20261120-15lang"></script>
-  <script src="./i18n/ranking.js?v=20261205-chinchiro-record"></script>
+  <script src="./i18n/ranking.js?v=20261212-boards"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=8a8e8cd5fe98"></script>
@@ -915,6 +915,7 @@
       ランキング用ライブラリを読み込めませんでした。ページは表示できますが、ランキングは表示できません。
     </section>
 
+    <p id="ranking-saved" role="status" data-lab-no-translate hidden></p>
     <section id="contentArea"></section>
   </main>
 
@@ -2670,6 +2671,14 @@
       ["https://chameleonjp.codeberg.page/emojihiroi/", "https://chameleonjp-lab.github.io/emojihiroi/"]
     ]);
 
+    // The catalog and share URLs stay on the current domain until cutover.
+    function playUrlForThisSite(url) {
+      const oldSite = "https://chameleonjp-lab.github.io";
+      const newSite = "https://chameleonjp.com";
+      if (globalThis.location?.origin !== newSite || typeof url !== "string" || !url.startsWith(oldSite + "/")) return url;
+      return newSite + url.slice(oldSite.length);
+    }
+
     function withVerifiedPlayUrl(game) {
       const original = game.url;
       const url = VERIFIED_PLAY_URL_MOVES.get(original);
@@ -2746,7 +2755,12 @@
       }
     }
 
+    const rankingFiles = () => import("./ranking-files.mjs?v=1");
     async function fetchGameRow(slug) {
+      if (publishedBoards) {
+        const {games} = await (await rankingFiles()).directory();
+        return games.find(game => game.game_slug === slug && game.is_active) ?? null;
+      }
       if (isKeyUnset) return null;
 
       const runSelect = (columns) => readDetailMetadata(() => supabaseClient
@@ -2866,7 +2880,7 @@
         scoreDecimals: Number(game.scoreDecimals || 0)
       };
 
-      if (game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
+      if (publishedBoards || game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
 
       try {
         const { data, error } = await readDetailMetadata(() => supabaseClient
@@ -3206,7 +3220,7 @@
           ${game.slug.startsWith("faitofuraito_") ? '<p class="ranking-sub" id="unregisteredPlayCount">名前未登録のプレイ回数を読み込み中です</p>' : ""}
 
           <div class="actions">
-            <a class="button link-callout" href="${escapeHtml(page.url)}">ゲームで遊ぶ</a>
+            <a class="button link-callout" href="${escapeHtml(playUrlForThisSite(page.url))}">ゲームで遊ぶ</a>
             <button class="button secondary" type="button" id="shareButton">シェア</button>
           </div>
 
@@ -3415,7 +3429,7 @@
         rows.textContent = "読み込み中";
         try {
           if (!rankingModule) {
-            const url = new URL("./chameleol-ranking.js?v=20261121-ta-all", window.location.href);
+            const url = new URL("./chameleol-ranking.js?v=20261212-ta-all", window.location.href);
             if (moduleAttempt) url.searchParams.set("retry", String(moduleAttempt));
             moduleAttempt++;
             rankingModule = await import(url.href);
@@ -3488,7 +3502,7 @@
       const playerCountEl = document.getElementById("playerCount");
 
       if (game.slug === "chameleol") {
-        const { reader, showRetry } = await import("./chameleol-ranking.js?v=20261121-ta-all");
+        const { reader, showRetry } = await import("./chameleol-ranking.js?v=20261212-ta-all");
         const participantsEl = document.getElementById("rankingParticipantCount");
         totalPlayCountEl.textContent = playerCountEl.textContent = participantsEl.textContent = "読み込み中";
         try {
@@ -3508,25 +3522,21 @@
           return null;
         }
       }
-      if (isKeyUnset) {
-        setDetailStatsComingSoon(token);
-        return null;
-      }
-
-      await waitForSupabaseSetup();
-
-      if (!supabaseClient) {
-        setDetailStatsComingSoon(token);
-        return null;
-      }
-
       try {
         const isFlight = game.slug.startsWith("faitofuraito_");
-        const { data, error } = await supabaseClient.rpc(
-          isFlight ? "get_faitofuraito_play_stats_v1" : "get_game_play_stats", {
-          p_game_slug: game.slug
-        });
-
+        let result;
+        if (publishedBoards) {
+          const entry = (await (await rankingFiles()).directory()).stats[game.slug];
+          if (!entry) throw Error("Missing game statistics");
+          result = {data:[entry]};
+        } else {
+          await waitForSupabaseSetup();
+          if (!supabaseClient || isKeyUnset) throw Error("Statistics unavailable");
+          result = await supabaseClient.rpc(isFlight ? "get_faitofuraito_play_stats_v1" : "get_game_play_stats", {
+            p_game_slug: game.slug
+          });
+        }
+        const {data,error} = result;
         if (error) throw error;
         if (token !== currentLoadToken) return;
 
@@ -3744,6 +3754,11 @@
       }
     }
 
+    const publishedBoards = Boolean(document.querySelector('meta[name="lab-public-statistics"]'));
+    async function readPublishedBoard(slug) {
+      return (await rankingFiles()).board(slug);
+    }
+
     function loadRankingPanel(container, game, tab, renderRows, stats, token) {
       const panel = container.parentElement;
       const pager = panel.querySelector("[data-ranking-pager]");
@@ -3757,13 +3772,36 @@
       let hasMore = false;
       let pending = false;
 
-      async function load(targetOffset) {
+      const firstPageSize = publishedBoards ? 100 : DETAIL_PAGE_SIZE;
+      let hasDisplayedRows = false;
+      let lastRevision = null;
+
+      async function load(targetOffset, refresh = false) {
+        const pageSize = targetOffset === 0 ? firstPageSize : DETAIL_PAGE_SIZE;
         if (pending || token !== currentLoadToken) return;
         pending = true;
         previous.disabled = next.disabled = true;
         retry.hidden = true;
         status.textContent = targetOffset === 0 && pager.hidden ? "" : "読み込み中";
         try {
+          if (publishedBoards && targetOffset === 0) {
+            const board = await readPublishedBoard(game.slug);
+            const saved = board?.tabs[tab];
+            if (refresh && lastRevision === board?.generated_at) { status.textContent = ""; return; }
+            if (token !== currentLoadToken) return;
+            if (Array.isArray(saved?.rows) && saved.rows.length <= pageSize && typeof saved.more === "boolean") {
+              container.innerHTML = renderRows(saved.rows, game, stats);
+              offset = 0;
+              hasMore = saved.more;
+              hasDisplayedRows = true;
+              lastRevision = board.generated_at;
+              pager.hidden = !hasMore;
+              pageLabel.textContent = "1ページ";
+              status.textContent = "";
+              return;
+            }
+            throw Error("Missing published ranking");
+          }
           await waitForSupabaseSetup();
           if (token !== currentLoadToken) return;
           if (!supabaseClient || isKeyUnset) throw new Error("Ranking client unavailable");
@@ -3771,22 +3809,28 @@
             p_game_slug: game.slug,
             p_tab: tab,
             p_offset: targetOffset,
-            p_limit: DETAIL_PAGE_SIZE + 1
+            p_limit: pageSize + 1
           }));
           if (token !== currentLoadToken) return;
           if (error) throw error;
-          if (!Array.isArray(data) || data.length > DETAIL_PAGE_SIZE + 1) throw new Error("Invalid ranking page");
+          if (!Array.isArray(data) || data.length > pageSize + 1) throw new Error("Invalid ranking page");
+          hasDisplayedRows = true;
           offset = targetOffset;
-          hasMore = data.length > DETAIL_PAGE_SIZE;
-          container.innerHTML = renderRows(data.slice(0, DETAIL_PAGE_SIZE), game, stats);
-          pageLabel.textContent = (offset / DETAIL_PAGE_SIZE + 1) + "ページ";
+          hasMore = data.length > pageSize;
+          container.innerHTML = renderRows(data.slice(0, pageSize), game, stats);
+          pageLabel.textContent = (offset === 0 ? 1 : 2 + (offset-firstPageSize) / DETAIL_PAGE_SIZE) + "ページ";
           pager.hidden = offset === 0 && !hasMore;
           status.textContent = "";
         } catch (error) {
           if (token !== currentLoadToken) return;
           console.error("ranking page load error:", game.slug, tab, error);
           failedOffset = targetOffset;
-          if (pager.hidden) container.replaceChildren();
+          if (error?.withdrawn) {
+            hasDisplayedRows = hasMore = false;
+            lastRevision = null;
+            pager.hidden = true;
+          }
+          if (!hasDisplayedRows && pager.hidden) container.replaceChildren();
           status.textContent = "ランキングを取得できませんでした。";
           retry.hidden = false;
         } finally {
@@ -3796,9 +3840,20 @@
         }
       }
 
-      previous.addEventListener("click", () => void load(offset - DETAIL_PAGE_SIZE));
-      next.addEventListener("click", () => void load(offset + DETAIL_PAGE_SIZE));
+      previous.addEventListener("click", () => void load(offset <= firstPageSize ? 0 : offset - DETAIL_PAGE_SIZE));
+      next.addEventListener("click", () => void load(offset === 0 ? firstPageSize : offset + DETAIL_PAGE_SIZE));
       retry.addEventListener("click", () => void load(failedOffset));
+      if (publishedBoards) {
+        let checking = false;
+        const timer = window.setInterval(async () => {
+          if (token !== currentLoadToken || !container.isConnected) { clearInterval(timer); return; }
+          if (document.hidden || container.closest("[hidden]") || offset !== 0 || pending || checking || !navigator.onLine) return;
+          checking = true;
+          try {
+            await load(0,true);
+          } catch { /* Keep the last successful board during a network outage. */ } finally { checking = false; }
+        }, 120000);
+      }
       return load(0);
     }
 
@@ -3812,7 +3867,7 @@
           { reader, renderRanking, showRetry },
           { createHallOfFameView }
         ] = await Promise.all([
-          import("./chameleol-ranking.js?v=20261121-ta-all"),
+          import("./chameleol-ranking.js?v=20261212-ta-all"),
           import("./chameleol-hof.js?v=20261128-park")
         ]);
         if (token !== currentLoadToken) return;
@@ -3865,6 +3920,20 @@
         await loadBest();
         return;
       }
+      if (publishedBoards) {
+        const panels = [
+          ["first",firstRankingEl,buildFirstRankingRows],
+          ["best",bestRankingEl,buildBestRankingRows],
+          ["plays",playsRankingEl,buildPlayCountRankingRows]
+        ];
+        for (const [tab,element,render] of panels) {
+          const button = document.getElementById(tab+"Tab");
+          const start = () => { if (token === currentLoadToken) void loadRankingPanel(element,game,tab,render,stats,token); };
+          if (button.getAttribute("aria-selected") === "true") start();
+          else button.addEventListener("click",start,{once:true});
+        }
+        return;
+      }
       await Promise.all([
         loadRankingPanel(firstRankingEl, game, "first", buildFirstRankingRows, stats, token),
         loadRankingPanel(bestRankingEl, game, "best", buildBestRankingRows, stats, token),
@@ -3902,7 +3971,10 @@
         if (token !== currentLoadToken) return;
 
         const rows = Array.isArray(data) ? data : [];
-        if (!rows.length) return;
+        if (!rows.length) {
+          if (publishedBoards) rankingEl.textContent = "まだ記録がありません";
+          return;
+        }
 
         rankingEl.innerHTML = isTakkeu ? buildTakkeuAbnormalRows(rows, game) : buildDisqualifiedRows(rows, game);
         sectionEl.hidden = false;
@@ -3938,10 +4010,27 @@
       const stats = await loadStats(hydratedGame, token);
       if (token !== currentLoadToken) return;
       loadRankings(hydratedGame, token, stats);
-      loadDisqualifiedEntries(hydratedGame, token);
+      if (!publishedBoards) {
+        void loadDisqualifiedEntries(hydratedGame, token);
+      } else if (!chameleol) {
+        // Moderation notes stay out of public files and local storage.
+        const section = document.getElementById("disqualifiedSection");
+        const show = document.createElement("button");
+        show.className = "button secondary";
+        show.textContent = "ランキング対象外の記録を見る";
+        show.addEventListener("click",async () => {
+          show.disabled = true;
+          await loadDisqualifiedEntries(hydratedGame,token);
+          if (token !== currentLoadToken) return;
+          if (supabaseClient) { show.remove(); section.hidden = false; }
+          else show.disabled = false;
+        });
+        section.before(show);
+      }
     }
 
     async function requestDedicatedRanking(name, args = {}) {
+      if (publishedBoards && !args.p_offset) return (await rankingFiles()).dedicated(name,args);
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
         method: "POST",
         headers: { apikey: getSupabasePublishableKey(), "content-type": "application/json" },
@@ -3972,8 +4061,8 @@
         pageLeadEl.textContent = page.description;
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261205-chinchiro-tabs");
-        mountChinchiroRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking, share: () => shareGame(page) });
+        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261212-boards");
+        mountChinchiroRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), request: requestDedicatedRanking, share: () => shareGame(page) });
         return;
       }
       if (gameSlug === "haken_no_santaclaus") {
@@ -3983,12 +4072,12 @@
         pageLeadEl.textContent = "自己ベスト";
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261205-santa-current");
-        mountSantaRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking });
+        const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261212-boards");
+        mountSantaRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), request: requestDedicatedRanking });
         const cover = new Image(1200, 600);
         cover.className = "summary-cover";
         cover.alt = "";
-        cover.src = new URL("og-image.jpg?v=b8827dde3cc4", page.url).href;
+        cover.src = new URL("og-image.jpg?v=b8827dde3cc4", playUrlForThisSite(page.url)).href;
         contentAreaEl.querySelector(".summary-card").prepend(cover);
         return;
       }
@@ -4000,9 +4089,10 @@
         pageLeadEl.textContent = page.description;
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountIkagettoRanking } = await import("./ikagetto-ranking.js?v=20261128-hall");
+        const { mountIkagettoRanking } = await import("./ikagetto-ranking.js?v=20261212-hall");
         mountIkagettoRanking(contentAreaEl, {
-          gameUrl: page.url,
+          gameUrl: playUrlForThisSite(page.url),
+          publicRequest: publishedBoards ? requestDedicatedRanking : null,
           apiUrl: SUPABASE_URL,
           apiKey: getSupabasePublishableKey(),
           share: () => shareGame(page)
@@ -4024,10 +4114,10 @@
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
         const mountRanking = isSongen3
-          ? (await import("./songen3-online-ranking.js?v=20261127-v2")).mountSongen3OnlineRanking
-          : (await import("./junglegym-ranking.js?v=20261126-medjed"))[isMedjed ? "mountMedjedRanking" : "mountJungleGymRanking"];
+          ? (await import("./songen3-online-ranking.js?v=20261212-pages")).mountSongen3OnlineRanking
+          : (await import("./junglegym-ranking.js?v=20261212-boards"))[isMedjed ? "mountMedjedRanking" : "mountJungleGymRanking"];
         mountRanking(contentAreaEl, {
-          gameUrl: page.url,
+          gameUrl: playUrlForThisSite(page.url),
           share: () => shareGame(page),
           request: requestDedicatedRanking
         });

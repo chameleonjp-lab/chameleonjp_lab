@@ -19,8 +19,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Read the three public totals
-        run: node scripts/publish-play-counts.mjs "$RUNNER_TEMP/play-counts.json"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build Pages and read the two prepared public documents
+        env:
+          LAB_PUBLISH_STATISTICS: '1'
+          LAB_LEGACY_COUNTS_OUTPUT: ${{ runner.temp }}/play-counts.json
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
       - name: Publish only the checked summary to the data branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,3 +52,26 @@ jobs:
           git add -- play-counts.json
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Refresh public play counts"
           git push origin HEAD:refs/heads/lab-public-counts
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: lab-pages-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Verify the published commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - name: Deploy hourly statistics
+        id: deployment
+        uses: actions/deploy-pages@v4
