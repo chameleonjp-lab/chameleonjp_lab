@@ -86,6 +86,64 @@ try {
   assert.deepEqual((await db.query('select * from public.lab_play_summary_v1()')).rows, [{
     ranked_players:0,total_plays:0,today_plays:0,last_7_plays:0,last_30_plays:0
   }]);
+
+  // Deterministic reproduction of the two independent Lab period calculations.
+  // Do not bend the legacy monthly API; give both 7/30 consumers a single row set.
+  await db.exec(`
+    begin;
+    set local time zone 'UTC';
+    insert into public.games values
+      ('chameleol',true),('liquid_reversi',true),('rotation_reversi',true),('inactive',false),('songen_wo_kakeyouka3',true);
+    insert into private.kamereoru_launches values
+      ('2026-11-12 17:00:00+09'),('2026-11-12 19:00:00+09'),('2026-11-12 23:59:59.999+09'),
+      ('2026-11-13 00:00:00+09'),('2026-12-05 23:59:59.999+09'),
+      ('2026-12-06 00:00:00+09'),('2026-12-12 16:59:59.999+09'),
+      ('2026-12-12 17:00:00+09');
+    insert into private.kamereoru_ta_launches values
+      ('2026-11-13 00:00:00+09'),('2026-12-06 00:00:00+09'),('2026-12-12 17:00:00+09');
+    insert into private.game_play_sessions values
+      ('liquid_reversi','p','00000000-0000-0000-0000-000000000001','2026-12-06 00:00:00+09'),
+      ('inactive','p',null,'2026-12-12 16:00:00+09'),
+      ('songen_wo_kakeyouka3','p',null,'2026-12-12 16:00:00+09');
+    insert into public.score_runs values
+      ('liquid_reversi','p','00000000-0000-0000-0000-000000000001','2026-12-07 00:00:00+09');
+  `);
+  const anchor = '2026-12-12T17:00:00+09:00';
+  const [rolled] = (await db.query(`
+    select sum(play_count)::int as n from lab_ranking_private.game_plays_between(
+      (($1::timestamptz at time zone 'Asia/Tokyo') - interval '1 month') at time zone 'Asia/Tokyo',
+      $1::timestamptz
+    )
+  `, [anchor])).rows;
+  assert.equal(rolled.n, 8, 'old rolling month includes three excluded rows and omits two TA rows');
+  // Mimic the public summary's prior independently prepared period fields.
+  const prior = { total_plays:955939, ranked_players:14594, today_plays:4415, last_7_plays:73106, last_30_plays:242066 };
+  const expected = {
+    summary:{...prior,last_7_plays:4,last_30_plays:7},
+    play_periods:[
+      {game_slug:'chameleol',last_7_plays:3,last_30_plays:6},
+      {game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1},
+    ],
+  };
+  assert.notEqual(expected.summary.last_30_plays, rolled.n);
+  await db.exec(await readSql('../docs/chameleonjp-lab/staged/jst-play-periods/periods.sql'));
+  assert.deepEqual((await db.query(`
+    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
+  `, [anchor, JSON.stringify(prior)])).rows[0].document, expected);
+  // Missing period counts are genuinely zero; no materialized lifetime deltas.
+  const [midnight] = (await db.query(`
+    select private.lab_recent_play_periods_rehearsal_v1('2026-12-06 00:00:00+09', $1::jsonb) as document
+  `, [JSON.stringify(prior)])).rows;
+  assert.deepEqual(midnight.document, {
+    summary:{...prior,last_7_plays:1,last_30_plays:6},
+    play_periods:[{game_slug:'chameleol',last_7_plays:1,last_30_plays:5}],
+  });
+  await db.exec('set local role anon');
+  assert.equal((await db.query(`
+    select has_function_privilege(current_user,
+       'private.lab_recent_play_periods_rehearsal_v1(timestamptz,jsonb)', 'execute') as allowed
+  `)).rows[0].allowed, false);
+  await db.exec('rollback');
   console.log('Play summary verified across all three Tokyo date boundaries, distinct ranked names, guest receipts and hidden games.');
   console.log('Monthly play totals verified across period boundaries, mode cutover, guest starts and overlapping sources.');
 } finally {await db.close();}
