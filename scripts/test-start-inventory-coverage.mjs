@@ -234,3 +234,65 @@ test('representative table matches the catalog, exact recorded run links, and su
  }
  assert.ok(md.includes('成功実行あり'+counts.successful_run_present+'、失敗・保留'+counts.failure_or_hold+'、実行中'+counts.in_progress));
 });
+
+
+const currentRosterFixture = 'scripts/fixtures/public-start-roster-20261213.json';
+const afterArchive = {
+ kakomare:'kakomare', masumen:'masumen', saisupi:'saisupi',
+ hanabin:'hanabin', takkeu:'takkeu', rotation_reversi:'rotation_reversi', porch_pirate:'porch_pirate'
+};
+const publicRouteByRepo = {
+  toraniyasashiku:'torani_yasashiku', himatubushi:'nayuta_no_himatsubushi',
+  suitekicatch:'suiteki_catch', jouzunikakerukana:'jouzuni_kakerukana',
+  juuden_ga:'juden_ga', maketara_omaenoseidakara:'maketara_omae_no_sei_dakara',
+  kodomodemo_toketyau:'kodomo_demo_tokechau', torebaiinoyo:'toreba_iinoyo',
+  matigaimikke:'machigai_mikke', medjedshin_ha_mamotteru:'Medjedshin_ha_mamotteru'
+};
+function verifyPublicRoster(snapshot, archived) {
+ assert.equal(snapshot.observedSource,'https://chameleonjp.com/chameleonjp_lab/public-stats.json');
+ assert.equal(new Date(snapshot.generatedAt).toISOString(),snapshot.generatedAt);
+ assert.match(snapshot.sourceSha256,/^[a-f0-9]{64}$/);
+ const expected = new Map(archived);
+ for (const [key,repo] of Object.entries(afterArchive)) {
+   assert.ok(!expected.has(key),'supplement no longer distinct: '+key);
+   expected.set(key,repo);
+ }
+ const published = new Map();
+ for (const {key,path,active} of snapshot.rows) {
+   assert.equal(active,true,'fixture contains an inactive row: '+key);
+   assert.ok(expected.has(key),'no expected mapping: '+key);
+   const repo=expected.get(key);
+   assert.equal(path,'/'+(publicRouteByRepo[repo]??repo)+'/','repository path mismatch: '+key);
+   assert.ok(!published.has(key),'duplicate published key: '+key);
+   published.set(key,repo);
+ }
+ assert.deepEqual([...published.keys()].sort(),[...expected.keys()].sort(),'published keys missing from audit');
+ assert.deepEqual([...snapshot.statsKeys].sort(),[...published.keys()].sort(),'stats keys differ from published keys');
+ return {titles:new Set(published.values()).size,keys:published.size};
+}
+test('fixed public snapshot covers newer counted sites without changing archived gates',async()=>{
+ const [archive,snapshot] = await Promise.all([
+   read('docs/chameleonjp-lab/27_start_batch_title_inventory.md'),
+   read(currentRosterFixture).then(JSON.parse)
+ ]);
+ const archived=archive.split('\n').flatMap(line=>{
+   const row=/^\| (.+?) \| \[([^\]]+)\]\(https:\/\/github\.com\/chameleonjp-lab\/([^/)]+)\) \| ([^|]+) \|([^|]+)\|$/.exec(line);
+   return row?[...row[4].matchAll(/`([a-z0-9_]+)`/g)].map(x=>[x[1],row[3]]):[];
+ });
+ assert.equal(archived.length,new Set(archived.map(([key])=>key)).size);
+ assert.deepEqual(verifyPublicRoster(snapshot,archived),{titles:55,keys:61});
+ for (const key of ['rotation_reversi','porch_pirate']) {
+   const lost=structuredClone(snapshot);
+   lost.rows=lost.rows.filter(row=>row.key!==key);
+   lost.statsKeys=lost.statsKeys.filter(x=>x!==key);
+   assert.throws(()=>verifyPublicRoster(lost,archived),/published keys missing/);
+ }
+ const duplicate=structuredClone(snapshot);
+ duplicate.rows.push(duplicate.rows[0]);
+ assert.throws(()=>verifyPublicRoster(duplicate,archived),/duplicate published key/);
+ const wrongRoute=structuredClone(snapshot);
+ wrongRoute.rows.find(x=>x.key==='sabasaba_endless').path='/hanabin/';
+ assert.throws(()=>verifyPublicRoster(wrongRoute,archived),/repository path mismatch/);
+ const noStats=structuredClone(snapshot);noStats.statsKeys.pop();
+ assert.throws(()=>verifyPublicRoster(noStats,archived),/stats keys differ/);
+});
