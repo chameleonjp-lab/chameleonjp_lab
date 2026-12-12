@@ -17,6 +17,19 @@ python3 scripts/domain-transfer/check-links.py records-before
 python3 scripts/domain-transfer/check-links.py before --check-sharing
 ```
 
+## 各作品の検索用・共有用のアドレスを準備する
+
+各作品に公開先を選ぶ設定があれば、それを使って生成します。例として、カメレオるの動作用の設定は `KAMEREORU_PUBLIC_URL` です。設定のない作品で公開用の HTML に旧アドレスが残る場合は、次の方法で比較用のコピーを作れます。入力には最新の公開候補を使います。
+
+```sh
+python3 scripts/domain-transfer/test-prepare-page.py
+python3 scripts/domain-transfer/prepare-page.py to-new porch_pirate index.html new.html
+python3 scripts/domain-transfer/prepare-page.py to-old porch_pirate new.html restored.html
+cmp index.html restored.html
+```
+
+既存のファイルは上書きしません。HTML の先頭にある検索用 URL、共有用 URL、紹介画像のアドレスだけを変更します。別作品のアドレスや必須項目の欠落を見つけたときは停止します。動作用の設定、ゲーム内のリンクや共有文、サイトマップ、通信先は変更しません。結果は各作品の公開手順で検査し、新しい接続先が有効になってから反映します。コピー作成だけでは公開されず、個別の公開処理が元の設定のままだと次回更新で旧 URL に戻ります。
+
 ## 本人が切り替えを決めた後
 
 [GitHub の手順](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)に従い、アカウントの入口サイトで先に独自ドメインを指定し、次に Cloudflare で接続します。所有確認用の TXT は残します。[入口の設定は原則ほかの公開作品にも及びます](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages)。1作品だけ試すためには使えません。証明書、暗号化、www からの転送、入口と実験場を確認します。
