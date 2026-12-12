@@ -1,3 +1,4 @@
+import { publishedOrigin } from './expected-public-origin.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -50,7 +51,7 @@ try {
   await compose.click();
   const popup = await popupPromise;
   await popup.waitForURL('https://twitter.com/intent/tweet?**');
-  assert.equal(new URL(popup.url()).searchParams.get('url'), 'https://chameleonjp-lab.github.io/haken_no_santaclaus/');
+  assert.equal(new URL(popup.url()).searchParams.get('url'), publishedOrigin + '/haken_no_santaclaus/');
   await popup.close();
   assert.equal(await page.title(), 'Santa on Shift · Leaderboard');
   assert.equal(new URL(await page.locator('#jungle-play').getAttribute('href')).searchParams.get('lang'), 'en');

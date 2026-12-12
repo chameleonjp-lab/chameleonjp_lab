@@ -1,3 +1,4 @@
+import { publishedOrigin } from './expected-public-origin.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
@@ -118,12 +119,12 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await card.getByRole('link', { name: 'Play', exact: true }).getAttribute('href'), game.game_url);
     const share = card.locator('[data-share=ikagetto]');
     await share.click();
-    assert.equal(await page.evaluate(() => window.sharedText), `Catch a big squid and show it off\n#イカゲット\n${game.game_url}`);
+    assert.equal(await page.evaluate(() => window.sharedText), `Catch a big squid and show it off\n#イカゲット\n${publishedOrigin}/ikagetto/`);
     await card.locator('.dialog-close').click();
     await page.locator('#labLanguageSelect').selectOption('ja');
     await card.locator('[data-accordion]').click();
     await share.click();
-    assert.equal(await page.evaluate(() => window.sharedText), `大きいイカを釣って自慢しよう\n#イカゲット\n${game.game_url}`);
+    assert.equal(await page.evaluate(() => window.sharedText), `大きいイカを釣って自慢しよう\n#イカゲット\n${publishedOrigin}/ikagetto/`);
     await card.locator('.dialog-close').click();
     await page.locator('#labLanguageSelect').selectOption('en');
     await toggle.click();

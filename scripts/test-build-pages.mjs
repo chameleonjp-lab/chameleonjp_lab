@@ -1,3 +1,4 @@
+import './domain-transfer/test-release.mjs';
 import './test-public-origin.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rename, symlink, lstat } from 'node:fs/promises';
@@ -23,8 +24,8 @@ async function fixture(t) {
   for (const file of files) await writeFile(join(root, file), `fixture:${file}`, { flag: 'wx' });
   return root;
 }
-const build = (root, commit = sha, preload, refresh = '0') => spawnSync(process.execPath, [...(preload ? ['--import', preload] : []), script], {
-  cwd: root, env: { ...process.env, GITHUB_SHA: commit, LAB_REFRESH_GAME_GUIDE: refresh }, encoding: 'utf8', timeout: 15000
+const build = (root, commit = sha, preload, refresh = '0', origin) => spawnSync(process.execPath, [...(preload ? ['--import', preload] : []), script], {
+  cwd: root, env: { ...process.env, GITHUB_SHA: commit, LAB_REFRESH_GAME_GUIDE: refresh, LAB_PUBLIC_ORIGIN: origin }, encoding: 'utf8', timeout: 15000
 });
 async function oldOutput(root) {
   await mkdir(join(root, 'dist'));
@@ -67,6 +68,23 @@ test('fresh output builds without a previous-output backup', async t => {
   assert.equal(run.status, 0, run.stderr);
   await verify(root);
   assert.deepEqual(await retained(root), []);
+});
+
+test('the deployment build switches actual share and search URLs and can return to the default', async t => {
+  const root = await fixture(t);
+  const pages = ['index.html', 'games.html', 'terms.html', 'inubo-ranking.html', 'ranking.html', 'sitemap.xml'];
+  for (const file of pages) await writeFile(join(root, file), await readFile(new URL('../' + file, import.meta.url)));
+  for (const origin of ['https://chameleonjp.com', undefined]) {
+    const result = build(root, sha, undefined, '0', origin);
+    assert.equal(result.status, 0, result.stderr);
+    const expected = origin ?? 'https://chameleonjp-lab.github.io';
+    const output = file => readFile(join(root, 'dist', file), 'utf8');
+    for (const file of ['index.html', 'ranking.html']) {
+      assert.ok((await output(file)).includes('const PUBLIC_GAME_ORIGIN = "' + expected + '"'), file);
+    }
+    assert.ok((await output('games.html')).includes('rel="canonical" href="' + expected + '/chameleonjp_lab/games.html"'));
+    assert.ok((await output('sitemap.xml')).includes('<loc>' + expected + '/chameleonjp_lab/</loc>'));
+  }
 });
 
 test('two catalog timeouts publish the checked-in guide with the current release', async t => {
