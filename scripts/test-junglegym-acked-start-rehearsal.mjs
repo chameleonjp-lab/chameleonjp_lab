@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
 import { deliverJungleLegacy } from './fixtures/junglegym-acked-start-rehearsal.mjs';
 
 const modeList=['normal','hard','oni_hard'];
@@ -96,4 +98,55 @@ test('invalid result is refused before any RPC', async()=>{
   for(const bogus of [0,1001,NaN,null])
     assert.equal(await deliverJungleLegacy(a.ports,r,bogus),false);
   assert.deepEqual(a.calls,[]);
+});
+
+test('inherited/defaulted fields are not a committed identity proof', async()=>{
+  const a=fixture(),r=run();
+  await deliverJungleLegacy(a.ports,r);
+  const inherited=Object.create(a.proofs.get(r.p_run_id));
+  a.ports.read=async()=>inherited;
+  a.calls.length=0;
+  assert.equal(await deliverJungleLegacy(a.ports,r,75),true);
+  assert.deepEqual(a.calls.map(x=>x[0]),['start','finish']);
+});
+
+test('checked-in PostgreSQL accepts a valid replay and never overwrites a conflicting result', async()=>{
+  const db=await PGlite.create();
+  try{
+    await db.exec('create role anon; create role authenticated;');
+    const text=await readFile(new URL('../docs/chameleonjp-lab/sql/junglegym-ranking-v1.sql',import.meta.url),'utf8');
+    const marker=text.indexOf('lock table public.games');
+    assert.ok(marker>0);
+    await db.exec(text.slice(0,marker)+'commit;');
+    const sql=async(q,p)=>(await db.query(q,p)).rows[0]?.accepted;
+    const proofs=new Map(), requests=[];
+    const ports={
+      lock:async(_,fn)=>fn(),
+      read:async(id)=>proofs.get(id),
+      write:async(id,p)=>proofs.set(id,structuredClone(p)),
+      start:async r=>{
+        requests.push('start');
+        return sql('select public.junglegym_start_v1($1,$2,$3,$4) accepted',
+          [r.p_run_id,r.p_player_key,r.p_mode,r.p_display_name]);
+      },
+      finish:async(r,s)=>{
+        requests.push('finish');
+        return sql('select public.junglegym_finish_v1($1,$2,$3) accepted',[r.p_run_id,r.p_player_key,s]);
+      },
+    };
+    for(const [i,mode] of modeList.entries()){
+      const r={...run(mode),p_run_id:'00000000-0000-4000-8000-00000000001'+i};
+      assert.equal(await deliverJungleLegacy(ports,r,50),true);
+      requests.length=0;
+      assert.equal(await deliverJungleLegacy(ports,r,50),true);
+      assert.deepEqual(requests,['finish']);
+      requests.length=0;
+      assert.equal(await deliverJungleLegacy(ports,r,51),false);
+      assert.deepEqual(requests,['finish','start','finish']);
+      const actual=(await db.query(
+        'select score,mode from jungle_gym_ranking.runs where run_id=$1',[r.p_run_id])).rows[0];
+      assert.deepEqual(actual,{score:50,mode});
+    }
+    assert.deepEqual((await db.query('select count(*)::int as n from jungle_gym_ranking.runs')).rows,[{n:3}]);
+  }finally{await db.close();}
 });

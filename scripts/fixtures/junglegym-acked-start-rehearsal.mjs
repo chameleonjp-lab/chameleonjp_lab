@@ -10,8 +10,8 @@ function identity(run){
   return {p_run_id:run.p_run_id.toLowerCase(),p_player_key:run.p_player_key.toLowerCase(),
     p_mode:run.p_mode,p_display_name:name};
 }
-const same=(saved,run)=>saved?.accepted===true&&
-  Object.entries(run).every(([key,value])=>saved[key]===value);
+const same=(saved,run)=>saved && Object.hasOwn(saved,'accepted') && saved.accepted===true &&
+  Object.entries(run).every(([key,value])=>Object.hasOwn(saved,key)&&saved[key]===value);
 
 export async function deliverJungleLegacy(ports,value, score){
   const run=identity(value);
