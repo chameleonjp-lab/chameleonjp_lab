@@ -31,7 +31,9 @@ async function oldOutput(root) {
   await writeFile(join(root, 'dist/stale.js'), 'old build', { flag: 'wx' });
 }
 async function verify(root, commit = sha) {
-  assert.deepEqual((await readdir(join(root, 'dist'))).sort(), [...rootFiles, 'i18n', '.nojekyll', 'release.json'].sort());
+  assert.deepEqual((await readdir(join(root, 'dist', 'records'))).sort(),
+    ['index.html', 'indexed.mjs', 'languages.mjs', 'page.mjs', 'records.mjs', 'style.css']);
+  assert.deepEqual((await readdir(join(root, 'dist'))).sort(), [...rootFiles, 'i18n', 'records', '.nojekyll', 'release.json'].sort());
   // Operator tools remain outside the released ranking artifact.
   assert.ok(!(await readdir(join(root, 'dist'))).some(name => name.startsWith('ranking-archive')));
   for (const file of files) assert.equal(await readFile(join(root, 'dist', file), 'utf8'), `fixture:${file}`);
@@ -199,7 +201,7 @@ syncBuiltinESMExports();`, { flag: 'wx' });
   assert.equal(await readFile(join(root, backups[0], 'dist/stale.js'), 'utf8'), 'old build');
   const stages = (await readdir(root)).filter(n => n.startsWith('.lab-pages-build-'));
   assert.equal(stages.length, 1);
-  assert.deepEqual((await readdir(join(root, stages[0]))).sort(), [...rootFiles, 'i18n', '.nojekyll', 'release.json'].sort());
+  assert.deepEqual((await readdir(join(root, stages[0]))).sort(), [...rootFiles, 'i18n', 'records', '.nojekyll', 'release.json'].sort());
 });
 
 test('static directory follows active modes, moved URLs and escaped catalog text', async () => {
