@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const origin='https://chameleonjp-lab.github.io';
+const clock0=Date.parse('2026-12-10T14:59:59Z');
+const uuid='176f5e27-8899-4b57-9b8b-7a59e4da951d';
+const slug='rotation_reversi';
+const retryKey='chameleonjp-lab:play-start-legacy-retry:v2';
+const retained='chameleonjp-lab:play-start-retained:v2:'+uuid;
+const marker='      const copied=primaryMatches(row)||(save(keep,batch,false)&&primaryMatches(row));';
+const source=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
+const journal=await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
+const pathAnchor=/^const path = .*;$/m;
+assert.equal(source.split(marker).length,2);
+assert.match(source,pathAnchor);
+const guard=`      if(!batch && retry?.due>Date.now()){
+        delayLegacy(Math.max(retry.due,legacyCooldown.due),Math.max(retry.attempts||0,legacyCooldown.attempts||0));
+        let storedFloor;
+        try{storedFloor=JSON.parse(localStorage.getItem(retryKey)||'null')?.due;}catch{}
+        if(!Number.isSafeInteger(storedFloor)||storedFloor<retry.due){
+          legacy.set(row.id,keep);journalLegacy.add(row.id);wake=true;continue;
+        }
+      }`;
+const engine=process.argv.includes('--webkit')?webkit:chromium;
+const b=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{}); 
+try {
+ for(const [guarded,denyRetry] of [[false,false],[true,false],[true,true]]){
+  const c=await b.newContext({serviceWorkers:'block'});
+  try {
+   const ids=new Set(),calls=[],unexpected=[];
+   await c.routeWebSocket('**/*',s=>s.close());
+   await c.route('**/*',async r=>{
+    const req=r.request(),u=new URL(req.url());
+    if(u.origin!==origin){unexpected.push(u.origin);return r.abort();}
+    if(u.pathname==='/fixture.html')return r.fulfill({contentType:'text/html',body:
+      '<script type="module">import {recordPlayStart,fixtureRecover} from "/play-start.js";window.fixture={recordPlayStart,fixtureRecover};</script>'});
+    if(u.pathname==='/play-start.js'){
+     const src=guarded?source.replace(marker,guard+'\n'+marker):source;
+     return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\n'});
+    }
+    if(u.pathname==='/play-start-backup.mjs')return r.fulfill({contentType:'text/javascript',body:journal});
+    if(u.pathname==='/fixture/lab_record_play_start_list_v1'&&req.method()==='POST'){
+     const input=req.postDataJSON();
+     calls.push(input);
+     for(const id of input.p_play_ids)ids.add(id);
+     // Receiver accepts the first request, but the sender loses the response.
+     if(calls.length===1)return r.abort();
+     return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(input.p_play_ids)});
+    }
+    unexpected.push(u.pathname);
+    return r.abort();
+   });
+   await c.addInitScript(({clock0,retryKey,denyRetry})=>{
+    const reopen=new URL(location.href).searchParams.get('reopen');
+    window.clock=clock0;
+    window.network=false;
+    Date.now=()=>window.clock;
+    Math.random=()=>0.5;
+    Object.defineProperty(navigator,'onLine',{get:()=>window.network});
+    const native=Storage.prototype.setItem;
+    window.denyAll=!reopen;
+    Storage.prototype.setItem=function(key,value){
+     if(window.denyAll||(denyRetry&&key===retryKey))throw new DOMException('isolated quota','QuotaExceededError');
+     return native.call(this,key,value);
+    };
+   },{clock0,retryKey,denyRetry});
+   const open=async(reopen=false)=>{
+    const page=await c.newPage();
+    await page.goto(origin+'/fixture.html'+(reopen?'?reopen=1':''));
+    await page.waitForFunction(()=>Boolean(window.fixture),{},{timeout:6000});
+    return page;
+   };
+   const goOnline=(page,clock)=>page.evaluate(t=>{
+    window.clock=t;window.network=true;window.dispatchEvent(new Event('online'));
+   },clock);
+   const p=await open();
+   assert.equal(await p.evaluate(({slug,uuid,clock0})=>window.fixture.recordPlayStart.durable(slug,{id:uuid,startedAt:clock0,legacyOwned:true}),{slug,uuid,clock0}),true);
+   await goOnline(p,clock0+60_000);
+   await p.waitForFunction(async()=>((await (await import('/play-start-backup.mjs')).readLegacyRetry())?.attempts??0)>0,{},{timeout:9000});
+   const {due}=await p.evaluate(async()=>(await import('/play-start-backup.mjs')).readLegacyRetry());
+   assert.equal(calls.length,1);
+   assert.ok(due>clock0+60_000);
+   const transfer=await p.evaluate(async({retained,retryKey})=>{
+    window.network=false;window.denyAll=false;
+    await window.fixture.fixtureRecover();
+    return {floor:JSON.parse(localStorage.getItem(retryKey)||'null')?.due??null,
+     primary:!!localStorage.getItem(retained),rows:(await (await import('/play-start-backup.mjs')).listFallback()).length};
+   },{retained,retryKey});
+   assert.deepEqual(transfer,{floor:guarded&&!denyRetry?due:null,primary:!(guarded&&denyRetry),rows:guarded&&denyRetry?1:0});
+   await p.close();
+   const reopened=await open(true);
+   await goOnline(reopened,due-1);
+   if(guarded){
+    // Pass an event-loop window and a second lifecycle cue, then verify no early attempt.
+    await reopened.evaluate(async()=>{await window.fixture.fixtureRecover();window.dispatchEvent(new Event('pagehide'));});
+    await reopened.waitForTimeout(150);
+    assert.equal(calls.length,1,'still too early, so no second attempt');
+    await goOnline(reopened,due);
+   }
+   await reopened.waitForFunction(async({retained,uuid})=>{
+    return !localStorage.getItem(retained)&&!(await (await import('/play-start-backup.mjs')).listFallback()).some(r=>r.id===uuid);
+   },{retained,uuid},{timeout:9000});
+   assert.deepEqual(calls,Array.from({length:2},()=>({p_game_slug:slug,p_play_ids:[uuid]})));
+   assert.equal(ids.size,1);
+   assert.deepEqual(unexpected,[]);
+   console.log(engine.name()+': '+(!guarded?'baseline retries early':denyRetry?'retain native journal until its floor expires':'copy verified floor before handoff')+'; two attempts, one isolated ID, cleared after verified ACK');
+  } finally {await c.close();}
+ }
+} finally {await b.close();}
