@@ -1,3 +1,4 @@
+import './domain-transfer/test-release.mjs';
 import './test-public-origin.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rename, symlink, lstat } from 'node:fs/promises';

@@ -188,6 +188,38 @@ async function verify(engine) {
     await page.locator('#report').getByText(`✓ ${records.length}`).waitFor();
     assert.deepEqual(await read(page), seed);
     assert(await action.isDisabled());
+    const report = page.locator('#report');
+    async function compare(buffer, expected) {
+      await page.locator('#copy').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer });
+      await report.getByText(expected).waitFor({ timeout: 4000 });
+      const text = await report.textContent();
+      assert(!text.includes('private-'));
+      return text;
+    }
+    // A readable file may be stale, incomplete by choice, or impossible to compare.
+    await fill(page, { [first]: JSON.stringify(changed) });
+    const outdated = await compare(file, /現在の記録と違います/);
+    assert(outdated.includes('カコマレ'));
+    assert(!outdated.startsWith('✓'));
+    assert.equal((await read(page))[first], JSON.stringify(changed));
+    await fill(page, { [first]: seed[first] });
+    const packet = JSON.parse(file.toString());
+    packet.entries = packet.entries.filter(r => r.id === 'porch-pirate');
+    const subset = await compare(Buffer.from(JSON.stringify(packet)), /ファイルに含まれない記録/);
+    assert(subset.includes('置き配トラップ'));
+    assert(subset.includes('カコマレ'));
+    await page.setViewportSize({ width: 320, height: 568 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize(narrow);
+    assert(!subset.startsWith('✓'));
+    await fill(page, { [first]: 'unreadable' });
+    const unknown = await compare(file, /照合できません/);
+    assert(!unknown.startsWith('✓'));
+    assert.equal((await read(page))[first], 'unreadable');
+    await fill(page, { [first]: seed[first] });
+    await compare(file, /現在の記録と一致/);
+    assert.deepEqual(await read(page), seed);
+    assert(await action.isDisabled());
     await page.locator('#copy').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: returning });
     await page.locator('#report').getByText(/読み込めません/).waitFor();
     // Use the two v1 database layouts with synthetic identities that must never leave the browser.
@@ -224,6 +256,14 @@ async function verify(engine) {
     const withDb = await download();
     assert.equal(decode(withDb.toString()).length, records.length + 4);
     assert(!withDb.toString().includes('private-'));
+    await page.locator('#check').click();
+    const incomplete = await compare(file, /ファイルに含まれない記録/);
+    assert(incomplete.includes('カメレオる'));
+    const complete = await compare(withDb, /現在の記録と一致/);
+    assert(complete.startsWith('✓ ' + (records.length + 4)));
+    await download();
+    assert.equal(await report.textContent(), '');
+    assert.deepEqual(await read(page), seed);
     await page.goto(target + path);
     await upload(withDb);
     await inputs.first().waitFor();

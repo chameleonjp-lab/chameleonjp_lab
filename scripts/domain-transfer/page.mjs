@@ -140,6 +140,30 @@ function render() {
   el('scan').hidden = !exporting;
   el('upload').hidden = exporting;
 }
+// A successful decode alone says nothing about progress made after a download.
+// Only compare the allowlisted data. Do not read queues or write to storage.
+async function compareFile(entries) {
+  const title = entry => titleFor(describe(entry).title);
+  const details = entries.map(entry => title(entry) + ' · ' + detailFor(entry));
+  const extra = await lookup();
+  const local = collect(localStorage);
+  const current = new Map([...local.entries, ...extra.entries].map(row => [row.id, row]));
+  const missing = new Set([...local.skipped, ...extra.skipped].map(titleFor));
+  const different = [];
+  for (const entry of entries) {
+    const saved = current.get(entry.id);
+    if (!saved) missing.add(title(entry));
+    else if (JSON.stringify(saved.data) !== JSON.stringify(entry.data)) different.push(title(entry));
+    current.delete(entry.id);
+  }
+  const warnings = [];
+  if (missing.size) warnings.push('⚠ ' + language.unverified, ...missing);
+  if (different.length) warnings.push('⚠ ' + language.different, ...different);
+  if (current.size) warnings.push(language.omitted + ' (' + current.size + ')', ...[...current.values()].map(title));
+  if (!warnings.length) return ['✓ ' + entries.length + ' · ' + language.match, ...details].join('\n');
+  return [...warnings, '', language.check + ' (' + entries.length + ')', ...details].join('\n');
+}
+
 function init() {
   if (window.top !== window.self || (!old && location.origin !== target)) return;
   const lang = el('lang');
@@ -169,6 +193,12 @@ function init() {
     }
   };
   let reading = 0;
+  // Never keep a previous check mark next to a fresh download or a later tab update.
+  function clearComparison() {
+    reading++;
+    el('report').textContent = '';
+  }
+  window.addEventListener('storage', clearComparison);
   el('copy').onchange = async (event) => {
     const file = event.target.files[0];
     const current = revision;
@@ -181,8 +211,8 @@ function init() {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
       const entries = decode(text, location.origin);
       if (current !== revision || token !== reading) return;
-      el('report').textContent = ['✓ ' + entries.length, ...entries.map((entry) =>
-        titleFor(describe(entry).title) + ' · ' + detailFor(entry))].join('\n');
+      const report = await compareFile(entries);
+      if (current === revision && token === reading) el('report').textContent = report;
     } catch {
       if (current === revision && token === reading) el('report').textContent = language.error;
     }
@@ -210,8 +240,10 @@ function init() {
     const fields = [lang, ...document.querySelectorAll('input:not(:disabled),button:not(:disabled)')];
     for (const node of fields) node.disabled = true;
     try {
-      if (exporting) await download(entries);
-      else await apply(entries);
+      if (exporting) {
+        clearComparison();
+        await download(entries);
+      } else await apply(entries);
     } catch {
       reset();
       message.textContent = language.error;

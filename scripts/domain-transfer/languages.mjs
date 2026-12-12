@@ -26,6 +26,26 @@ export function resolve(code) {
   return languages.find((l) => l.code.split('-')[0] === code?.split('-')[0]) || languages[1];
 }
 
+// Compare the file with this browser's transferable records at read time.
+const comparison = [
+  ['現在の記録と一致しました', '現在の記録と違います。最新の記録を残すには、もう一度保存してください。', 'この端末では照合できません。元のファイルを残してください。', 'ファイルに含まれない記録'],
+  ['Matches current records', 'Records differ. Save again to keep the latest.', 'Cannot compare here. Keep the original file.', 'Records not in the file'],
+  ['Coincide con los datos actuales', 'Hay diferencias. Guarda de nuevo los datos actuales.', 'No se puede comparar aquí. Conserva el archivo original.', 'Datos fuera del archivo'],
+  ['Corresponde aos dados atuais', 'Há diferenças. Salve de novo os dados atuais.', 'Não foi possível comparar aqui. Guarde o original.', 'Dados fora do arquivo'],
+  ['与当前记录一致', '记录有差异，请重新保存最新记录。', '无法在这里核对，请保留原文件。', '文件未包含的记录'],
+  ['Correspond aux données actuelles', 'Des données diffèrent. Enregistrez à nouveau.', 'Comparaison impossible ici. Gardez le fichier original.', 'Données absentes du fichier'],
+  ['Entspricht den aktuellen Daten', 'Abweichungen gefunden. Aktuelle Daten erneut speichern.', 'Vergleich hier nicht möglich. Originaldatei behalten.', 'Nicht in der Datei enthalten'],
+  ['현재 기록과 일치합니다', '기록이 다릅니다. 최신 기록을 다시 저장하세요.', '여기서는 비교할 수 없습니다. 원본 파일을 보관하세요.', '파일에 없는 기록'],
+  ['Совпадает с текущими данными', 'Есть отличия. Сохраните текущие данные ещё раз.', 'Сравнение недоступно. Сохраните исходный файл.', 'Данные вне файла'],
+  ['Corrisponde ai dati attuali', 'I dati sono diversi. Salva di nuovo i dati attuali.', 'Confronto non disponibile. Conserva il file originale.', 'Dati assenti dal file'],
+  ['與目前的紀錄相符', '紀錄有差異，請重新儲存最新紀錄。', '無法在此核對，請保留原始檔案。', '檔案未包含的紀錄'],
+  ['Sesuai dengan data saat ini', 'Data berbeda. Simpan kembali data terbaru.', 'Tidak dapat membandingkan di sini. Simpan berkas asli.', 'Data di luar berkas'],
+  ['Güncel kayıtlarla eşleşiyor', 'Kayıtlar farklı. Güncel kayıtları yeniden kaydedin.', 'Burada karşılaştırılamıyor. Asıl dosyayı saklayın.', 'Dosyada olmayan kayıtlar'],
+  ['Khớp với dữ liệu hiện tại', 'Dữ liệu khác nhau. Hãy lưu lại dữ liệu mới nhất.', 'Không thể đối chiếu ở đây. Hãy giữ tệp gốc.', 'Dữ liệu không có trong tệp'],
+  ['ตรงกับข้อมูลปัจจุบัน', 'ข้อมูลต่างกัน โปรดบันทึกข้อมูลล่าสุดอีกครั้ง', 'เปรียบเทียบที่นี่ไม่ได้ โปรดเก็บไฟล์ต้นฉบับไว้', 'ข้อมูลที่ไม่อยู่ในไฟล์'],
+];
+languages.forEach((l, i) => { [l.match, l.different, l.unverified, l.omitted] = comparison[i]; });
+
 // Titles in the same order as the lab locale table.
 export const titles = [
   ['置き配トラップ', ...languages.slice(1).map(() => 'Porch Pirate')],
