@@ -75,6 +75,18 @@ test('wrong-time identity and a newer same-ID replacement remain untouched',asyn
  assert.deepEqual(db.get(b.id),replacement);assert.deepEqual(db.get(id(3)),row(3));
 });
 
+
+test('keep retry history when an acknowledgement names a replaced receipt',async()=>{
+ const original=row(1),replacement=row(1,{time:older+200});
+ const db=journal([original,{id:'legacy-retry',due:now,startedAt:now-60_000,attempts:4}]);
+ const c=await reserveRotationGroup(db.transaction,options([original],'group'));
+ await db.put(replacement);
+ const result=await settleRotationGroup(db.transaction,{lease:c.lease,acknowledged:c.ids,due:now+60_000});
+ assert.deepEqual(result.deleted,[]);
+ assert.equal(db.get('legacy-retry').attempts,4);
+ assert.deepEqual(db.get(original.id),replacement);
+});
+
 test('maximum batch size is sixteen and early page close cannot send',async()=>{
  const items=Array.from({length:20},(_,n)=>row(n+1)),db=journal(items);
  assert.equal((await reserveRotationGroup(db.transaction,options(items,'early',older+50_000))).status,'empty');
