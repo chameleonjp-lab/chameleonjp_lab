@@ -403,11 +403,21 @@ async function verify(engine) {
     assert(await page.locator('#queues.warning').isVisible());
     assert.deepEqual(await read(page), { ...pending, ...late, 'tsunawataru.v1.bestCm': '124' });
     assert.deepEqual(await snapshot(false), before);
+    // Start the missing-API check on a fresh page, independent of download focus and scrolling.
+    // Keep the same profile and the real IDB factory for all other operations.
+    await page.reload();
+    await page.locator('#scan').click();
+    await page.locator('#queues.warning').waitFor();
+    assert.doesNotMatch(await page.locator('#summary').textContent(), /一部の送信状況/);
     await page.evaluate(() => {
-      Object.defineProperty(indexedDB, 'databases', { value: undefined, configurable: true });
+      const factory = window.indexedDB;
+      Object.defineProperty(factory, 'databases', { value: undefined, configurable: true });
+      Object.defineProperty(window, 'indexedDB', { value: factory, configurable: true });
     });
+    assert.equal(await page.evaluate(() => typeof indexedDB.databases), 'undefined');
     await page.locator('#again').click();
-    await page.getByText(/一部の送信状況/).waitFor();
+    await page.locator('#summary').filter({hasText: /一部の送信状況/}).waitFor();
+    assert.deepEqual(await snapshot(false), before);
     assert.deepEqual(others, []);
     assert.deepEqual(errors, []);
     console.log(
