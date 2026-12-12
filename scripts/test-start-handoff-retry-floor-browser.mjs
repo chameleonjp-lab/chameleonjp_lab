@@ -40,7 +40,7 @@ const guard=`      if(!batch && retry?.due>Date.now()){
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const b=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{}); 
 try {
- for(const [guarded,denyRetry,stronger] of [[false,false,false],[true,false,false],[true,true,false],[true,false,true]]){
+ for(const [guarded,denyRetry,stronger] of [[false,true,false],[true,false,false],[true,true,false],[true,false,true]]){
   const c=await b.newContext({serviceWorkers:'block'});
   try {
    const ids=new Set(),calls=[],unexpected=[];
