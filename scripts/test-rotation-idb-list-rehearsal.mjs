@@ -163,3 +163,26 @@ test('lost group ACK and old-tab retry count each original only once in the isol
  assert.deepEqual([...accepted],all.map(r=>[r.id,r.time]));
  assert.ok(all.every(r=>!db.get(r.id)));
 });
+
+test('receipt-day model: midnight changes the day split, not the lifetime count',()=>{
+ const midnight=Date.parse('2026-12-10T00:00:00+09:00');
+ const ids=[id(1),id(2),id(3)];
+ const start=midnight-65_000;
+ const inputs=ids.map((key,i)=>({key,startedAt:start+i*1000}));
+ // In checked-in SQL on the review branch, only the first accepted receipt time is stored.
+ // This clock model is not SQL execution and does not assert the deployed version.
+ const compare=packets=>{
+  const accepted=new Map();
+  for(const [admittedAt,keys] of packets)for(const key of keys)if(!accepted.has(key))accepted.set(key,admittedAt);
+  const values=[...accepted.values()];
+  return {before:values.filter(x=>x<midnight).length,after:values.filter(x=>x>=midnight).length,total:values.length};
+ };
+ assert.ok(inputs.every(x=>x.startedAt<midnight));
+ const split=inputs.map(({key},i)=>[start+60_000*(i+1),[key]]);
+ const group=[start+60_000,ids];
+ const offlineAfter=[midnight+30_000,ids];
+ assert.deepEqual(compare(split),{before:1,after:2,total:3});
+ assert.deepEqual(compare([group]),{before:3,after:0,total:3});
+ assert.deepEqual(compare([offlineAfter]),{before:0,after:3,total:3});
+ assert.deepEqual(compare([group,offlineAfter]),{before:3,after:0,total:3});
+});
