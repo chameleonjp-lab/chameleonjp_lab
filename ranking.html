@@ -2638,7 +2638,8 @@
       };
     }
 
-    const GAME_SELECT_COLUMNS = "display_order, game_slug, title, game_url, description, is_active, release_date, top_ranking_type, score_order, score_unit, score_scale, score_decimals, score_label, first_score_label, best_score_label";
+    const SCORE_METADATA_COLUMNS = ["score_order", "score_unit", "score_scale", "score_decimals", "score_label", "first_score_label", "best_score_label"];
+    const GAME_SELECT_COLUMNS = ["display_order", "game_slug", "title", "game_url", "description", "is_active", "release_date", "top_ranking_type", ...SCORE_METADATA_COLUMNS].join(", ");
     const GAME_SELECT_COLUMNS_WITH_SHARE_TEXT = `${GAME_SELECT_COLUMNS}, share_text`;
 
     const VERIFIED_PLAY_URL_MOVES = new Map([
@@ -2711,6 +2712,8 @@
         isActive: row.is_active !== false,
         topRanking: cleanText(row.top_ranking_type) || "best",
         ...normalizeGameMetadata(row),
+        // A null column was fetched; a missing column still needs hydration.
+        hasScoreMetadata: SCORE_METADATA_COLUMNS.every(column => Object.hasOwn(row, column)),
         releaseDate: cleanText(row.release_date),
         key: cleanText(row.game_slug),
         difficultyLabel: "",
@@ -2881,12 +2884,12 @@
         scoreDecimals: Number(game.scoreDecimals || 0)
       };
 
-      if (publishedBoards || game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
+      if (publishedBoards || game.hasScoreMetadata || game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
 
       try {
         const { data, error } = await readDetailMetadata(() => supabaseClient
           .from("games")
-          .select("game_slug, score_order, score_unit, score_scale, score_decimals, score_label, first_score_label, best_score_label")
+          .select(["game_slug", ...SCORE_METADATA_COLUMNS].join(", "))
           .eq("game_slug", game.slug)
           .eq("is_active", true)
           .maybeSingle());
