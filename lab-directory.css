@@ -209,3 +209,20 @@ html:has(.game-dialog[open]) { overflow: hidden; }
 .guide h3 a { font-size: 18px; text-underline-offset: 3px; }
 .guide-cover { width: clamp(80px, 22vw, 136px); height: auto; margin-inline-end: 12px; border-radius: 6px; }
 .guide .ranking-link { font-size: 13px; color: var(--muted); }
+
+.record-transfer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  margin: 12px auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: #143f37;
+  background: #e1f3e9;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.record-transfer::after { content: '→'; }
