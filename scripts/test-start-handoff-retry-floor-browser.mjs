@@ -17,6 +17,10 @@ assert.equal(source.split(marker).length,2);
 assert.match(source,pathAnchor);
 const readAnchor='    const retry=await module.readLegacyRetry();';
 const retryRestore='    if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);';
+const emptyReturn='    if(!rows.length){';
+const retryBlock='    recover();\n'+readAnchor+'\n'+retryRestore;
+assert.equal(source.split(emptyReturn).length,2);
+assert.equal(source.split(retryBlock).length,2);
 assert.equal(source.split(retryRestore).length,2);
 const candidateRestore=`    if(retry?.due>legacyCooldown.due){
       let recorded;
@@ -49,7 +53,7 @@ async function until(check, label) {
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const b=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{}); 
 try {
- for(const [guarded,denyRetry,stronger] of [[false,true,false],[true,false,false],[true,true,false],[true,false,true]]){
+ for(const [guarded,denyRetry,stronger,emptyJournal] of [[false,true,false,false],[true,false,false,false],[true,true,false,false],[true,false,true,false],[false,true,false,true],[true,true,false,true]]){
   const c=await b.newContext({serviceWorkers:'block'});
   try {
    const ids=new Set(),calls=[],unexpected=[];
@@ -62,6 +66,11 @@ try {
        '<script type="module">import {recordPlayStart,fixtureRecover} from "/play-start.js";window.fixture={recordPlayStart,fixtureRecover};</script>'});
     if(u.pathname==='/play-start.js'){
      let src=guarded?source.replace(retryRestore,candidateRestore).replace(marker,guard+'\n'+marker):source;
+     if(emptyJournal&&guarded){
+      const candidateBlock='    recover();\n'+readAnchor+'\n'+candidateRestore;
+      assert.equal(src.split(candidateBlock).length,2);
+      src=src.replace(candidateBlock,'').replace(emptyReturn,candidateBlock+'\n'+emptyReturn);
+     }
      if(stronger)src=src.replace(readAnchor,readAnchor+'\n    await window.floorWriteBarrier?.();');
      return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\n'});
     }
@@ -71,7 +80,7 @@ try {
      calls.push(input);
      for(const id of input.p_play_ids)ids.add(id);
      // Receiver accepts the first request, but the sender loses the response.
-     if(calls.length===1)return r.abort();
+     if(calls.length===1&&!emptyJournal)return r.abort();
      return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(input.p_play_ids)});
     }
     unexpected.push(u.pathname);
@@ -100,6 +109,39 @@ try {
    const goOnline=(page,clock)=>page.evaluate(t=>{
     window.clock=t;window.network=true;window.dispatchEvent(new Event('online'));
    },clock);
+   if(emptyJournal){
+    const writer=await c.newPage();
+    await writer.goto(origin+'/fixture.html?reopen=1&writer=1');
+    const due=clock0+125_000;
+    const seed=await writer.evaluate(async ({uuid,slug,clock0,due,retained,retryKey})=>{
+     const m=await import('/play-start-backup.mjs');
+     const row={id:uuid,slug,time:clock0,mode:'default',batch:false};
+     if(!await m.saveFallback(row))throw Error('failed to seed journal');
+     const {claim}=await m.reserveLegacyRetry(row,clock0+60_000,clock0+120_000);
+     if(!claim)throw Error('failed to reserve journal');
+     await m.finishLegacyRetry(claim,due,1);
+     localStorage.setItem(retained,JSON.stringify(row));
+     await m.removeFallback(row);
+     return {count:(await m.listFallback()).length,due:(await m.readLegacyRetry())?.due,copied:!!localStorage.getItem(retained),floor:localStorage.getItem(retryKey)};
+    },{uuid,slug,clock0,due,retained,retryKey});
+    assert.deepEqual(seed,{count:0,due,copied:true,floor:null});
+    await writer.close();
+    const reopened=await open(true);
+    await goOnline(reopened,due-1);
+    if(guarded){
+     await reopened.evaluate(async()=>{await window.fixture.fixtureRecover();window.dispatchEvent(new Event('pagehide'));});
+     await reopened.waitForTimeout(150);
+     assert.equal(calls.length,0,'empty journal still carries the pending cooldown');
+     assert.equal(await reopened.evaluate(key=>!!localStorage.getItem(key),retained),true);
+     await goOnline(reopened,due);
+    }
+    await until(()=>reopened.evaluate(key=>!localStorage.getItem(key),retained),'empty journal replay must be confirmed');
+    assert.deepEqual(calls,[{p_game_slug:slug,p_play_ids:[uuid]}]);
+    assert.equal(ids.size,1);
+    assert.deepEqual(unexpected,[]);
+    console.log(engine.name()+': '+(guarded?'honor':'reproduce lost')+' retry floor when journal has only metadata');
+    continue;
+   }
    const p=await open();
    assert.equal(await p.evaluate(({slug,uuid,clock0})=>window.fixture.recordPlayStart.durable(slug,{id:uuid,startedAt:clock0,legacyOwned:true}),{slug,uuid,clock0}),true);
    await goOnline(p,clock0+60_000);
