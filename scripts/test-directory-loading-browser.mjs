@@ -8,6 +8,46 @@ const { games } = JSON.parse(await readFile(new URL('../catalog/games.json', imp
 const liveRows = games.filter(game => ['iroate', 'liquid_reversi'].includes(game.game_slug));
 const mediaTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg' };
 
+async function verifySponsor(browser, serve, phone) {
+  const [width, height, tag] = phone
+    ? [320, 50, 'f3e893bb219433ff7fdc3ae990f66694']
+    : [728, 90, '3ee6e57e9d86ee3109e3ea3a273e69b0'];
+  const page = await browser.newPage({
+    viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
+    isMobile: phone, hasTouch: phone
+  });
+  const requests = [];
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
+    if (url.hostname !== 'adm.shinobi.jp') return serve(route);
+    requests.push(url.href);
+    return route.fulfill({ contentType: 'application/javascript',
+      body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+  });
+  await page.goto(base.href + '?lang=en');
+  const frame = page.locator('#supporterList > #supporterAd:first-child iframe');
+  assert.deepEqual(requests, []);
+  await frame.scrollIntoViewIfNeeded();
+  const banner = frame.contentFrame().locator('#test-banner');
+  await banner.waitFor({ timeout: 5000 });
+  assert.equal(await frame.getAttribute('title'), 'Advertisement');
+  for (const [w, h] of (phone ? [[402,874], [320,568], [874,402]] : [[1280,800], [728,600]])) {
+    await page.setViewportSize({ width: w, height: h });
+    await frame.scrollIntoViewIfNeeded();
+    const box = await frame.boundingBox();
+    assert.deepEqual([box.width, box.height], [width, height]);
+    assert.equal(box.x, (w - width) / 2);
+    assert.deepEqual(await banner.boundingBox(), box);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const id of ['diagnosis-banner-card', 'supporter-static-aruku']) {
+      assert.ok((await page.locator('#' + id).boundingBox()).y >= box.y + height + 20);
+    }
+  }
+  assert.deepEqual(requests, ['https://adm.shinobi.jp/s/' + tag]);
+  await page.close();
+}
+
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
@@ -127,6 +167,9 @@ for (const engine of [chromium, webkit]) {
     await fallback.tap();
     await brokenPage.waitForURL(base.href + 'games.html');
     assert.deepEqual(errors, []);
+    await verifySponsor(browser, serve, true);
+    await verifySponsor(browser, serve, false);
+    console.log(engine.name(), 'verified isolated 320×50 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
   } finally {
     await browser.close();
