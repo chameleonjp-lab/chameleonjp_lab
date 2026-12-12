@@ -55,3 +55,39 @@ export function validateRecentPlayPeriods(snapshot, expectedEligibleSlugs, nowMs
     last_7_plays:seven,last_30_plays:thirty,
   };
 }
+
+// Project already-validated counts to catalog cards without changing the headline.
+// Sources with no card are retained separately pending an explicit display policy.
+export function projectRecentPlayCards(validated, games) {
+  const owners = new Map();
+  const gameSlugs = new Set();
+  for (const game of games) {
+    if (!game || typeof game.slug !== 'string' || !slugPattern.test(game.slug) || gameSlugs.has(game.slug)) {
+      throw new Error('Invalid or duplicate catalog card');
+    }
+    gameSlugs.add(game.slug);
+    for (const alias of game.statsSlugs || [game.slug]) {
+      if (typeof alias !== 'string' || !slugPattern.test(alias) || owners.has(alias)) {
+        throw new Error('A counted mode is assigned more than once or is invalid');
+      }
+      owners.set(alias, game.slug);
+    }
+  }
+  const byCard = new Map();
+  const unassigned = [];
+  for (const row of validated.play_periods.rows) {
+    const slug = owners.get(row.game_slug);
+    if (!slug) {
+      unassigned.push({...row});
+      continue;
+    }
+    const counts = byCard.get(slug) || {game_slug:slug,last_7_plays:0,last_30_plays:0};
+    counts.last_7_plays += row.last_7_plays;
+    counts.last_30_plays += row.last_30_plays;
+    byCard.set(slug, counts);
+  }
+  return {
+    cards: [...byCard.values()], unassigned,
+    last_7_plays:validated.last_7_plays, last_30_plays:validated.last_30_plays,
+  };
+}
