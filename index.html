@@ -2627,7 +2627,7 @@
       const phone = navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
         || (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
       const [width, height, src] = phone
-        ? [320, 100, "https://adm.shinobi.jp/s/f3e893bb219433ff7fdc3ae990f66694"]
+        ? [320, 50, "https://adm.shinobi.jp/s/f3e893bb219433ff7fdc3ae990f66694"]
         : [728, 90, "https://adm.shinobi.jp/s/3ee6e57e9d86ee3109e3ea3a273e69b0"];
       slot.style.setProperty("--ad-height", height + "px");
       // Check the device viewport and exclude any desktop scrollbar.
@@ -2645,33 +2645,19 @@
         frame.title = "広告";
         frame.width = width;
         frame.height = height;
-        // A data: document has a unique opaque origin. AdMax must be able to
-        // write its own blank child frame, but cannot read the Lab or game saves.
-        // Never use srcdoc or a site URL with these sandbox flags.
-        frame.sandbox = "allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
-        window.addEventListener("message", function onAdMessage(event) {
-          if (event.source !== frame.contentWindow || event.origin !== "null") return;
-          if (phone && (event.data === 50 || event.data === 100)) {
-            frame.height = event.data;
-            slot.style.setProperty("--ad-height", event.data + "px");
-          }
-          if (event.data !== "lab-ad-error") return;
-          window.removeEventListener("message", onAdMessage);
+        frame.sandbox = "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
+        window.addEventListener("message", function onFailure(event) {
+          if (event.source !== frame.contentWindow || event.data !== "lab-ad-error") return;
+          window.removeEventListener("message", onFailure);
           fits.removeEventListener("change", updateSize);
           window.removeEventListener("resize", updateSize);
           slot.remove();
         });
-        const banner = `<!doctype html><meta charset="utf-8">
-          <style>body{margin:0;overflow:hidden;line-height:0;font-size:0}</style><body>
-          <script>
-            new ResizeObserver(([entry]) => {
-              parent.postMessage(entry.contentRect.height, "*");
-            }).observe(document.body);
-          <\/script>
+        frame.srcdoc = `<!doctype html><meta charset="utf-8">
+          <style>body{margin:0;overflow:hidden;line-height:0}</style><body>
           <!-- admax -->
           <script src="${src}" onerror="parent.postMessage('lab-ad-error', '*')"><\/script>
           <!-- admax -->`;
-        frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(banner);
         slot.append(frame);
       }, { rootMargin: "240px 0px" });
       observer.observe(slot);
