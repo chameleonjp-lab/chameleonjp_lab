@@ -1,3 +1,4 @@
+import { stageLabEntry } from './domain-transfer/stage-entry.mjs';
 import { copyFile, lstat, mkdtemp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -84,6 +85,7 @@ if (publicOrigin !== currentOrigin) {
     await writeFile(path, publicPage(file, await readFile(path, 'utf8'), publicOrigin));
   }
 }
+if (process.env.LAB_PUBLISH_STATISTICS === '1') await stageLabEntry(stage);
 await writeFile(join(stage, '.nojekyll'), '', { flag: 'wx' });
 await writeFile(join(stage, 'release.json'), `${JSON.stringify({ commit })}\n`, { flag: 'wx' });
 const current = await outputState();

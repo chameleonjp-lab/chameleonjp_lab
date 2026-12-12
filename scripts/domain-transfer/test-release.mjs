@@ -40,3 +40,36 @@ test('never use a redirected or unavailable catalog as proof of a successful rel
   }
   await assert.rejects(inspect('unknown', fixture));
 });
+
+import { marker, stageLabEntry } from './stage-entry.mjs';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import vm from 'node:vm';
+
+test('only public Lab HTML defaults to the new site, with an explicit old directory in settings', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'lab-domain-'));
+  t.after(() => rm(dir,{recursive:true,force:true}));
+  const files=['index.html','games.html','ranking.html','inubo-ranking.html','terms.html'];
+  for (const file of files) await writeFile(join(dir,file),await readFile(new URL('../../'+file,import.meta.url)));
+  await stageLabEntry(dir);
+  const entry=await readFile(join(dir,'lab-entry-v1.js'),'utf8');
+  function run(href) {
+    let destination;
+    vm.runInNewContext(entry,{ URL, location:{href,replace:url=>{destination=url;}},addEventListener(){} });
+    return destination;
+  }
+  for (const file of files) {
+    const out=await readFile(join(dir,file),'utf8');
+    assert.equal(out.split(marker).length,2);
+    assert.equal(out.indexOf('<script'),out.indexOf(marker));
+    assert.equal(run(source+'/chameleonjp_lab/'+file),target+'/chameleonjp_lab/'+file);
+  }
+  const path='/chameleonjp_lab/ranking.html?lang=en&game=sabasaba&difficulty=endless&tab=best';
+  assert.equal(run(source+path+'&next=https://invalid.example/&token=private#game-list'), target+path+'#game-list');
+  assert.equal(run(source+'/chameleonjp_lab/'),target+'/chameleonjp_lab/');
+  for (const path of ['/chameleonjp_lab/?legacy=1','/chameleonjp_lab/records/?lang=ja','/chameleonjp_lab/public-stats.json','/sainome/','/chameleonjp_lab//other/']) {
+    assert.equal(run(source+path),undefined);
+  }
+  assert.equal(run(target+path),undefined);
+});
