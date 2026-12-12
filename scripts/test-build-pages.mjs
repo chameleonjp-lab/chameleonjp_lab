@@ -31,6 +31,8 @@ async function oldOutput(root) {
 }
 async function verify(root, commit = sha) {
   assert.deepEqual((await readdir(join(root, 'dist'))).sort(), [...rootFiles, 'i18n', '.nojekyll', 'release.json'].sort());
+  // Operator tools remain outside the released ranking artifact.
+  assert.ok(!(await readdir(join(root, 'dist'))).some(name => name.startsWith('ranking-archive')));
   for (const file of files) assert.equal(await readFile(join(root, 'dist', file), 'utf8'), `fixture:${file}`);
   assert.deepEqual(JSON.parse(await readFile(join(root, 'dist/release.json'), 'utf8')), { commit });
 }

@@ -2,3 +2,11 @@ node_modules/
 test-artifacts/
 
 dist/
+
+# Local migration settings and private exports must never enter Git.
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.wrangler/
+migration-private/
