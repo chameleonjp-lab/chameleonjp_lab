@@ -68,3 +68,21 @@ export async function settleRotationGroup(transaction,{lease,acknowledged,due}){
     return {status:'settled',deleted,unremoved:held.expected.length-deleted.length};
   });
 }
+
+// Write the primary copy synchronously inside the same journal transaction
+// that checks a pending lease. The caller must wait for commit before using
+// the primary route. Like the reservation, this is a rehearsal, not rollout.
+export async function promoteUnleasedRotationRow(transaction,{row,now,copyAndVerify}){
+  if(!acceptable(row)||row.slug!=='rotation_reversi'||!Number.isSafeInteger(now)||
+      now<0||typeof copyAndVerify!=='function')throw new TypeError('invalid promotion');
+  return transaction(async store=>{
+    const saved=await store.get(row.id);
+    if(!match(saved,row))return 'missing';
+    const lease=await store.get(leaseKey);
+    if(Array.isArray(lease?.expected)&&lease.due>now&&lease.expected.some(item=>match(item,row)))
+      return 'leased';
+    if(copyAndVerify(saved)!==true)return 'retained';
+    await store.delete(row.id);
+    return 'promoted';
+  });
+}

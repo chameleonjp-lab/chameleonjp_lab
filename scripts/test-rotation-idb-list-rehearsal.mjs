@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reserveRotationGroup,settleRotationGroup} from './fixtures/rotation-idb-list-rehearsal.mjs';
+import {reserveRotationGroup,settleRotationGroup,promoteUnleasedRotationRow} from './fixtures/rotation-idb-list-rehearsal.mjs';
 
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const older=Date.parse('2026-12-09T14:59:59Z');
@@ -264,4 +264,26 @@ test('PostgreSQL: fresh group uses one receipt timestamp, lost ACK does not re-d
   assert.deepEqual((await db.query("select count(*)::int as n from private.lab_counted_starts_v1 where play_id=any($1::uuid[])",[extra])).rows[0],{n:3});
   console.log('isolated PostgreSQL admits 2 of 3 at the limit; retained retry converges to exactly 3 after expiry');
  } finally {await db.close();}
+});
+
+test('an overlapping primary handoff cannot consume a leased receipt; failed write preserves it',async()=>{
+ const a=row(1),b=row(2),db=journal([a,b]);
+ const primary=new Map();
+ const promote=(r,t,enabled)=>promoteUnleasedRotationRow(db.transaction,{row:r,now:t,copyAndVerify:saved=>{
+  if(!enabled)return false;
+  primary.set(saved.id,saved);
+  return primary.get(saved.id).time===r.time;
+ }});
+ const [, outcome]=await Promise.all([reserveRotationGroup(db.transaction,options([a],'tabA')),promote(a,now,true)]);
+ assert.equal(outcome,'leased');
+ assert.equal(primary.has(a.id),false);
+ assert.deepEqual(db.get(a.id),a);
+ assert.equal(await promote({...b,time:b.time+1},now,true),'missing');
+ assert.equal(await promote(b,now,false),'retained');
+ assert.deepEqual(db.get(b.id),b);
+ await assert.rejects(promoteUnleasedRotationRow(db.transaction,{row:b,now,copyAndVerify:()=>{throw Error('quota');}}),/quota/);
+ assert.deepEqual(db.get(b.id),b);
+ assert.equal(await promote(b,now,true),'promoted');
+ assert.deepEqual(primary.get(b.id),b);
+ assert.equal(db.get(b.id),undefined);
 });
