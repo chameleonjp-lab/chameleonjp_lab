@@ -61,6 +61,8 @@ jobs:
           node scripts/test-play-start-bfcache-browser.mjs --webkit --allow-cold-control
       - name: Add verified public statistics to the production artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
         run: node scripts/attach-public-statistics.mjs dist
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

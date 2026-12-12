@@ -1,7 +1,7 @@
 // The visiting host controls navigation. Only this build choice controls shared
 // links and search metadata. Neither catalog contents nor URL parameters enable it.
 export const currentOrigin = 'https://chameleonjp-lab.github.io';
-const customOrigin = 'https://chameleonjp.com';
+export const customOrigin = 'https://chameleonjp.com';
 export function isCatalogGameUrl(value) {
   const url = new URL(value);
   return [currentOrigin, customOrigin, 'https://chameleonjp.codeberg.page'].includes(url.origin)

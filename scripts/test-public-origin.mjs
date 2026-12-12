@@ -88,3 +88,41 @@ test('both Pages builds default to GitHub Pages and honor the same release varia
     assert.ok(build[0].includes('        env:\n          ' + setting + '\n'), workflow);
   }
 });
+
+test('public ranking builds read the chosen release directly and reject redirects', async t => {
+  const {chameleolPages} = await import('./publish-detail.mjs');
+  const saved = process.env.LAB_PUBLIC_ORIGIN;
+  t.after(() => {
+    if (saved === undefined) delete process.env.LAB_PUBLIC_ORIGIN;
+    else process.env.LAB_PUBLIC_ORIGIN = saved;
+  });
+  const api = 'https://example.test', base = api + '/functions/v1/kamereoru';
+  for (const origin of [undefined, next, old]) {
+    if (origin === undefined) delete process.env.LAB_PUBLIC_ORIGIN;
+    else process.env.LAB_PUBLIC_ORIGIN = origin;
+    const release = (origin ?? old) + '/chameleol/release.json';
+    const seen = [];
+    const pages = await chameleolPages(api, async (url, opts) => {
+      assert.equal(opts.redirect, 'error');
+      seen.push(String(url));
+      if (url === release) return Response.json({env:'production', rankingApi:base});
+      const hall = url === base + '/hall-of-fame';
+      return Response.json({ok:true, version:hall ? 'a'.repeat(32) : 1, nameCount:0,
+        nextAfter:null, restarted:false, rows:[]});
+    });
+    assert.deepEqual(seen,[release,base+'/ranking?limit=100',base+'/hall-of-fame']);
+    assert.equal(pages.release.rankingApi, base);
+    await assert.rejects(chameleolPages(api,async () => Response.redirect(old)), /Release unavailable/);
+  }
+  for (const bad of [next + '/', next + '.example', '', 'http://chameleonjp.com']) {
+    process.env.LAB_PUBLIC_ORIGIN = bad;
+    await assert.rejects(chameleolPages(api, () => assert.fail('unexpected network access')), /Invalid LAB_PUBLIC_ORIGIN/);
+  }
+});
+
+test('the separate statistics step uses the same public origin as the build', async () => {
+  const yaml = await source('.github/workflows/validate-lab.yml');
+  const steps = yaml.split(/^      - /m).filter(step => step.includes('run: node scripts/attach-public-statistics.mjs dist'));
+  assert.equal(steps.length,1);
+  assert.ok(steps[0].includes("LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}"));
+});

@@ -1,7 +1,8 @@
 import {writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {firstPages,digest} from '../ranking-files.mjs';
-import {createReader} from '../chameleol-ranking.js';
+import {createReader, releaseUrl as readerRelease} from '../chameleol-ranking.js';
+import {currentOrigin, customOrigin} from './public-origin.mjs';
 
 export async function writeRanking(root,path,generated_at,data) {
   const sha256 = await digest([path,generated_at,data]);
@@ -47,7 +48,9 @@ export function publicRows(spec,rows) {
 // Build only the public first pages. Never copy a release document, a private
 // archive, a full upstream response or an arbitrary URL into the Pages bundle.
 export async function chameleolPages(api,request) {
-  const release='https://chameleonjp-lab.github.io/chameleol/release.json';
+  const origin=process.env.LAB_PUBLIC_ORIGIN ?? currentOrigin;
+  if (origin!==currentOrigin && origin!==customOrigin) throw Error('Invalid LAB_PUBLIC_ORIGIN');
+  const release=origin+'/chameleol/release.json';
   const base=api+'/functions/v1/kamereoru';
   const response=await request(release,{redirect:'error',signal:AbortSignal.timeout(22000)});
   if(!response.ok) throw Error('Release unavailable');
@@ -57,7 +60,9 @@ export async function chameleolPages(api,request) {
     rulesVersion:raw.timeAttack?.rulesVersion==='kamereoru-time-attack-rules-v3'?'kamereoru-time-attack-rules-v3':null}};
   const data={release:manifest};
   const reader=createReader(async (url,init)=>{
-    if(url===release) return {ok:true,json:async()=>manifest};
+    // The browser reader runs without a window here. Reuse the verified
+    // manifest for its local lookup, without fetching its fallback address.
+    if(url===readerRelease) return {ok:true,json:async()=>manifest};
     if(!url.startsWith(base+'/')) throw Error('Unexpected ranking origin');
     const key=url.slice(base.length+1);
     const r=await request(url,{...init,signal:AbortSignal.timeout(22000),redirect:'error'});
