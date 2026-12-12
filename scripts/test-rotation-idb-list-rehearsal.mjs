@@ -82,3 +82,44 @@ test('maximum batch size is sixteen and early page close cannot send',async()=>{
  assert.equal(c.ids.length,16);
  assert.equal(c.ids.includes(id(17)),false);
 });
+
+test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response body bytes',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../play-start.js',import.meta.url),'utf8');
+ const backup=readFileSync(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
+ const sender=source.slice(source.indexOf('function canSendLegacy('),source.indexOf('async function drainLegacy('));
+ const methods=backup.slice(backup.indexOf('const matches='),backup.indexOf('export async function removeFallback')).replace(/export /g,'');
+ assert.ok(sender.includes('function sendOneV1')&&methods.includes('reserveLegacyRetry'),'read the existing code, not a separate imitation');
+ const receipts=[row(1),row(2),row(3)];
+ const legacy=new Map(receipts.map(r=>[r.id,r])),fallback=new Map(legacy),journalLegacy=new Set(legacy.keys());
+ const legacyCooldown={due:0,attempts:0,initial:true},log=[];
+ let clock=now;
+ const backupAPI=new Function('mutate','ask',methods+';return {reserveLegacyRetry,finishLegacyRetry,LEGACY_ITEM_BACKOFF};')(
+  (_,work)=>work({get:key=>fallback.get(key),put:value=>fallback.set(value.id,value)}),async request=>request);
+ const scope={legacy,legacyCooldown,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',
+  journalLegacy,disputedStarts:new Set(),deferredPrimary:new Set(),deferredLocalPair:new Set(),recover(){},
+  Date:{now:()=>clock,parse:Date.parse},openFallback:()=>backupAPI,backupRow:r=>r,
+  delayLegacy:(due,attempts)=>Object.assign(legacyCooldown,{due,attempts,initial:false}),
+  readStoredStart:()=>null,legacyShadow:'shadow-',legacyPrefix:'legacy-',path:'https://invalid.example/',
+  publishableKey:'fixture',retained:()=>false,globalThis:{},setTimeout:()=>1,clearTimeout(){},
+  fetch:async(_path,{body})=>{
+   const packet=JSON.parse(body),reply=JSON.stringify(packet.p_play_ids);
+   log.push({body,reply});
+   return {ok:true,json:async()=>JSON.parse(reply)};
+  },
+  remove:r=>{legacy.delete(r.id);fallback.delete(r.id);},
+ };
+ const send=new Function(...Object.keys(scope),sender+';return sendOneV1;')(...Object.values(scope));
+ for(let n=0;n<3;n++){await send(false);clock+=60_001;}
+ assert.equal(legacy.size,0);
+ assert.equal(log.length,3);
+ assert.deepEqual(log.flatMap(x=>JSON.parse(x.body).p_play_ids),receipts.map(r=>r.id));
+ const db=journal(receipts);
+ const packed=await reserveRotationGroup(db.transaction,options(receipts,'rehearsal'));
+ const next=[{body:JSON.stringify({p_game_slug:'rotation_reversi',p_play_ids:packed.ids}),reply:JSON.stringify(packed.ids)}];
+ const outcome=await settleRotationGroup(db.transaction,{lease:packed.lease,acknowledged:JSON.parse(next[0].reply),due:now+60_000});
+ assert.deepEqual(outcome.deleted,log.flatMap(x=>JSON.parse(x.body).p_play_ids));
+ const bytes=(rows,key)=>rows.reduce((n,row)=>n+Buffer.byteLength(row[key],'utf8'),0);
+ assert.deepEqual({requests:[log.length,next.length],upload:[bytes(log,'body'),bytes(next,'body')],download:[bytes(log,'reply'),bytes(next,'reply')]},
+  {requests:[3,1],upload:[264,166],download:[120,118]});
+});
