@@ -12,7 +12,14 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 OLD = 'https://chameleonjp-lab.github.io'
 NEW = 'https://chameleonjp.com'
+CHECK_HEADERS = {'Cache-Control': 'no-cache',
+                 'User-Agent': 'ChameleonJP-DomainCheck/1.0 (+https://chameleonjp-lab.github.io/chameleonjp_lab/)'}
 GAMES = json.loads(Path(__file__).with_name('games.json').read_text(encoding='utf8'))
+ENTRANCES = [('', '入口', 'カメレオンJPの実験場｜ChameleonJP Lab'),
+             ('chameleonjp_lab', '実験場', 'カメレオンJPの実験場｜ブラウザゲーム集'),
+             ('chameleonjp_lab/records', '記録の引き継ぎ', '記録の引き継ぎ｜カメレオンJPの実験場')]
+TRANSFER = ['index.html', 'indexed.mjs', 'pending.mjs', 'records.mjs',
+            'page.mjs', 'languages.mjs', 'style.css']
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -59,7 +66,7 @@ class Page(HTMLParser):
 
 def fetch(url):
     try:
-        with build_opener(NoRedirect).open(Request(url, headers={'Cache-Control': 'no-cache'}), timeout=22) as r:
+        with build_opener(NoRedirect).open(Request(url, headers=CHECK_HEADERS), timeout=22) as r:
             if r.geturl() != url or r.headers.get_content_type() != 'text/html':
                 raise ValueError('unexpected response')
             parser = Page()
@@ -70,10 +77,29 @@ def fetch(url):
             return err.code, err.headers.get('Location'), ''
 
 
+def transfer_file(host_and_file):
+    host, name = host_and_file
+    url = host + '/chameleonjp_lab/records/' + ('' if name == 'index.html' else name)
+    result = dict(url=url, ok=False)
+    try:
+        expected = Path(__file__).with_name(name).read_bytes()
+        with build_opener(NoRedirect).open(Request(url, headers=CHECK_HEADERS), timeout=22) as r:
+            result['status'] = r.status
+            result['ok'] = (r.status == 200 and r.geturl() == url and
+                            r.read(len(expected) + 1) == expected)
+    except HTTPError as err:
+        with err:
+            result['status'] = err.code
+    except OSError as err:
+        result['error'] = type(err).__name__
+    return result
+
+
 def inspect(game, mode, read=fetch, check_sharing=False):
     slug, name, title = game
-    start = OLD + '/' + slug + '/'
-    expected = NEW + '/' + slug + '/'
+    path = '/' + slug + '/' if slug else '/'
+    start = OLD + path
+    expected = NEW + path
     url = expected if mode == 'direct' else start
     result = dict(game=name, old=start, expected=expected, mode=mode, steps=[], ok=False)
     try:
@@ -87,6 +113,8 @@ def inspect(game, mode, read=fetch, check_sharing=False):
                                 and (not check_sharing or result['sharing_ok']))
                 return result
             if mode != 'after' or status not in (301, 302, 303, 307, 308) or not location:
+                if location and urljoin(url, location).startswith(OLD + '/'):
+                    result['returns_to_old'] = True
                 return result
             dest = urljoin(url, location)
             # Never request an unexpected location, even if HTTPS.
@@ -101,13 +129,15 @@ def inspect(game, mode, read=fetch, check_sharing=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('mode', choices=['before', 'direct', 'after', 'rehearse'])
+    parser.add_argument('mode', choices=['before', 'direct', 'after', 'entrances', 'records-before', 'records-after', 'rehearse'])
     parser.add_argument('--game', choices=[g[0] for g in GAMES], help='Check a single direct URL only')
     parser.add_argument('--check-sharing', action='store_true', help='Also require matching canonical, og:url and og:image')
     args = parser.parse_args()
     mode = args.mode
     if args.game and mode != 'direct':
         parser.error('--game is only available for a direct check')
+    if mode in ('entrances', 'records-before', 'records-after') and args.check_sharing:
+        parser.error('Use --check-sharing only for game pages.')
     if (len(GAMES) != 55 or len(set(g[0] for g in GAMES)) != 55
             or not all(re.fullmatch('[a-z0-9_-]+', g[0]) for g in GAMES)):
         raise SystemExit('Review catalog changes before testing.')
@@ -134,16 +164,33 @@ def main():
                     or not inspect(g, 'direct', fixture, True)['ok']
                     or inspect(g, 'direct', lambda u: (301, good, ''), True)['ok']):
                 raise SystemExit(g[0])
-        print(f'Synthetic only: {len(GAMES)} games x {len(cases)+2} cases. Production status unknown.')
+        for entrance in ENTRANCES:
+            def redirect_back(url):
+                return 302, url.replace(NEW, OLD), ''
+            def entry(url):
+                doc = Page()
+                doc.feed(f'<title>{entrance[2]}</title>')
+                return 200, '', doc
+            if (inspect(entrance, 'direct', redirect_back)['ok']
+                    or not inspect(entrance, 'direct', entry)['ok']):
+                raise SystemExit(entrance[1])
+        print(f'Synthetic only: {len(GAMES)} games x {len(cases)+2} cases, {len(ENTRANCES)} entrances x 2. Production status unknown.')
         return
-    games = [g for g in GAMES if not args.game or g[0] == args.game]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(lambda g: inspect(g, mode, check_sharing=args.check_sharing), games))
+        if mode in ('records-before', 'records-after'):
+            host = OLD if mode == 'records-before' else NEW
+            files = [(host, name) for name in TRANSFER]
+            results = list(pool.map(transfer_file, files))
+        elif mode == 'entrances':
+            results = list(pool.map(lambda g: inspect(g, 'direct'), ENTRANCES))
+        else:
+            games = [g for g in GAMES if not args.game or g[0] == args.game]
+            results = list(pool.map(lambda g: inspect(g, mode, check_sharing=args.check_sharing), games))
     n = sum(r['ok'] for r in results)
     print(json.dumps(dict(utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                           mode=mode, check_sharing=args.check_sharing, http_ok=n,
                           total=len(results), results=results), ensure_ascii=False, indent=2))
-    if n != len(GAMES):
+    if n != len(results):
         raise SystemExit(1)
 
 

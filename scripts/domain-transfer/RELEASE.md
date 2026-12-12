@@ -2,14 +2,18 @@
 
 この手順書と検査は公開先を変更しません。対象は実験場と `games.json` の55作品です。作品一覧にない置き配トラップも、すでに共有されたリンクから開けることを確認します。個別に別ドメインを使うサイトと Codeberg の過去のリンクは別に確認します。
 
+公開には GitHub Pages を使います。Cloudflare はドメインの接続設定に使い、置き配トラップ用の別サイトは再作成しません。新ドメインが未接続の間は、旧サイトの検査だけで準備を進めます。
+
 ## 切り替え前
 
-1. 旧サイトの[引き継ぎ画面](https://chameleonjp-lab.github.io/chameleonjp_lab/records/?lang=ja)を直接開きます。未送信の確認に対応した版が配信済みか確かめます。普段遊ぶ iPhone の Safari で未送信分を確認し、保存したファイルを選び直して件数を照合します。必須の進行記録に問題があれば旧サイトを維持します。保存ファイルは公開しません。
+1. [未送信の確認に対応した版](https://github.com/chameleonjp-lab/chameleonjp_lab/pull/207)を含む公開候補を用意し、旧サイトへ反映します。`records-before` はこの版の7ファイルと公開中の内容を照合します。画面が開けても旧版なら停止します。[引き継ぎ画面](https://chameleonjp-lab.github.io/chameleonjp_lab/records/?lang=ja)を普段遊ぶ iPhone の Safari で直接開き、未送信分を確認し、保存したファイルを選び直して件数を照合します。必須の進行記録に問題があれば旧サイトを維持します。保存ファイルは公開しません。
 2. 旧サイトで周知と保存の時間を確保します。ドメインを変えると旧サイトの保存領域は新サイトから読めません。自動転送が始まってからでは旧サイトで書き出せない可能性があります。
 3. 公開中の版、元のドメイン設定と接続先を記録し、下の検査で旧サイトの全55件を確認します。実験場の公開中の作品と検査一覧に増減があれば照合し直します。
+4. 入口の GitHub Pages 設定とドメイン所有確認の状態を確かめます。新ドメインがまだ別のサイトに接続されている場合、ここで止めます。特に新しい入口や実験場が旧サイトに戻す設定のまま、旧サイトから逆向きの転送を始めると、両方を行き来し続けるおそれがあります。旧サイトがそのまま使えるうちに各作品の公開版も確かめます。
 
 ```sh
 python3 scripts/domain-transfer/check-links.py rehearse
+python3 scripts/domain-transfer/check-links.py records-before
 python3 scripts/domain-transfer/check-links.py before --check-sharing
 ```
 
@@ -17,10 +21,12 @@ python3 scripts/domain-transfer/check-links.py before --check-sharing
 
 [GitHub の手順](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)に従い、アカウントの入口サイトで先に独自ドメインを指定し、次に Cloudflare で接続します。所有確認用の TXT は残します。[入口の設定は原則ほかの公開作品にも及びます](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages)。1作品だけ試すためには使えません。証明書、暗号化、www からの転送、入口と実験場を確認します。
 
-新しいページの直接表示と、以前のリンクからの自動転送は別々に判定します。1作品の直接確認では残りの作品や過去のリンクの合格にはなりません。
+新しい入口、実験場、引き継ぎ画面の3ページは、それぞれのアドレスで直接表示できることを確認します。`entrances` は転送をたどらず、旧サイトに戻る設定を `returns_to_old` で知らせます。`records-after` は切り替え前と同じ公開候補の7ファイルを新ドメインで照合します。1作品の直接確認では残りの作品や過去のリンクの合格にはなりません。
 
 ```sh
-python3 scripts/domain-transfer/check-links.py direct --game porch_pirate
+python3 scripts/domain-transfer/check-links.py entrances
+python3 scripts/domain-transfer/check-links.py records-after
+python3 scripts/domain-transfer/check-links.py direct --game porch_pirate --check-sharing
 python3 scripts/domain-transfer/check-links.py direct
 python3 scripts/domain-transfer/check-links.py after
 ```
