@@ -8,6 +8,55 @@ const { games } = JSON.parse(await readFile(new URL('../catalog/games.json', imp
 const liveRows = games.filter(game => ['iroate', 'liquid_reversi'].includes(game.game_slug));
 const mediaTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg' };
 
+async function verifySponsor(browser, serve, phone) {
+  const [width, height, tag] = phone
+    ? [320, 50, 'f3e893bb219433ff7fdc3ae990f66694']
+    : [728, 90, '3ee6e57e9d86ee3109e3ea3a273e69b0'];
+  const page = await browser.newPage({
+    viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
+    isMobile: phone, hasTouch: phone
+  });
+  const requests = [];
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
+    if (url.hostname !== 'adm.shinobi.jp') return serve(route);
+    requests.push(url.href);
+    return route.fulfill({ contentType: 'application/javascript',
+      body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+  });
+  await page.goto(base.href + '?lang=en');
+  const slot = page.locator('#supporterList > #supporterAd:first-child');
+  const frame = slot.locator('iframe');
+  assert.deepEqual(requests, []);
+  assert.equal(await frame.count(), 0);
+  await slot.scrollIntoViewIfNeeded();
+  const banner = frame.contentFrame().locator('#test-banner');
+  await banner.waitFor({ timeout: 5000 });
+  await slot.locator('iframe[title="Advertisement"]').waitFor({ timeout: 3000 });
+  for (const [w, h] of (phone ? [[402,874], [320,568], [390,844], [430,932], [874,402]] : [[1280,800], [728,600]])) {
+    await page.setViewportSize({ width: w, height: h });
+    await frame.scrollIntoViewIfNeeded();
+    const box = await frame.boundingBox();
+    assert.deepEqual([box.width, box.height], [width, height]);
+    // WebKit can round a fractional grid track to 1/64 of a CSS pixel.
+    assert.ok(Math.abs(box.x - (w - width) / 2) < 0.5);
+    const inner = await banner.boundingBox();
+    assert.deepEqual([inner.width, inner.height], [width, height]);
+    assert.ok(Math.abs(box.x - inner.x) < 0.5 && Math.abs(box.y - inner.y) < 0.5);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    for (const id of ['diagnosis-banner-card', 'supporter-static-aruku']) {
+      assert.ok((await page.locator('#' + id).boundingBox()).y >= box.y + height + 20);
+    }
+  }
+  await page.setViewportSize({ width: width - 1, height: 568 });
+  await frame.waitFor({ state: 'hidden', timeout: 3000 });
+  await page.setViewportSize({ width, height: 568 });
+  await banner.waitFor({ timeout: 3000 });
+  assert.deepEqual(requests, ['https://adm.shinobi.jp/s/' + tag]);
+  await page.close();
+}
+
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
@@ -118,7 +167,12 @@ for (const engine of [chromium, webkit]) {
     const brokenPage = await browser.newPage(mobile);
     brokenPage.on('pageerror', error => errors.push(error.message));
     await brokenPage.route('**/*', route => serve(route, true));
+    const blocked = brokenPage.waitForRequest('https://adm.shinobi.jp/s/*', { timeout: 8000 });
     await brokenPage.goto(base.href + '#directoryTitle');
+    await brokenPage.locator('#diagnosisBannerImage').scrollIntoViewIfNeeded();
+    await blocked;
+    await brokenPage.locator('#supporterAd').waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await brokenPage.locator('#supporterList > article a:visible').count(), 2);
     const fallback = brokenPage.locator('#directoryFallback');
     await fallback.waitFor();
     assert.equal(await fallback.getAttribute('href'), 'games.html');
@@ -127,6 +181,9 @@ for (const engine of [chromium, webkit]) {
     await fallback.tap();
     await brokenPage.waitForURL(base.href + 'games.html');
     assert.deepEqual(errors, []);
+    await verifySponsor(browser, serve, true);
+    await verifySponsor(browser, serve, false);
+    console.log(engine.name(), 'verified isolated 320×50 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
   } finally {
     await browser.close();

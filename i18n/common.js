@@ -1,5 +1,6 @@
 // Site-localized UI strings. Column order: ja,en,es,pt-BR,zh-Hans,fr,de,ko,ru,it,zh-Hant,id,tr,vi,th.
 window.LabI18nRows = (window.LabI18nRows || []).concat([
+["広告","Advertisement","Publicidad","Publicidade","广告","Publicité","Werbung","광고","Реклама","Pubblicità","廣告","Iklan","Reklam","Quảng cáo","โฆษณา"],
 ["タッケウ", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu", "Takkeu"],
 ["ハナビン", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin", "Hanabin"],
 ["サイスピ", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi", "Saisupi"],
