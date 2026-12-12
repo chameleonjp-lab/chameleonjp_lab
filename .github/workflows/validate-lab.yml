@@ -39,10 +39,12 @@ jobs:
         run: node scripts/test-play-start-batch-browser.mjs --webkit
       - name: Build the validated commit
         env:
+          LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
           LAB_REFRESH_GAME_GUIDE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '1' || '0' }}
         run: npm run build
       - name: Verify catalog and ranking links with mocked requests
         run: |
+          node scripts/test-ranking-origin-browser.cjs
           node scripts/test-public-statistics-browser.mjs
           node scripts/test-public-statistics-browser.mjs --webkit
           npm run test:browser
