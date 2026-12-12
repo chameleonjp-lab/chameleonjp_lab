@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import LabCatalog from '../lab-catalog.js';
+import { projectRecentPlayCards, validateRecentPlayPeriods } from '../docs/chameleonjp-lab/staged/jst-play-periods/validate.mjs';
 
 const db = new PGlite();
 try {
@@ -86,6 +88,166 @@ try {
   assert.deepEqual((await db.query('select * from public.lab_play_summary_v1()')).rows, [{
     ranked_players:0,total_plays:0,today_plays:0,last_7_plays:0,last_30_plays:0
   }]);
+
+  // Deterministic reproduction of the two independent Lab period calculations.
+  // Do not bend the legacy monthly API; give both 7/30 consumers a single row set.
+  await db.exec(`
+    begin;
+    set local time zone 'UTC';
+    insert into public.games values
+      ('chameleol',true),('liquid_reversi',true),('rotation_reversi',true),('inactive',false),('songen_wo_kakeyouka3',true);
+    insert into private.kamereoru_launches values
+      ('2026-11-12 17:00:00+09'),('2026-11-12 19:00:00+09'),('2026-11-12 23:59:59.999+09'),
+      ('2026-11-13 00:00:00+09'),('2026-12-05 23:59:59.999+09'),
+      ('2026-12-06 00:00:00+09'),('2026-12-12 16:59:59.999+09'),
+      ('2026-12-12 17:00:00+09');
+    insert into private.kamereoru_ta_launches values
+      ('2026-11-13 00:00:00+09'),('2026-12-06 00:00:00+09'),('2026-12-12 17:00:00+09');
+    insert into private.game_play_sessions values
+      ('liquid_reversi','p','00000000-0000-0000-0000-000000000001','2026-12-06 00:00:00+09'),
+      ('inactive','p',null,'2026-12-12 16:00:00+09'),
+      ('songen_wo_kakeyouka3','p',null,'2026-12-12 16:00:00+09');
+    insert into public.score_runs values
+      ('liquid_reversi','p','00000000-0000-0000-0000-000000000001','2026-12-07 00:00:00+09');
+  `);
+  const anchor = '2026-12-12T17:00:00+09:00';
+  const [rolled] = (await db.query(`
+    select sum(play_count)::int as n from lab_ranking_private.game_plays_between(
+      (($1::timestamptz at time zone 'Asia/Tokyo') - interval '1 month') at time zone 'Asia/Tokyo',
+      $1::timestamptz
+    )
+  `, [anchor])).rows;
+  assert.equal(rolled.n, 8, 'old rolling month includes three excluded rows and omits two TA rows');
+  // Mimic the public summary's prior independently prepared period fields.
+  const prior = { total_plays:10000, ranked_players:8, today_plays:2, last_7_plays:15, last_30_plays:50 };
+  const captured = '2026-12-12T08:00:00+00:00';
+  const eligible = ['chameleol','liquid_reversi','rotation_reversi'];
+  const zeroRotation = {game_slug:'rotation_reversi',last_7_plays:0,last_30_plays:0};
+  const expected = {
+    summary:{...prior,last_7_plays:4,last_30_plays:7},
+    play_periods:{
+      version:1,generated_at:captured,since_7_jst:'2026-12-06',since_30_jst:'2026-11-13',
+      rows:[
+        {game_slug:'chameleol',last_7_plays:3,last_30_plays:6},
+        {game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1},
+        zeroRotation,
+      ],
+    },
+  };
+  assert.notEqual(expected.summary.last_30_plays, rolled.n);
+  await db.exec(await readSql('../docs/chameleonjp-lab/staged/jst-play-periods/periods.sql'));
+  async function stagedSnapshot(time) {
+    return (await db.query(`
+      select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
+    `, [time, JSON.stringify(prior)])).rows[0].document;
+  }
+  const actual = await stagedSnapshot(anchor);
+  assert.deepEqual(actual, expected);
+  const snapshot = {schema_version:1,generated_at:captured,...actual};
+  const nowMs = Date.parse(captured) + 1000;
+  const verify = (data, slugs = eligible, now = nowMs) => validateRecentPlayPeriods(data, slugs, now);
+  assert.deepEqual(verify(snapshot), {play_periods:expected.play_periods,last_7_plays:4,last_30_plays:7});
+  function refuses(mutate, message) {
+    const data = structuredClone(snapshot);
+    mutate(data);
+    assert.throws(() => verify(data), message);
+  }
+  refuses(s => delete s.play_periods, /capture/);
+  refuses(s => {s.play_periods.version = 2;}, /capture/);
+  refuses(s => {s.play_periods.generated_at = '2026-12-12T08:00:00.000001+00:00';}, /capture/);
+  refuses(s => {s.play_periods.since_7_jst = '2026-12-05';}, /anchors/);
+  refuses(s => {s.play_periods.since_30_jst = '2026-11-12';}, /anchors/);
+  refuses(s => {s.play_periods.rows.pop();}, /Incomplete/); // Missing zero row: totals still agree.
+  refuses(s => {s.play_periods.rows[2] = s.play_periods.rows[1];}, /duplicate/);
+  refuses(s => {s.play_periods.rows[2].game_slug = 'inactive';}, /Unknown/);
+  refuses(s => {delete s.play_periods.rows[2];}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_7_plays = 1;}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_30_plays = -1;}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_30_plays = '0';}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_30_plays = Number.MAX_SAFE_INTEGER;}, /overflow/);
+  refuses(s => {s.summary.last_30_plays += 1;}, /reproduce summary/);
+  assert.throws(() => verify(snapshot, [...eligible,'chameleol']), /Incomplete/);
+  assert.throws(() => verify(snapshot, eligible, Date.parse(captured)+3*3600000+1), /stale/);
+  assert.throws(() => verify(snapshot, eligible, Date.parse(captured)-60001), /stale/);
+  assert.throws(() => validateRecentPlayPeriods(snapshot,eligible,nowMs,Date.parse(captured)+1), /stale/);
+  assert.doesNotThrow(() => validateRecentPlayPeriods(snapshot,eligible,nowMs,Date.parse(captured)));
+  assert.doesNotThrow(() => verify(snapshot, eligible, Date.parse(captured)+3*3600000));
+  assert.doesNotThrow(() => verify(snapshot, eligible, Date.parse(captured)-60000));
+
+  // Reuse the Lab catalog's grouped card rather than treating route names as card IDs.
+  const modes = ['sabasaba_normal','sabasaba_endless'];
+  const card = {slug:'sabasaba',title:'サバサバ',detailSlug:'sabasaba',statsSlugs:modes};
+  const games = LabCatalog.buildGamesFromRows(
+    [...modes].reverse().map(game_slug => ({game_slug,is_active:true})), card);
+  assert.deepEqual(games.map(({slug,statsSlugs}) => ({slug,statsSlugs})), [{slug:'sabasaba',statsSlugs:modes}]);
+  const unmatched = {game_slug:'dedicated_no_card',last_7_plays:1,last_30_plays:2};
+  const groupedSource = {
+    ...snapshot,
+    summary:{...snapshot.summary,last_7_plays:15,last_30_plays:25},
+    play_periods:{...snapshot.play_periods,rows:[
+      {game_slug:modes[0],last_7_plays:11,last_30_plays:20},
+      {game_slug:modes[1],last_7_plays:3,last_30_plays:3},
+      unmatched,
+    ]},
+  };
+  const grouped = verify(groupedSource, [...modes,unmatched.game_slug]);
+  assert.deepEqual(projectRecentPlayCards(grouped,games), {
+    cards:[{game_slug:'sabasaba',last_7_plays:14,last_30_plays:23}],
+    unassigned:[unmatched],last_7_plays:15,last_30_plays:25,
+  });
+  assert.throws(() => projectRecentPlayCards(grouped, [...games,{slug:modes[0]}]), /assigned more than once/);
+  assert.throws(() => projectRecentPlayCards(grouped, [{...card,statsSlugs:[...modes,modes[0]]}]), /assigned more than once/);
+
+  // At JST midnight only earlier play dates are eligible; the UTC date is still December 5.
+  const midCapture = '2026-12-05T15:00:00+00:00';
+  const midnight = await stagedSnapshot('2026-12-06 00:00:00+09');
+  assert.deepEqual(midnight.summary, {...prior,last_7_plays:1,last_30_plays:6});
+  assert.deepEqual(midnight.play_periods, {
+    version:1,generated_at:midCapture,since_7_jst:'2026-11-30',since_30_jst:'2026-11-07',
+    rows:[
+      {game_slug:'chameleol',last_7_plays:1,last_30_plays:6},
+      {game_slug:'liquid_reversi',last_7_plays:0,last_30_plays:0},
+      zeroRotation,
+    ],
+  });
+  const midnightMs = Date.parse(midCapture);
+  const oldDayCapture = '2026-12-05T14:59:59.999+00:00';
+  const oldDay = {schema_version:1,generated_at:oldDayCapture,...await stagedSnapshot(oldDayCapture)};
+  const priorCopy = structuredClone(oldDay);
+  assert.equal(Date.parse(oldDayCapture),midnightMs-1);
+  assert.doesNotThrow(() => verify(oldDay,eligible,midnightMs-1));
+  assert.throws(() => verify(oldDay,eligible,midnightMs), /current JST day/);
+  assert.deepEqual(oldDay,priorCopy,'failed validation must not alter the old date or counts');
+  const newDay = {schema_version:1,generated_at:midCapture,...midnight};
+  assert.throws(() => verify(newDay,eligible,midnightMs-1), /current JST day/);
+  assert.doesNotThrow(() => verify(newDay,eligible,midnightMs));
+  // Withdrawn titles leave both periods even while their receipts remain.
+  await db.exec("update public.games set is_active=false where game_slug='chameleol'");
+  const retired = await stagedSnapshot(anchor);
+  assert.deepEqual(retired.summary, {...prior,last_7_plays:1,last_30_plays:1});
+  assert.deepEqual(retired.play_periods.rows, [
+    {game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1},zeroRotation,
+  ]);
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:captured,...retired}, eligible.slice(1)));
+  await db.exec("update public.games set is_active=false where game_slug='liquid_reversi'");
+  const emptyPlays = await stagedSnapshot(anchor);
+  assert.deepEqual(emptyPlays.summary, {...prior,last_7_plays:0,last_30_plays:0});
+  assert.deepEqual(emptyPlays.play_periods.rows, [zeroRotation]);
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:captured,...emptyPlays}, ['rotation_reversi']));
+  await db.exec("update public.games set is_active=false where game_slug='rotation_reversi'");
+  const emptyCatalog = await stagedSnapshot(anchor);
+  assert.deepEqual(emptyCatalog.play_periods.rows, []);
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:captured,...emptyCatalog}, []));
+  assert.equal((await db.query(`
+    select has_function_privilege('anon',
+       'private.lab_recent_play_periods_rehearsal_v1(timestamptz,jsonb)'::regprocedure::oid, 'execute') as allowed
+  `)).rows[0].allowed, false);
+  await db.exec('set local role anon');
+  await assert.rejects(db.query(`
+    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb)
+  `, [anchor, JSON.stringify(prior)]), {code:'42501'});
+  await db.exec('rollback');
+  console.log('Same-source 7/30 JST rehearsal passed: rolling divergence, cutoff, replay dedup, TA, and hidden/empty periods.');
   console.log('Play summary verified across all three Tokyo date boundaries, distinct ranked names, guest receipts and hidden games.');
   console.log('Monthly play totals verified across period boundaries, mode cutover, guest starts and overlapping sources.');
 } finally {await db.close();}
