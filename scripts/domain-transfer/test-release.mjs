@@ -22,6 +22,9 @@ test('compare the real catalog format, aliases, multiple modes, and unlisted gam
   assert.equal(inventory([...changed, changed[0]], guide).reviewed, games.length);
   const listed = [...rows, { game_url: target + '/porch_pirate/', is_active: true }];
   assert.equal(inventory(listed, guide + link(['porch_pirate'])).listed, games.length);
+  const direct = guide + '<a itemprop="url" href="' + target + '/porch_pirate/">';
+  assert.equal(inventory(listed, direct).listed, games.length);
+  assert.throws(() => inventory(listed, direct.replace(target, target + '.invalid')));
   assert.throws(() => inventory([...rows.slice(1), rows[1]], guide));
   assert.throws(() => inventory(rows, guide.replace('/toraniyasashiku/', '/sainome/')));
   assert.throws(() => inventory(rows, guide.replace('/toraniyasashiku/', 'https://elsewhere.invalid/')));

@@ -33,7 +33,7 @@ export async function publishStatistics(stage, request = fetch) {
   }
   if (!boards || typeof boards !== 'object' || !Object.keys(boards).length) throw new Error('Missing rankings');
   const active = new Set(snapshot.games.map(g=>g.game_slug));
-  const separate = new Set(['chameleol','liquid_reversi','rotation_reversi',...firstPages.map(p=>p.slug)]);
+  const separate = new Set(['chameleol','liquid_reversi','rotation_reversi','porch_pirate',...firstPages.map(p=>p.slug)]);
   for (const slug of active) {
     if (!separate.has(slug) && !Object.hasOwn(boards,slug)) throw new Error('Missing ranking for '+slug);
   }

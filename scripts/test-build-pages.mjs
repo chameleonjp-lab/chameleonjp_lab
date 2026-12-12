@@ -410,3 +410,15 @@ test('public Lab entry pages do not advertise the opt-in record transfer page', 
   // Keep the transfer page available for explicit handoffs; only remove links to it.
   assert.ok((await source('scripts/domain-transfer/index.html')).includes('<html'));
 });
+
+test('Porch Pirate uses the new origin for the game and its image and only appears when active', async () => {
+  const { renderGuide } = await import('./game-guide.mjs');
+  const [guide, index] = await Promise.all(['games.html','index.html'].map(name => readFile(new URL('../'+name, import.meta.url),'utf8')));
+  const row = { game_slug:'porch_pirate', title:'置き配トラップ', game_url:'https://chameleonjp.com/porch_pirate/', is_active:true };
+  const card = renderGuide(guide, index, [row, row]).match(/<h3 id="title-porch_pirate">[^]*?<\/li>/g);
+  assert.equal(card?.length,1);
+  assert.ok(card[0].includes('href="'+row.game_url+'"'));
+  assert.ok(card[0].includes('src="'+row.game_url+'assets/art/share-frame.jpg"'));
+  assert.doesNotMatch(card[0], /ranking\.html/);
+  assert.doesNotMatch(renderGuide(guide,index,[{...row,is_active:false}]),/title-porch_pirate/);
+});
