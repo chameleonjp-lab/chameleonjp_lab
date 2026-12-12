@@ -120,6 +120,13 @@ const points = (n) => n + '点';
 const seconds = (n) => n.toFixed(2) + '秒';
 const turns = (n) => n + 'ターン';
 const unlocked = (n) => n === 1;
+// porch_pirate/src/save/save-format.mjs, format 4. Validate before touching
+// any bits. Purchases use bits 0–5, mute uses bit 6, then 9 × 5 × 3 levels.
+const porchSave = (v) =>
+  Array.isArray(v) && [5, 6].includes(v.length) && v.every(count) &&
+  v[0] === 4 && v[1] >= 1 && v[1] <= 100000 && v[2] <= 1e9 && v[3] <= 1e9 &&
+  v[4] < 128 * 9 * 5 * 3 && (v[5] ?? 0) <= 1e9;
+
 export const records = [
   record(
     'kakomare',
@@ -346,6 +353,20 @@ export const records = [
     {
       extract: ({ bestRuleVersion, bestScore, bestChain, practiceCompleted, practiceSkipped }) =>
         ({ bestRuleVersion, bestScore, bestChain, practiceCompleted, practiceSkipped }),
+    },
+  ),
+  record(
+    'porch-pirate', '置き配トラップ', 'porch-paint-trap:v1',
+    (v) => porchSave(v) && !(v[4] & 64),
+    ([, day, cash, best, code]) =>
+      day + '日目、所持 ' + points(cash) + '、最高 ' + points(best) +
+      '、中身 Lv.' + (1 + Math.floor(code / 128) % 9),
+    {
+      extract(v) {
+        valid(porchSave(v));
+        v[4] &= ~64;
+        return v;
+      },
     },
   ),
 ];

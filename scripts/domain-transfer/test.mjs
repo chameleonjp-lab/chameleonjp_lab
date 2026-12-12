@@ -20,9 +20,9 @@ test('only recognized slots, no private or pending reads, round trip and repeat'
     },
   });
   assert.deepEqual(skipped, []);
-  assert.equal(entries.length, 32);
+  assert.equal(entries.length, 33);
   assert.deepEqual(new Set(entries.map((r) => r.id)), new Set(Object.keys(sample)));
-  assert.deepEqual(new Set(records.map((r) => r.key)).size, 32);
+  assert.deepEqual(new Set(records.map((r) => r.key)).size, 33);
   for (const [k, v] of Object.entries(seed)) if (v.startsWith('private-')) assert(!read.has(k));
   const file = encode(entries);
   assert(!file.includes('private-'));
@@ -31,7 +31,7 @@ test('only recognized slots, no private or pending reads, round trip and repeat'
   assert(restore(next, entries).every((r) => !r.saved));
   assert.deepEqual(Object.fromEntries(old.data), seed);
   assert.equal(JSON.parse(next.getItem(key('kakomare'))).profile.name, '');
-  assert.equal(next.data.size, 32);
+  assert.equal(next.data.size, 33);
 });
 test('aliases and negative scores survive. Any existing bytes, including damaged saves, block replacement', () => {
   const old = store({
@@ -127,7 +127,7 @@ test('rollback copies only empty slots and enforces file origin', () => {
   assert.throws(() => encode(all, 'https://chameleonjp.com.example'));
   const old = store({ 'paripari.best': '1000' });
   const result = restore(old, decode(file, target));
-  assert.equal(result.filter((r) => r.saved).length, 31);
+  assert.equal(result.filter((r) => r.saved).length, 32);
   assert.equal(old.getItem('paripari.best'), '1000');
 });
 test('separate progress from identity, decks, tickets, previous rules and pending submissions', () => {
@@ -164,4 +164,45 @@ test('IndexedDB data never enters localStorage and never contains player IDs or 
     { id: 'time-attack-1', data: -2 },
     { id: 'brightness', data: { arbitrary: true } },
   ]) assert.throws(() => encode([bad]));
+});
+
+test('Porch Pirate v4 transfers progress, including purchases, but not the sound setting', () => {
+  const slot = 'porch-paint-trap:v1';
+  for (const [raw, clean] of [
+    [[4, 1, 0, 0, 0], [4, 1, 0, 0, 0]],
+    [[4, 18, 2400, 7000, 127], [4, 18, 2400, 7000, 63]],
+    [[4, 100000, 1e9, 1e9, 17279, 1e9], [4, 100000, 1e9, 1e9, 17215, 1e9]],
+  ]) {
+    const old = store({ [slot]: JSON.stringify(raw) });
+    const { entries, skipped } = collect(old);
+    assert.deepEqual(skipped, []);
+    assert.deepEqual(entries, [{ id: 'porch-pirate', data: clean }]);
+    assert.equal(describe(entries[0]).title, '置き配トラップ');
+    const next = store();
+    assert(restore(next, decode(encode(entries)))[0].saved);
+    assert.equal(next.getItem(slot), JSON.stringify(clean));
+    assert.deepEqual(collect(next).entries, entries);
+    assert.equal(old.getItem(slot), JSON.stringify(raw));
+    for (const existing of ['', 'corrupt', '[5,3,250,10,3]', '[4,1,0,0,0]']) {
+      const occupied = store({ [slot]: existing });
+      assert(!restore(occupied, entries)[0].saved);
+      assert.equal(occupied.getItem(slot), existing);
+    }
+  }
+});
+
+test('reject malformed or future Porch Pirate records without truncating values or overwriting data', () => {
+  const slot = 'porch-paint-trap:v1';
+  for (const data of [
+    [5,1,0,0,0], [4,0,0,0,0], [4,100001,0,0,0], [4,1,1.5,0,0], [4,1,1e9+1,0,0],
+    [4,1,0,-1,0], [4,1,0,0,17280], [4,1,0,0,4294967296], [4,1,0,0,-1],
+    [4,1,0,0,0,1e9+1], [4,1,0,0,'0'], [4,1,0,0], [4,1,0,0,0,1,'name'], null, {v:3},
+  ]) {
+    const current = store({ [slot]: JSON.stringify(data) });
+    assert.deepEqual(collect(current), { entries: [], skipped: ['置き配トラップ'] });
+    const next = store();
+    assert.throws(() => restore(next, [all[0], { id: 'porch-pirate', data }]));
+    assert.equal(next.data.size, 0);
+  }
+  assert.throws(() => encode([{ id: 'porch-pirate', data: [4,1,0,0,64] }]));
 });

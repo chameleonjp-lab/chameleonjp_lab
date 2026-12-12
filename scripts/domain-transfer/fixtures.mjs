@@ -36,6 +36,7 @@ export const sample = {
   'rotation-alpha': 1,
   'rotation-beta': 1,
   'rotation-omega': 1,
+  'porch-pirate': [4, 18, 2400, 7000, 17279, 580],
   paripari: 480,
   masumen: { highScore: 920, bestWave: 5 },
   sabasaba: { normal: 50, endless: null },

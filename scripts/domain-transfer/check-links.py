@@ -81,7 +81,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('mode', choices=['before', 'after', 'rehearse'])
     mode = parser.parse_args().mode
-    if len(GAMES) != 54 or len(set(g[0] for g in GAMES)) != 54:
+    if len(GAMES) != 55 or len(set(g[0] for g in GAMES)) != 55:
         raise SystemExit('Review catalog changes before testing.')
     if mode == 'rehearse':
         for g in GAMES:
@@ -96,7 +96,7 @@ def main():
                      (lambda u: fixture(u, 'http://chameleonjp.com/'), False)]
             if any(inspect(g, 'after', fn)['ok'] != expected for fn, expected in cases):
                 raise SystemExit(g[0])
-        print('Synthetic only: 54 games x 7 cases. Production status unknown.')
+        print(f'Synthetic only: {len(GAMES)} games x 7 cases. Production status unknown.')
         return
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         results = list(pool.map(lambda g: inspect(g, mode), GAMES))
