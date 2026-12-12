@@ -59,6 +59,10 @@ try{
       return (await Promise.all([r,done]))[0];
      };
      window.queue={reserve:x=>reserveRotationGroup(tx,x),settle:x=>settleRotationGroup(tx,x),
+      settleWithWriteFailure:(input,failOn)=>settleRotationGroup(work=>tx(s=>work({...s,delete:async id=>{
+       if(id===failOn)throw Error('fixture rejects the second deletion');
+       return s.delete(id);
+      }})),input),
       put:rows=>tx(async s=>{for(const row of rows)await s.put(row);}),
       read:ids=>tx(async s=>{const values=[];for(const id of ids)values.push((await s.get(id))??null);return values;})};
     });
@@ -78,6 +82,19 @@ try{
    const reopened=await openTab();
    assert.deepEqual(await reopened.evaluate(ids=>queue.read(ids),[id(1),id(2),id(3),id(4)]),[null,null,rows[2],arrived]);
    assert.equal((await reopened.evaluate(x=>queue.settle(x),payload)).status,'stale');
+   const nextClock=now+60_020;
+   const next=await reopened.evaluate(x=>queue.reserve(x),{candidates:[rows[2],arrived],now:nextClock,token:'after-reopen'});
+   assert.deepEqual(next.ids,[id(3),id(4)]);
+   const completion={lease:next.lease,acknowledged:next.ids,due:nextClock+60_000};
+   const abortMirror=await reopened.evaluate(async({completion,failOn})=>{
+    try {await queue.settleWithWriteFailure(completion,failOn);return 'write unexpectedly succeeded';}
+    catch (error) {return error.message;}
+   },{completion,failOn:id(4)});
+   assert.equal(abortMirror,'fixture rejects the second deletion');
+   assert.deepEqual(await reopened.evaluate(ids=>queue.read(ids),[id(3),id(4),'legacy-retry']),[rows[2],arrived,next.lease]);
+   assert.deepEqual((await reopened.evaluate(x=>queue.settle(x),completion)).deleted,[id(3),id(4)]);
+   assert.deepEqual(await reopened.evaluate(ids=>queue.read(ids),[id(3),id(4)]),[null,null]);
+   console.log(engine.name()+': failed second delete rolls back the first delete and retains the matching lease.');
    const retry=await reopened.evaluate(async({retryRoot,backoff})=>{
     const delayFor=new Function('minute','Math',backoff+';return legacyRetryDelay;')(60_000,{...Math,min:Math.min, floor:Math.floor,random:()=>0.5});
     const results=[];
