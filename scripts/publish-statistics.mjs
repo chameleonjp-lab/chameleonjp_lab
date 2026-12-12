@@ -1,5 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {publishDetail,writeRanking} from './publish-detail.mjs';
+import {firstPages} from '../ranking-files.mjs';
 
 const slugPattern = /^[a-z0-9][a-z0-9_]{0,95}$/;
 const validCount = value => Number.isSafeInteger(value) && value >= 0;
@@ -30,8 +32,14 @@ export async function publishStatistics(stage, request = fetch) {
     throw new Error('Missing, stale or invalid public statistics');
   }
   if (!boards || typeof boards !== 'object' || !Object.keys(boards).length) throw new Error('Missing rankings');
+  const active = new Set(snapshot.games.map(g=>g.game_slug));
+  const separate = new Set(['chameleol','liquid_reversi','rotation_reversi',...firstPages.map(p=>p.slug)]);
+  for (const slug of active) {
+    if (!separate.has(slug) && !Object.hasOwn(boards,slug)) throw new Error('Missing ranking for '+slug);
+  }
   await mkdir(join(stage,'boards'));
   for (const [slug,board] of Object.entries(boards)) {
+    if (!active.has(slug)) throw new Error('Inactive ranking');
     const time = Date.parse(board.generated_at);
     if (!slugPattern.test(slug) || !Object.hasOwn(snapshot.stats,slug) || !Number.isFinite(time) ||
         time < Date.now()-3*3600000 || time > Date.now()+60000) throw new Error('Invalid ranking snapshot');
@@ -49,7 +57,7 @@ export async function publishStatistics(stage, request = fetch) {
       });
       tabs[type]={rows,more:tab.more};
     }
-    await writeFile(join(stage,'boards',slug+'.json'),JSON.stringify({generated_at:board.generated_at,tabs}),{flag:'wx'});
+    await writeRanking(stage,'boards/'+slug+'.json',board.generated_at,{generated_at:board.generated_at,tabs});
   }
   const pick = (obj, keys) => Object.fromEntries(keys.map(key => [key,obj[key]]));
   const games = snapshot.games.map(game => pick(game, [
@@ -69,7 +77,8 @@ export async function publishStatistics(stage, request = fetch) {
       monthly,liquid:stats.liquid_reversi.total_play_count-580000};
     await writeFile(process.env.LAB_LEGACY_COUNTS_OUTPUT,JSON.stringify(compatible));
   }
-  for (const name of ['index.html','ranking.html']) {
+  await publishDetail(stage,api,key,request,publicDocument);
+  for (const name of ['index.html','ranking.html','inubo-ranking.html']) {
     const path=join(stage,name);
     const html=await readFile(path,'utf8');
     if (!html.includes('</head>')) throw new Error('Missing document head');
