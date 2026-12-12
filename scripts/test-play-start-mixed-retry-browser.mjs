@@ -91,4 +91,127 @@ try{
     ' did not delay batch; reopening preserves old retry and exact identities; zero production requests.');
   await c.close();
  }
+ for(const [modeConflict,maskLocal] of [[false,false],[true,false],[false,true]]){
+ const ctx=await browser.newContext({serviceWorkers:'block'});
+ const requests=[];
+ await ctx.routeWebSocket('**/*',s=>s.close());
+ await ctx.route('**/*',r=>{
+  const req=r.request(),u=new URL(req.url());
+  if(u.origin===origin&&u.pathname==='/fixture')return r.fulfill({contentType:'text/html',body:'<script type="module">import {recordPlayStart} from "/start.js";window.disputedStart=recordPlayStart;window.ready=true;</script>'});
+  if(u.origin===origin&&u.pathname==='/start.js')return r.fulfill({contentType:'text/javascript',body:files.get('play-start.js').replace(/^const path = .*;$/m,"const path = '/fixture/';")});
+  if(u.origin===origin&&u.pathname.endsWith('/lab_record_play_start_v1')&&req.method()==='POST'){
+   requests.push(req.postDataJSON());return r.fulfill({json:true});
+  }
+  return r.abort();
+ });
+ const id='11111111-1111-4111-8111-111111111111', ready='22222222-2222-4222-8222-222222222222';
+ const old='chameleonjp-lab:play-start:v1:', retained='chameleonjp-lab:play-start-retained:v2:';
+ const before=Date.parse('2026-12-06T14:59:59Z');
+ await ctx.addInitScript(({id,ready,old,retained,before,modeConflict,maskLocal})=>{
+  window.online=false;
+  Object.defineProperty(navigator,'onLine',{get(){return window.online;}});
+  Object.defineProperty(window,'indexedDB',{get(){return undefined;}});
+  Date.now=()=>before+61000;
+  localStorage.setItem(old+id,JSON.stringify({slug:'game_a',mode:'default',time:before,id}));
+  localStorage.setItem(retained+id,JSON.stringify({slug:modeConflict?'game_a':'game_b',mode:modeConflict?'hard':'default',time:before,id}));
+  localStorage.setItem(retained+ready,JSON.stringify({slug:'game_c',mode:'default',time:before+1,id:ready}));
+  const get=Storage.prototype.getItem;
+  let blocked=maskLocal;
+  Storage.prototype.getItem=function(k){
+   if(blocked&&k===retained+id)throw new DOMException('Temporarily denied a local twin','SecurityError');
+   return get.call(this,k);
+  };
+  window.unmaskLocal=()=>{blocked=false;};
+ },{id,ready,old,retained,before,modeConflict,maskLocal});
+ const p=await ctx.newPage();
+ await p.goto(origin+'/fixture');await p.waitForFunction(()=>window.ready);
+ await p.evaluate(()=>{window.online=true;dispatchEvent(new Event('online'));});
+ for(let i=0;i<100&&!requests.length;i++)await new Promise(r=>setTimeout(r,25));
+ assert.deepEqual(requests,[{p_play_id:ready,p_game_slug:'game_c'}]);
+ if(maskLocal){
+  assert.equal(await p.evaluate(id=>window.disputedStart('game_a',{id}),id),false);
+  await p.evaluate(()=>{window.unmaskLocal();dispatchEvent(new Event('online'));});
+ }
+ const left=await p.evaluate(([k,q])=>[JSON.parse(localStorage.getItem(k)),JSON.parse(localStorage.getItem(q))],[old+id,retained+id]);
+ assert.equal(left[0].slug,'game_a');
+ assert.equal(left[1].slug,modeConflict?'game_a':'game_b');
+ assert.equal(left[1].mode,modeConflict?'hard':'default');
+ const refused=await p.evaluate(({id,before})=>window.disputedStart('game_a',{id,startedAt:before}),{id,before});
+ assert.equal(refused,false,'a repeat handoff cannot overwrite or send a disputed receipt');
+ assert.deepEqual(requests,[{p_play_id:ready,p_game_slug:'game_c'}]);
+ console.log('PASS only the independent receipt was sent; both disputed receipts preserved');
+ await ctx.close();
+ }
+
+ // A different IndexedDB receipt may exist even while startup code can read LocalStorage.
+ // Delay the journal module and exercise both the cold pump and an immediate pagehide.
+ for(const maskPrimary of [false,true]){
+  const c=await browser.newContext({serviceWorkers:'block'}), requests=[];
+  const id='11111111-1111-4111-8111-111111111111', good='22222222-2222-4222-8222-222222222222';
+  const prefix='chameleonjp-lab:play-start-retained:v2:';
+  const modulePath='/play-start-backup.mjs';
+  let allowJournal;
+  const gate=new Promise(resolve=>{allowJournal=resolve;});
+  await c.routeWebSocket('**/*',socket=>socket.close());
+  await c.route('**/*',async route=>{
+   const request=route.request(), url=new URL(request.url());
+   if(url.origin!==origin)return route.abort();
+   if(url.pathname==='/seed')return route.fulfill({contentType:'text/html',body:'<!doctype html><p>seed</p>'});
+   if(url.pathname==='/read')return route.fulfill({contentType:'text/html',body:
+    '<!doctype html><script type=module>import {recordPlayStart} from "/start.js";window.testStart=recordPlayStart;</script>'});
+   if(url.pathname==='/start.js')return route.fulfill({contentType:'text/javascript',
+    body:files.get('play-start.js').replace(/^const path = .*;$/m,"const path = '/shim/';")});
+   if(url.pathname===modulePath){
+    if(!url.searchParams.has('seed'))await gate;
+    return route.fulfill({contentType:'text/javascript',body:files.get('play-start-backup.mjs')});
+   }
+   if(url.pathname==='/shim/lab_record_play_start_v1'&&request.method()==='POST'){
+    requests.push(request.postDataJSON());return route.fulfill({json:true});
+   }
+   return route.abort();
+  });
+  await c.addInitScript(({maskPrimary,key})=>{
+   if(location.pathname!=='/read')return;
+   window.warnings=[];
+   addEventListener('lab-play-count-warning',event=>window.warnings.push(event.detail.code));
+   const get=Storage.prototype.getItem;
+   let blocked=maskPrimary;
+   Storage.prototype.getItem=function(k){
+    if(blocked&&k===key)throw new DOMException('Temporarily denied a single receipt','SecurityError');
+    return get.call(this,k);
+   };
+   window.unmaskPrimary=()=>{blocked=false;};
+  },{maskPrimary,key:prefix+id});
+  const page=await c.newPage();
+  try{
+   await page.goto(origin+'/seed');
+   await page.evaluate(async({id,good,prefix,modulePath})=>{
+    const journal=await import(modulePath+'?seed=1');
+    const start={id,slug:'game_a',mode:'default',time:Date.now()-180000};
+    await journal.saveFallback({...start,slug:'game_b',batch:false});
+    localStorage.setItem(prefix+id,JSON.stringify(start));
+    localStorage.setItem(prefix+good,JSON.stringify({...start,id:good,slug:'game_c',time:start.time+1}));
+   },{id,good,prefix,modulePath});
+   await page.goto(origin+'/read',{waitUntil:'commit'});
+   await page.waitForFunction(()=>typeof window.testStart==='function');
+   await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));
+   await page.waitForTimeout(180);
+   assert.deepEqual(requests,[],'must wait for the journal before startup or close sends');
+   allowJournal();
+   await page.waitForFunction(key=>localStorage.getItem(key)===null,prefix+good);
+   assert.deepEqual(requests,[{p_play_id:good,p_game_slug:'game_c'}]);
+   if(maskPrimary){
+    assert.equal(await page.evaluate(id=>window.testStart('game_a',{id}),id),false);
+    await page.evaluate(()=>{window.unmaskPrimary();dispatchEvent(new Event('online'));});
+   }
+   await page.waitForFunction(()=>window.warnings.includes('fallback_identity_conflict'));
+   const kept=await page.evaluate(async({id,prefix,modulePath})=>{
+    const journal=await import(modulePath+'?seed=1');
+    return [JSON.parse(localStorage.getItem(prefix+id)).slug,(await journal.listFallback()).find(row=>row.id===id)?.slug];
+   },{id,prefix,modulePath});
+   assert.deepEqual(kept,['game_a','game_b']);
+   assert.equal(await page.evaluate(id=>window.testStart('game_a',{id}),id),false,'same ID cannot be handed off again');
+   console.log(engine.name()+' waited for the IndexedDB journal, preserved both conflicting originals, and sent only the independent receipt');
+  }finally{allowJournal();await c.close();}
+ }
 }finally{await browser.close();}

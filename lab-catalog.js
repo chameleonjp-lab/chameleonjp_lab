@@ -24,7 +24,7 @@ const LabCatalog = (() => {
     "erabaretan"
   ]);
 
-  // Curated public play links without Supabase game registration or rankings.
+  // Curated games that show a play counter without a score ranking.
   const PLAY_ONLY_GAMES = [{
     slug: "rotation_reversi",
     title: "回転リバーシ",
@@ -38,7 +38,9 @@ const LabCatalog = (() => {
 
   function withPlayOnlyGames(games) {
     const exists = new Set(games.map(game => game.slug));
-    return [...games, ...PLAY_ONLY_GAMES.filter(game => !exists.has(game.slug)).map(game => ({ ...game }))];
+    const countOnly = new Set(PLAY_ONLY_GAMES.map(game => game.slug));
+    return [...games.map(game => countOnly.has(game.slug) ? {...game, playOnly:true} : game),
+      ...PLAY_ONLY_GAMES.filter(game => !exists.has(game.slug)).map(game => ({...game}))];
   }
 
   function isVisibleGame(game, live) {
@@ -86,7 +88,11 @@ const LabCatalog = (() => {
 
   function withVerifiedPlayUrl(game) {
     const original = game.url;
-    const url = VERIFIED_PLAY_URL_MOVES.get(original);
+    // Keep lookup keys stable if a new catalog outlives a rollback.
+    const key = typeof original === "string"
+      ? original.replace(/^https:\/\/chameleonjp\.com(\/[a-z0-9_-]+\/)$/i, "https://chameleonjp-lab.github.io$1")
+      : original;
+    const url = VERIFIED_PLAY_URL_MOVES.get(key) || (key !== original ? key : null);
     if (!url) return game;
 
     // Match complete URL tokens, not an alias, an unrelated link, or a query variant.

@@ -23,16 +23,30 @@ const originalHashes={
  'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql':'95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095',
 };
 const profile=process.env.REPLAY_PROFILE||'original';
-assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate','dec11-combined'].includes(profile),'unknown pinned replay profile');
+assert.ok(['original','dec11-deployed','dec11-retry-candidates','dec11-resume-candidate','dec11-combined','dec12-pilot-main'].includes(profile),'unknown pinned replay profile');
 const current=profile!=='original';
-const retryCandidates=['dec11-retry-candidates','dec11-combined'].includes(profile);
+const order=process.env.REPLAY_ORDER||'legacy-first';
+assert.ok(order==='legacy-first'||(profile==='dec12-pilot-main'&&order==='batch-first'),'unknown or unsupported replay order');
+const retryCandidates=['dec11-retry-candidates','dec11-combined','dec12-pilot-main'].includes(profile);
+assert.ok(profile!=='dec12-pilot-main'||!assetsRoot,'current profile pins the adapter and Lab only; packaged UI needs separate proof');
 const expected={...originalHashes,
  ...(current?{'ranking-client.js':'8c464c4bfbfcf89c6f96ab736fc31e0ed20a9c37fcb5714f0cb278fe3e893732'}:{}),
  ...(profile==='dec11-resume-candidate'?{'play-start.js':'692f62a8dce946da285da71b9f67fb7948719ab709d638a67874e1cc01770ee1'}:{}),
  ...(retryCandidates?{
   'play-start.js':profile==='dec11-combined'?'3d2de05d98fecbb8876a3fcc6d9212e4fa1c404ad7682c2362307dee5ee04207':'059f82df9d42e280a839bc79b6b3f7759c35be9e64e81583a0e5c4fadc7c1939',
   'play-start-batch.mjs':'fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa',
- }:{})
+ }:{}),
+ ...(profile==='dec12-pilot-main'?{
+  "ranking-client.js": "e752c59dd5c8c191a2d3db1d9ee2867d3d7a105eb9f019236de2e7f6a1712c0b",
+  "play-start.js": "3d2de05d98fecbb8876a3fcc6d9212e4fa1c404ad7682c2362307dee5ee04207",
+  "play-start-backup.mjs": "33bc11e5ea939270e989b6e961da596c5caf64ec70effa67534c1b01d56b9f9f",
+  "play-start-batch.mjs": "fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa",
+  "scripts/test-lab-play-start-batch.mjs": "876b3d19d74e2dda8829146eb2fb0c39e5f619b2a34f2c431a842115bc4c39dc",
+  "docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql": "08e737b1d8f081f534260672f3fe856a847b9296dc4b73e10ef9582872ee88f7",
+  "docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql": "ed3e3ce9e5523f7cf03dda212d96e75899a50cd61fdc3ca7af4cb00c08522593",
+  "docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql": "ff9290659cc6752936eb081296b82a8bc1e44f0eb33e0732d032b73f2b2df25e",
+  "docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql": "95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095"
+}:{})
 };
 async function pinned(name) {
  const p=name==='ranking-client.js'?resolve(gameFile):resolve(labRoot,name);
@@ -64,6 +78,10 @@ const total=async()=>Number((await q("select total_play_count from public.get_ga
 assert.ok(local['ranking-client.js'].includes('const GALAXY_BATCH_CANDIDATE = false'));
 assert.ok(local['play-start.js'].includes('const BATCH_MODES = Object.freeze({});'));
 let t=Date.now(),drop=true;
+const ownership=process.env.OWNERSHIP, attempts=[];
+if(ownership)assert.ok(profile==='dec12-pilot-main'&&!assetsRoot&&!resultUi&&
+ ['race','legacy-first','batch-first'].includes(ownership),'unsupported ownership fixture');
+let blocked=!!ownership;
 const scenario=process.env.CASE||'same-day';
 assert.ok(['same-day','late-day','late-month'].includes(scenario));
 const jstDay=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
@@ -144,6 +162,10 @@ try{
     if(dropScore){dropScore=false;return route.fulfill({headers,status:503,body:'isolated lost ranking ack'});}
     return route.fulfill({headers,json:[{accepted:true,result_submission_id:p.p_submission_id,result_play_id:p.p_play_id}]});
    }
+   if(ownership&&method.startsWith('lab_record_play_start_')){
+    attempts.push({method,blocked,body:p});
+    if(blocked)return route.fulfill({headers,status:503,body:'isolated outage before acceptance'});
+   }
    if(method==='lab_record_play_start_v1'){
     const r=await q('select public.lab_record_play_start_v1($1,$2) as v',[p.p_play_id,p.p_game_slug]);
     logs.push({mode:'legacy',p,v:r.v});return route.fulfill({headers,json:r.v});
@@ -170,9 +192,47 @@ try{
   await p.locator('#play-btn').click();
   await p.locator('#hud.active').waitFor();
  };
- const old=await open('?old');assert.equal(await total(),0);await startGuest(old);await new Promise(r=>setTimeout(r,250));await expire(old,61000);
- await until(()=>logs.some(v=>v.mode==='legacy'),'old begin');
- assert.equal(await total(),1);await old.close();
+ if(ownership){
+  drop=false;
+  const tabs=await Promise.all([open('?old'),open('?pilot')]);
+  const same='12245678-1234-4123-8123-123456789012',other='12345678-1234-4123-8123-123456789013';
+  const handoff=(tab,id,route)=>tab.evaluate(async({id,route,t})=>{
+    const {recordPlayStart}=await import('/chameleonjp_lab/play-start.js');
+    return recordPlayStart.durable('galaxy_shark',{id,startedAt:t,...(route==='legacy'?{legacyOwned:true}:{requireBatch:true})});
+  },{id,route,t});
+  const received=ownership==='race'?await Promise.all([handoff(tabs[0],same,'legacy'),handoff(tabs[1],same,'batch')]):
+   await (async()=>{if(ownership==='legacy-first'){const a=await handoff(tabs[0],same,'legacy');return [a,await handoff(tabs[1],same,'batch')];}const b=await handoff(tabs[1],same,'batch');return [await handoff(tabs[0],same,'legacy'),b];})();
+  assert.equal(received.filter(Boolean).length,1);
+  const winner=received[0]?'legacy':'batch';
+  assert.equal(await handoff(tabs[0],other,winner==='legacy'?'batch':'legacy'),true);
+  await new Promise(r=>setTimeout(r,250));
+  for(const tab of tabs)await expire(tab,61000);
+  await until(()=>new Set(attempts.map(v=>v.method)).size===2,'both routes face an outage');
+  assert.equal(await total(),0);
+  await Promise.all(tabs.map(x=>x.close()));
+  const reopened=await open('?off');
+  blocked=false;
+  for(const offset of [130000,210000,350000]){
+    if(await total()===2)break;
+    await expire(reopened,offset);
+    await reopened.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    await new Promise(r=>setTimeout(r,350));
+  }
+  await until(async()=>await total()===2,'only two valid starts should be counted after reopen');
+  assert.deepEqual(logs.map(x=>x.mode).sort(),['batch','legacy']);
+  assert.equal(logs.find(x=>x.mode==='legacy').p.p_play_id,winner==='legacy'?same:other);
+  assert.equal(logs.find(x=>x.mode==='batch').p.p_total,1);
+  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({ownership,winner,total:await total(),attempts,accepted:logs}));
+ } else {
+ const dispatchOld=async()=>{
+   const old=await open('?old');await startGuest(old);
+   await new Promise(r=>setTimeout(r,250));await expire(old,61000);
+   await until(()=>logs.some(v=>v.mode==='legacy'),'old begin');
+   await old.close();
+ };
+ assert.equal(await total(),0);
+ if(order==='legacy-first'){await dispatchOld();assert.equal(await total(),1);}
  const page=await open('?pilot');await startGuest(page);
  const starts=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
    const req=indexedDB.open('chameleonjp-lab-play-start-batch-v2',1);
@@ -228,7 +288,9 @@ try{
  const close=()=>{window.dispatchEvent(new PageTransitionEvent('pagehide'));document.dispatchEvent(new Event('visibilitychange'));};
  await expire(page,61000);await page.evaluate(close);
  await until(()=>logs.filter(x=>x.mode==='batch').length===1,'batch commits before lost ack');
- assert.equal(logs.at(-1).p.p_total,2);assert.equal(await total(),3);
+ assert.equal(logs.at(-1).p.p_total,2);
+ if(order==='batch-first'){assert.equal(await total(),2);await dispatchOld();}
+ assert.equal(await total(),3);
  await new Promise(r=>setTimeout(r,250));await page.close();
  const reopened=await open('?off');
  await until(async()=>!(await reopened.evaluate(id=>!!localStorage.getItem('gs_ranking_result_v1:'+id),rankRunId)),'same named result ack on reopen');
@@ -239,14 +301,15 @@ try{
  await expire(reopened,beforeRetry);
  await new Promise(r=>setTimeout(r,170));assert.equal(logs.filter(x=>x.mode==='batch').length,1,'server wait floor');
  await expire(reopened,atRetry);await until(()=>logs.filter(x=>x.mode==='batch').length===2,'reopened sends same total');
- assert.deepEqual(logs.at(-1).p,logs.at(-2).p);assert.equal(await total(),3);
- assert.deepEqual(logs.map(v=>v.mode),['legacy','batch','batch']);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+ const batchLogs=logs.filter(v=>v.mode==='batch');
+ assert.deepEqual(batchLogs[1].p,batchLogs[0].p);assert.equal(await total(),3);
+ assert.deepEqual(logs.map(v=>v.mode),order==='legacy-first'?['legacy','batch','batch']:['batch','legacy','batch']);assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  const stat=await q("select total_play_count,player_count from public.get_game_play_stats('galaxy_shark')");
  assert.equal(Number(stat.player_count),1);assert.equal(Number(stat.total_play_count),3);
  if(scenario!=='same-day'){
   const count=async(a,b)=>Number((await q("select play_count from lab_ranking_private.game_plays_between(($1::date::timestamp at time zone 'Asia/Tokyo'),($2::date::timestamp at time zone 'Asia/Tokyo')) where game_slug='galaxy_shark'",[a,b]))?.play_count??0);
   const next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-  assert.equal(logs[1].p.p_play_day,jstDay(t));
+  assert.equal(batchLogs[0].p.p_play_day,jstDay(t));
   assert.deepEqual([await count(jstDay(t),next(jstDay(t))),await count(serverDay,next(serverDay))],[2,1]);
   if(scenario==='late-month'){
    const priorMonth=jstDay(t).slice(0,7)+'-01', thisMonth=serverDay.slice(0,7)+'-01';
@@ -254,5 +317,6 @@ try{
    assert.deepEqual([await count(priorMonth,thisMonth),await count(thisMonth,nextMonth)],[2,1]);
   }
  }
- console.log(JSON.stringify({profile,scenario,source:resultUi?'packaged-result-ui':assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:logs[1].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
+ console.log(JSON.stringify({profile,scenario,order,source:resultUi?'packaged-result-ui':assetsRoot?'packaged-start-button':'adapter-only',rankedPlayers:Number(stat.player_count),uniqueRankResults:rankScore.size,score:[...rankScore.values()][0].p_score,rankRpcCalls:rankCalls.length,old:1,new:2,total:await total(),sameCumulativeAfterReopen:logs.at(-1).p.p_total,afterLostAck:batchLogs[0].simulatedLostAck,waitFloorSec:expose?90:60,verifiedRetryBoundarySec:retryCandidates?(atRetry-61000)/1000:null,expose,unexpected:unexpected.length}));
+ }
 }finally{await browser.close();await db.close();}

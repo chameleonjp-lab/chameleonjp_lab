@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { isCatalogGameUrl } from './public-origin.mjs';
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -122,15 +123,7 @@ function compare(actual, expected, label) {
 
 function validateUrl(value, label) {
   try {
-    const url = new URL(value);
-    const allowed =
-      url.protocol === "https:" &&
-      (url.hostname === "chameleonjp.codeberg.page" ||
-        url.hostname === "chameleonjp-lab.github.io") &&
-      url.pathname.endsWith("/") &&
-      !url.search &&
-      !url.hash;
-    if (!allowed) {
+    if (!isCatalogGameUrl(value)) {
       fail(`${label}が許可されたHTTPS URLではありません: ${value}`);
     }
   } catch {

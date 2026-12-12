@@ -7,16 +7,69 @@ const retryKey = 'chameleonjp-lab:play-start-legacy-retry:v2';
 const path = 'https://mlpnjgezrnhdxsxolyzj.supabase.co/rest/v1/rpc/';
 const publishableKey = 'sb_publishable_drzcy0v97knU6FgjqSgBHw_0A9XPdFM';
 const officialOrigin = 'https://chameleonjp-lab.github.io';
+const officialOrigins = new Set([officialOrigin, 'https://chameleonjp.com']);
 // Every game is off until its actual start hooks, mode mapping, receipts and the
 // accepting receiver have been proved. Existing V1 receipts never move to V2.
 const BATCH_MODES = Object.freeze({});
-const listModes = new Set(['elevator_jump_hard_ej6_lift5','elevator_jump_normal_ej6_lift5',
-  'galaxy_shark','liquid_reversi','mojisu_mahou','otoshidama_chinchiro','rotation_reversi','tsunawataru']);
-let listUnavailableUntil = 0;
 const legacy = new Map();
 const ingress = new Map();
 const saved = new Set();
+const disputedStarts = new Set();
+const deferredPrimary = new Set();
+const deferredLocalPair = new Set();
+let primaryRetryTimer;
+
+function primaryKeysReadable(id) {
+  let store;
+  try {
+    store=globalThis.localStorage;
+    if(!store)return !(deferredPrimary.has(id)||deferredLocalPair.has(id));
+    // An unavailable store still uses the existing unduplicated journal path.
+    void store.length;
+  } catch { return !(deferredPrimary.has(id)||deferredLocalPair.has(id)); }
+  try {
+    for(const prefix of [legacyPrefix, legacyShadow, batchPrefix]) store.getItem(prefix+id);
+    return true;
+  } catch { return false; }
+}
+
+function armPrimaryRetry() {
+  if((!deferredPrimary.size&&!deferredLocalPair.size)||primaryRetryTimer!==undefined)return;
+  primaryRetryTimer=setTimeout(()=>{
+    primaryRetryTimer=undefined;
+    if(deferredLocalPair.size)pump();
+    void recoverFallback();
+  },30_000);
+}
+
+let startupJournalChecked = false;
+function holdDisputed(id, code) {
+  if (!disputedStarts.has(id)) emit(code);
+  disputedStarts.add(id);
+  deferredPrimary.delete(id);
+  deferredLocalPair.delete(id);
+  legacy.delete(id);
+  ingress.delete(id);
+  journalLegacy.delete(id);
+}
+function canDrainStarts() {
+  if (startupJournalChecked) return true;
+  try {
+    if (!globalThis.indexedDB) return true;
+  } catch {
+    // A blocked getter is different from an environment with no journal API.
+  }
+  void recoverFallback();
+  return false;
+}
 const minute = 60_000;
+const ROTATION_REVERSI = 'rotation_reversi';
+// Unlike Rotation, these modes may still use the original single-ID receiver.
+const optionalListModes = new Set([
+  'elevator_jump_hard_ej6_lift5', 'elevator_jump_normal_ej6_lift5', 'galaxy_shark',
+  'liquid_reversi', 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
+]);
+let listUnavailableUntil = 0;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validSegment = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 let alreadyUsed = false;
@@ -29,11 +82,21 @@ let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
 let fallbackImportAttempt = 0, fallbackImportDue = 0;
-let fallbackModule, fallbackRecoveryTimer, shadowBusy, fallbackWrites=Promise.resolve();
+let fallbackModule, fallbackRecoveryTimer, fallbackAccessTimer, shadowBusy, fallbackWrites=Promise.resolve();
 const journalLegacy=new Set();
 const backupRow=(p,batch)=>({id:p.id,slug:p.slug,mode:p.mode??'default',time:p.time,batch});
 function openFallback(){
-  try{if(!globalThis.indexedDB)return Promise.resolve(null);}catch{return Promise.resolve(null);}
+  try{
+    if(!globalThis.indexedDB)return Promise.resolve(null);
+  }catch{
+    // The journal may exist even when a quiet page cannot read the getter.
+    if(fallbackAccessTimer===undefined)fallbackAccessTimer=setTimeout(()=>{
+      fallbackAccessTimer=undefined;
+      void recoverFallback();
+    },30_000);
+    return Promise.resolve(null);
+  }
+  if(fallbackAccessTimer!==undefined){clearTimeout(fallbackAccessTimer);fallbackAccessTimer=undefined;}
   if(!fallbackModule&&Date.now()<fallbackImportDue)return Promise.resolve(null);
   clearTimeout(fallbackRecoveryTimer);
   const load=fallbackImportAttempt===0?()=>import('./play-start-backup.mjs')
@@ -70,20 +133,36 @@ function recoverFallback(){
     // An old cached journal module can still recover legacy UUIDs.
     const {rows,batchUsed:fromJournal}=typeof module.readFallbackState==='function'
       ?await module.readFallbackState():{rows:await module.listFallback(),batchUsed:false};
-    let wake=fromJournal&&!alreadyUsed;
+    let wake=!startupJournalChecked||(fromJournal&&!alreadyUsed);
     alreadyUsed ||= fromJournal;
-    if(!rows.length){if(wake)pump();return;}
+    const journalIds=new Set(rows.map(row=>row?.id));
+    for(const id of deferredPrimary){
+      if(!journalIds.has(id)&&primaryKeysReadable(id)){deferredPrimary.delete(id);wake=true;}
+    }
+    if(!rows.length){
+      startupJournalChecked=true;
+      armPrimaryRetry();
+      if(wake)pump();
+      return;
+    }
     recover();
     const retry=await module.readLegacyRetry();
     if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
     for(const row of rows){
+      if(disputedStarts.has(row.id))continue;
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
         typeof row.mode!=='string'||!validSegment.test(row.mode)||!Number.isSafeInteger(row.time)||row.time<0||
         typeof row.batch!=='boolean')continue;
+      if(!primaryKeysReadable(row.id)){
+        if(!deferredPrimary.has(row.id))emit('fallback_primary_check_deferred');
+        deferredPrimary.add(row.id);
+        continue;
+      }
+      deferredPrimary.delete(row.id);
       const same=(row.batch?ingress:legacy).get(row.id);
       const other=(row.batch?legacy:ingress).get(row.id);
       if(other||(same&&(same.slug!==row.slug||(same.mode??'default')!==row.mode||same.time!==row.time))){
-        emit('fallback_identity_conflict');continue;
+        holdDisputed(row.id,'fallback_identity_conflict');continue;
       }
       const {batch,...play}=row;
       const keep=same&&(!Number.isSafeInteger(play.retryNotBefore)||
@@ -103,6 +182,8 @@ function recoverFallback(){
       journalLegacy.delete(row.id);
       await module.removeFallback(row);
     }
+    startupJournalChecked=true;
+    armPrimaryRetry();
     if(wake)pump();
   })().catch(()=>emit('fallback_recovery_deferred')).finally(()=>{shadowBusy=undefined;});
   return shadowBusy;
@@ -129,12 +210,44 @@ function recover() {
   try {
     alreadyUsed ||= localStorage.getItem(batchUsed)==='1';
     const snapshot=Array.from({length:localStorage.length},(_,n)=>localStorage.key(n));
+    const existingKeys=new Set(snapshot);
+    for(const id of deferredLocalPair){
+      if(primaryKeysReadable(id))deferredLocalPair.delete(id);
+    }
     for (const key of snapshot) {
       const pair=key&&routes(key);
       if (!pair) continue;
       const [map,prefix]=pair;
       const id=key.slice(prefix.length);
       const exact=readStoredStart(key,id,map===ingress);
+      if(disputedStarts.has(id)){
+        map.delete(id);
+        if(exact)keys.add(key);
+        continue;
+      }
+      if(map===legacy){
+        // A readable copy does not win just because its known twin cannot be read.
+        if(existingKeys.has(legacyPrefix+id)&&existingKeys.has(legacyShadow+id)&&
+           !primaryKeysReadable(id)){
+          if(!deferredLocalPair.has(id))emit('legacy_pair_check_deferred');
+          deferredLocalPair.add(id);
+          keys.add(key);
+          continue;
+        }
+        const original=prefix===legacyPrefix?exact:
+          existingKeys.has(legacyPrefix+id)?readStoredStart(legacyPrefix+id,id):null;
+        const shadow=prefix===legacyShadow?exact:
+          existingKeys.has(legacyShadow+id)?readStoredStart(legacyShadow+id,id):null;
+        if(original&&shadow&&(original.slug!==shadow.slug||
+          (original.mode??'default')!==(shadow.mode??'default'))){
+          holdDisputed(id,'start_identity_conflict');
+        }
+        if(disputedStarts.has(id)){
+          legacy.delete(id);
+          if(exact)keys.add(key);
+          continue;
+        }
+      }
       // Prefer a valid retained copy; an unreadable shadow must not mask the
       // valid original from an older tab or be marked as a durable receipt.
       const value=prefix===legacyPrefix ? readStoredStart(legacyShadow+id,id)??exact : exact;
@@ -163,6 +276,7 @@ function recover() {
       (seen.due>legacyCooldown.due||(seen.due===legacyCooldown.due&&legacyCooldown.initial===true&&seen.initial!==true)))
       legacyCooldown=seen;
   } catch { emit('legacy_storage_read_failed'); }
+  armPrimaryRetry();
 }
 function save(play, batch, allowFallback=true) {
   const prefix=batch?batchPrefix:legacyShadow, map=batch?ingress:legacy;
@@ -217,6 +331,7 @@ function canSendLegacy(now,closing) {
   return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
 }
 function storedIdentityMatches(play) {
+  if (!primaryKeysReadable(play.id)) return false;
   const matching = [];
   for (const prefix of [legacyShadow,legacyPrefix]) {
     const row = readStoredStart(prefix+play.id,play.id);
@@ -226,24 +341,46 @@ function storedIdentityMatches(play) {
     (row.mode??'default') === (play.mode??'default'));
 }
 function matchingStarts(first, now) {
-  if (!listModes.has(first.slug) || now < listUnavailableUntil || journalLegacy.has(first.id) ||
-      !storedIdentityMatches(first)) return [first];
+  if (first.slug !== ROTATION_REVERSI &&
+      (!optionalListModes.has(first.slug) || now < listUnavailableUntil)) return [first];
+  if (journalLegacy.has(first.id) || !storedIdentityMatches(first)) return [first];
   const group = [first], ids = new Set([first.id.toLowerCase()]);
   for (const play of legacy.values()) {
     if (group.length === 16) break;
-    if (play.slug !== first.slug || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) ||
+    if (play.slug !== first.slug || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) || disputedStarts.has(play.id) || deferredPrimary.has(play.id) || deferredLocalPair.has(play.id) ||
         play.retryNotBefore > now || !storedIdentityMatches(play)) continue;
     group.push(play);
     ids.add(play.id.toLowerCase());
   }
   return group;
 }
+// A full refusal can be a busy minute. Keep the submitted IDs together:
+// rotating only the first rejected ID would resend the rest every minute.
+function deferRefusedStarts(group, retryAfter) {
+  const attempt = Math.min(8, 1 + Math.max(...group.map(play =>
+    Number.isSafeInteger(play.itemAttempts) ? Math.max(0,play.itemAttempts) : 0)));
+  const minimum = Math.min(15*minute, 2**attempt * minute);
+  const spread = Math.max(10_000, Math.min(2*minimum, 15*minute-minimum));
+  const delay = minimum + Math.floor(Math.random()*spread);
+  const retryNotBefore = Date.now() + Math.max(delay, Math.min(3600,retryAfter)*1000);
+  for (const play of group) {
+    if (!storedIdentityMatches(play)) continue;
+    const current = readStoredStart(legacyShadow+play.id,play.id);
+    if (current?.retryNotBefore > retryNotBefore) continue;
+    save({...play,itemAttempts:attempt,retryNotBefore},false,false);
+  }
+}
 async function sendOneV1(closing) {
   recover();
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
-  const next=[...legacy.values()].filter(play=>!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=Date.now()).sort((a,b)=>a.time-b.time)[0];
-  if (!next) return;
   const now=Date.now();
+  const next=[...legacy.values()].filter(play=>
+    !deferredPrimary.has(play.id) && !deferredLocalPair.has(play.id) &&
+    (!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=now) &&
+    // Closing/reopening must not send the first Rotation start before its window.
+    (play.slug!==ROTATION_REVERSI||now>=play.time+minute))
+    .sort((a,b)=>a.time-b.time)[0];
+  if (!next) return;
   let tries=legacyCooldown.attempts, claim, module;
   if(journalLegacy.has(next.id)){
     module=await openFallback();
@@ -266,8 +403,8 @@ async function sendOneV1(closing) {
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
   const group = claim ? [next] : matchingStarts(next, now);
-  const useList = group.length > 1;
-  let retryAfter=0, ambiguousFalse=false, accepted=false;
+  const useList = next.slug === ROTATION_REVERSI || group.length > 1;
+  let retryAfter=0, ambiguousFalse=false, accepted=false, allRefused=false;
   // Keep the legacy slot available when older WebViews lack the static timeout helper.
   const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
   const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
@@ -284,18 +421,26 @@ async function sendOneV1(closing) {
     retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
     const decision=response.ok ? await response.json() : null;
     if (useList) {
-      if (response.status === 404) listUnavailableUntil = Date.now()+60*minute;
+      if (response.status === 404 && next.slug !== ROTATION_REVERSI) {
+        listUnavailableUntil = Date.now() + 60*minute;
+      }
       const sent = new Set(group.map(play=>play.id.toLowerCase()));
-      if (Array.isArray(decision) && decision.every(id=>typeof id==='string' && sent.has(id))) {
+      if (Array.isArray(decision) && decision.length <= sent.size &&
+          new Set(decision).size === decision.length && decision.every(id=>sent.has(id))) {
+        allRefused = decision.length === 0;
         const acknowledged = new Set(decision);
         for (const play of group.slice(1)) {
           if (acknowledged.has(play.id.toLowerCase()) && storedIdentityMatches(play)) remove(play,false);
         }
-        accepted = acknowledged.has(next.id.toLowerCase()) && storedIdentityMatches(next);
-        ambiguousFalse = !acknowledged.has(next.id.toLowerCase());
+        // A late partial response cannot re-create or replace another tab's receipt.
+        if (claim || storedIdentityMatches(next)) {
+          accepted = acknowledged.has(next.id.toLowerCase());
+          ambiguousFalse = !accepted;
+        }
       }
     } else {
       ambiguousFalse=decision===false;
+      allRefused=ambiguousFalse;
       accepted=decision===true;
     }
     // A legacy false conflates admission pressure and invalid inputs; never
@@ -307,6 +452,12 @@ async function sendOneV1(closing) {
     await settle(Date.now()+minute,0);
     journalLegacy.delete(next.id);
     remove(next,false);
+    return;
+  }
+  if (allRefused && !claim && optionalListModes.has(next.slug) &&
+      !journalLegacy.has(next.id) && (useList || retained(next.id,false))) {
+    deferRefusedStarts(group,retryAfter);
+    await settle(Date.now()+minute,0);
     return;
   }
   if(ambiguousFalse){
@@ -327,7 +478,7 @@ async function sendOneV1(closing) {
   await settle(Date.now()+legacyRetryDelay(attempt,retryAfter),attempt);
 }
 async function drainLegacy(closing) {
-  if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing))return;
+  if(legacyBusy||!legacy.size||navigator.onLine===false||!canSendLegacy(Date.now(),closing)||!canDrainStarts())return;
   legacyBusy=true;
   try {
     if (navigator.locks?.request)
@@ -341,7 +492,7 @@ async function drainBatch(closing) {
     if (closing) ingressClosePending = true;
     return batchBusy;
   }
-  if((!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt)return;
+  if((!alreadyUsed&&!ingress.size)||Date.now()<ingressRetryAt||!canDrainStarts())return;
   clearTimeout(batchImportTimer);
   batchBusy=(async()=>{
     if(!batchInstance){
@@ -353,6 +504,7 @@ async function drainBatch(closing) {
       batchInstance=startPlayBatchInBrowser({window,endpoint:path+'lab_record_play_start_batch_v1',publishableKey,report:({code})=>emit(code)});
     }
     for(const play of [...ingress.values()]){
+      if(disputedStarts.has(play.id)||deferredPrimary.has(play.id)||deferredLocalPair.has(play.id))continue;
       await batchInstance.record(play.slug,play.id,play.time,play.mode);
       // Persist a wake marker only after the canonical outbox commit. A later
       // tab can then rediscover any unacknowledged count without localStorage.
@@ -387,9 +539,11 @@ function pump(closing=false) {
   if(!closing&&(legacy.size||ingress.size))timer=setTimeout(pump,5000);
 }
 export const PLAY_START_DURABLE_HANDOFF = 1;
+// Rotation must never hand off to an older client that submits individual starts.
+export const ROTATION_PLAY_START_LIST = 1;
 
 function identifyStart(slug,options) {
-  if(globalThis.location?.origin!==officialOrigin||typeof slug!=='string'||!validSegment.test(slug))return false;
+  if(!officialOrigins.has(globalThis.location?.origin)||typeof slug!=='string'||!validSegment.test(slug))return false;
   const mode=options?.mode??'default';
   if(typeof mode!=='string'||!validSegment.test(mode))return false;
   const requireBatch=options?.requireBatch===true;
@@ -405,6 +559,8 @@ function identifyStart(slug,options) {
     emit('start_time_invalid');return false;
   }
   recover();
+  if(disputedStarts.has(id)){emit('start_identity_conflict');return false;}
+  if(deferredPrimary.has(id)||deferredLocalPair.has(id)){emit('fallback_primary_check_deferred');return false;}
   const legacyOwned=options?.legacyOwned===true;
   const legacyPrevious=legacy.get(id), batchPrevious=ingress.get(id);
   const previous=legacyPrevious??batchPrevious;
@@ -479,7 +635,7 @@ function resumePendingStarts() {
   }
   void recoverFallback();
 }
-if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
+if(typeof window!=='undefined'&&officialOrigins.has(window.location.origin)) {
   window.addEventListener('online',resumePendingStarts);
   window.addEventListener('pageshow',event=>{
     if(event.persisted)resumePendingStarts();
@@ -492,3 +648,4 @@ if(typeof window!=='undefined'&&window.location.origin===officialOrigin) {
   });
   pump();void recoverFallback();
 }
+

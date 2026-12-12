@@ -9,7 +9,7 @@ const modes = ['elevator_jump_hard_ej6_lift5','elevator_jump_normal_ej6_lift5','
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path,root),'utf8');
 const db = new PGlite();
-const base = 'https://chameleonjp-lab.github.io/chameleonjp_lab/';
+
 try {
   await db.exec(`create role anon;create role authenticated;create schema private;
     create table public.games(game_slug text primary key,is_active boolean);
@@ -27,24 +27,30 @@ try {
   await assert.rejects(db.query("select public.lab_record_play_start_list_v1('galaxy_shark',array[]::uuid[])"),/1 to 16/);
   await assert.rejects(db.query("select public.lab_record_play_start_list_v1('galaxy_shark',array_fill(gen_random_uuid(),array[17]))"),/1 to 16/);
   await db.exec('reset role');
-  for (const engine of process.env.START_TEST_CHROME ? [chromium] : [chromium,webkit]) {
-    const browser = await engine.launch(process.env.START_TEST_CHROME ? {executablePath:process.env.START_TEST_CHROME} : {});
+  for (const engine of [chromium,webkit]) {
+    const browser = await engine.launch(engine===chromium ? {executablePath:process.env.CHROMIUM_EXECUTABLE_PATH} : {});
+    const base = engine===chromium ? 'https://chameleonjp-lab.github.io/chameleonjp_lab/' : 'https://chameleonjp.com/chameleonjp_lab/';
     try {
       let measuredPosts = 0;
       for (const slug of modes) {
-        const page = await browser.newPage();
+        const page = await browser.newPage({serviceWorkers:'block'});
+        page.setDefaultTimeout(8000);
         const ids = Array.from({length:8},()=>randomUUID());
         const calls=[], bodies=[];
         let lostReply = slug === 'galaxy_shark';
         await page.route('**/*',async route => {
           const url=new URL(route.request().url());
+          if (url.origin!==new URL(base).origin) return route.abort();
           if (url.pathname.endsWith('/probe.html')) {
             return route.fulfill({contentType:'text/html',body:'<script type="module">import {recordPlayStart} from "./play-start.js";window.start=recordPlayStart;</script>'});
           }
           if (['play-start.js','play-start-backup.mjs','play-start-batch.mjs'].includes(url.pathname.split('/').at(-1))) {
-            return route.fulfill({contentType:'text/javascript',body:await read(url.pathname.split('/').at(-1))});
+            const body=(await read(url.pathname.split('/').at(-1)))
+              .replace(/^const path = .*;$/m, "const path = '/fixture/';");
+            return route.fulfill({contentType:'text/javascript',body});
           }
-          if (!url.pathname.endsWith('/lab_record_play_start_list_v1')) return route.abort();
+          if (url.pathname!=='/fixture/lab_record_play_start_list_v1') return route.abort();
+          assert.equal(route.request().method(),'POST');
           const args=route.request().postDataJSON();
           assert.equal(args.p_game_slug,slug);
           assert.deepEqual(args.p_play_ids,ids);
@@ -55,8 +61,15 @@ try {
         });
         await page.goto(base+'probe.html');await page.waitForFunction(()=>typeof window.start==='function');
         await page.evaluate(({slug,ids}) => {
-          for(const id of ids) window.start(slug,{id});
+          for(const id of ids) {
+            if (!window.start(slug,{id})) throw Error('Failed to persist '+slug);
+          }
+          // Journal discovery may finish after pagehide. Resume with an elapsed
+          // window so both cold and warm startup paths can send.
           window.dispatchEvent(new Event('pagehide'));
+          const real=Date.now.bind(Date);
+          Date.now=()=>real()+61000;
+          window.dispatchEvent(new Event('online'));
         },{slug,ids});
         if(slug==='galaxy_shark') {
           await page.waitForFunction(()=>JSON.parse(localStorage.getItem('chameleonjp-lab:play-start-legacy-retry:v2'))?.attempts>0);
