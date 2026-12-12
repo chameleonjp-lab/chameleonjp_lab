@@ -370,3 +370,25 @@ test('the static directory keeps local paths and never recasts other hosts as lo
     assert.equal(html.match(/id="title-sample"><a itemprop="url" href="([^"]+)"/)?.[1], expected);
   }
 });
+
+test('public Lab entry pages do not advertise the opt-in record transfer page', async () => {
+  const root = new URL('../', import.meta.url);
+  const source = path => readFile(new URL(path, root), 'utf8');
+  const [home, listing, catalog] = await Promise.all(['index.html', 'games.html', 'catalog/games.json'].map(source));
+  const { renderGuide } = await import('./game-guide.mjs');
+  const hasRecordTransferLink = (html)=>Array.from(html.matchAll(/<a\b[^>]*\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi))
+ .some(([,a,b,c])=>/(?:^|\/)records(?:\/|$)/i.test((a??b??c).split(/[?#]/,1)[0]));
+  // Cover link styles that do not use the original class or Japanese label.
+  for (const link of ["<a href='./records/?lang=en'>Transfer</a>", '<a href="/chameleonjp_lab/records">Open</a>']) {
+    assert.equal(hasRecordTransferLink(link), true);
+  }
+  assert.equal(hasRecordTransferLink('<a data-href="./records/" href="/rotation_reversi/">Game</a>'), false);
+  assert.match(home, /id="playSummary"/);
+  assert.match(home, /id="directoryTitle"/);
+  const rendered = renderGuide(listing, home, JSON.parse(catalog).games);
+  for (const [label, html] of [['home', home], ['listing fallback', listing], ['listing regenerated', rendered]]) {
+    assert.equal(hasRecordTransferLink(html), false, label + ' must not link to the transfer page');
+  }
+  // Keep the transfer page available for explicit handoffs; only remove links to it.
+  assert.ok((await source('scripts/domain-transfer/index.html')).includes('<html'));
+});
