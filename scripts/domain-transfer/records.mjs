@@ -122,14 +122,17 @@ const turns = (n) => n + 'ターン';
 const unlocked = (n) => n === 1;
 // Match porch_pirate/src/save/save-format.mjs. V5 inserts the seven
 // colour purchases and active colour before the optional historical best.
+// V6 denotes the special kit purchase, possible starting on Day 12 even
+// when none of the colours have been purchased.
 // Validate ranges before bit tests. Only the sound setting is excluded.
 const porchSave = (v) => {
   if (!Array.isArray(v) || !v.every(count) || v[1] < 1 || v[1] > 100000 ||
       v[2] > 1e9 || v[3] > 1e9 || v[4] >= 128 * 9 * 5 * 3) return false;
   if (v[0] === 4) return [5, 6].includes(v.length) && (v[5] ?? 0) <= 1e9;
-  if (v[0] !== 5 || ![7, 8].includes(v.length) || (v[7] ?? 0) > 1e9) return false;
+  const devil = v[0] === 6 && v[1] >= 12;
+  if ((!devil && v[0] !== 5) || ![7, 8].includes(v.length) || (v[7] ?? 0) > 1e9) return false;
   const [, , , , , mask, paint] = v;
-  return mask > 0 && mask <= 127 && paint <= 7 &&
+  return (devil || mask > 0) && mask <= 127 && paint <= 7 &&
     (paint === 0 || !!(mask & (1 << (paint - 1))));
 };
 // Only independent, device-local slots. Mixed values are projected first and
@@ -552,9 +555,9 @@ export const records = [
   record(
     'porch-pirate', '置き配トラップ', 'porch-paint-trap:v1',
     (v) => porchSave(v) && !(v[4] & 64),
-    ([, day, cash, best, code]) =>
+    ([version, day, cash, best, code]) =>
       day + '日目、所持 ' + points(cash) + '、最高 ' + points(best) +
-      '、中身 Lv.' + (1 + Math.floor(code / 128) % 9),
+      '、中身 Lv.' + (1 + Math.floor(code / 128) % 9) + (version === 6 ? '、悪魔購入済み' : ''),
     {
       extract(v) {
         valid(porchSave(v));

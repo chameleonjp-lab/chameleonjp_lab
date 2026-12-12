@@ -169,9 +169,11 @@ test('IndexedDB data never enters localStorage and never contains player IDs or 
   ]) assert.throws(() => encode([bad]));
 });
 
-test('Porch Pirate v4 and v5 transfer progress, including purchases, but not the sound setting', () => {
+test('Porch Pirate v4, v5 and v6 transfer progress, including purchases, but not the sound setting', () => {
   const slot = 'porch-paint-trap:v1';
   for (const [raw, clean] of [
+    [[6, 12, 0, 6550, 64, 0, 0], [6, 12, 0, 6550, 0, 0, 0]],
+    [[6, 22, 600, 8888, 17279, 127, 7, 22], [6, 22, 600, 8888, 17215, 127, 7, 22]],
     [[5, 7, 1234, 567, 64, 1, 0], [5, 7, 1234, 567, 0, 1, 0]],
     [[5, 9, 4000, 5200, 85, 65, 7], [5, 9, 4000, 5200, 21, 65, 7]],
     [[5, 100000, 1e9, 1e9, 17279, 127, 6, 1e9], [5, 100000, 1e9, 1e9, 17215, 127, 6, 1e9]],
@@ -200,6 +202,8 @@ test('Porch Pirate v4 and v5 transfer progress, including purchases, but not the
 test('reject malformed or future Porch Pirate records without truncating values or overwriting data', () => {
   const slot = 'porch-paint-trap:v1';
   for (const data of [
+    [6,11,0,0,0,0,0], [6,12,0,0,0,0,1], [6,12,0,0,0,1,2], [6,12,0,0,0,128,0],
+    [6,12,0,0,0], [7,12,0,0,0,1,1], [6,12,0,0,0,-1,1], [6,12,0,0,0,0,0,1e9+1],
     [5,1,0,0,0,0,0], [5,1,0,0,0,128,7], [5,1,0,0,0,1,2], [5,1,0,0,0,1,33],
     [5,1,0,0,0,1,1,1e9+1], [5,1,0,0,0,1,-1], [5,1,0,0,0,1,1,1,1], [6,1,0,0,0,1,1],
     [5,1,0,0,0], [4,0,0,0,0], [4,100001,0,0,0], [4,1,1.5,0,0], [4,1,1e9+1,0,0],
