@@ -250,3 +250,95 @@ test('identity-first transition model separates covered, proven-new and unknown 
   console.log('transition fixture: never add covered, unknown or conflicting receipts; accepted IDs and original days remain fixed on replay.');
  }finally{await db.close();}
 });
+
+// The old game receipt uses start_id as the client key, not the returned play_id.
+test('Iroate anonymous overlap uses a proven original JST day and one client start ID', async () => {
+ const db = await PGlite.create();
+ try {
+   await db.exec(fixture);
+   for (const n of ['lab-counted-starts-v1.sql','20261128_lab_monthly_game_plays_v1.sql','20261130_lab_play_summary_v1.sql']) {
+     await db.exec(await source(n));
+   }
+   const value=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0]??{})[0];
+   await db.exec(`
+     insert into public.games values ('iroate',true);
+     alter table private.iroate_guest_plays_v1 add column start_id uuid primary key,
+       add column play_id uuid not null unique;
+     create temp table iroate_proof (
+       start_id uuid primary key,
+       play_day date not null check (isfinite(play_day)),
+       basis text not null check (basis in ('baseline','new'))
+     );
+     create temp table iroate_audit_anchor (day date primary key);
+     create temp view iroate_preview as
+       select p.start_id,p.play_day
+       from iroate_proof p
+       where p.play_day <= (select max(day) from iroate_audit_anchor)
+         and (p.basis='baseline'
+          or exists (select 1 from private.iroate_guest_plays_v1 r where r.start_id=p.start_id)
+          or exists (select 1 from private.lab_counted_starts_v1 r
+                     where r.game_slug='iroate' and r.play_id=p.start_id));
+   `);
+   const today=await value("select (now() at time zone 'Asia/Tokyo')::date::text");
+   await db.query("insert into iroate_audit_anchor values ($1)",[today]);
+   const yesterday=await value("select ($1::date-1)::text",[today]);
+   const receipt=async (id,returned,received)=>value(`
+     with insert_once as (
+       insert into private.iroate_guest_plays_v1(started_at,start_id,play_id)
+       values($3,$1,$2) on conflict(start_id) do nothing returning play_id
+     )
+     select play_id from insert_once union all
+     select play_id from private.iroate_guest_plays_v1 where start_id=$1`,[id,returned,received]);
+   const midnight=await value("select ($1::date::timestamp at time zone 'Asia/Tokyo')::text",[today]);
+   const justBefore=await value("select ($1::timestamptz-interval '1 millisecond')::text",[midnight]);
+   const proof=(id,day,basis)=>db.query('insert into iroate_proof values ($1,$2,$3)',[id,day,basis]);
+   const common=id=>value("select public.lab_record_play_start_v1($1,'iroate')",[id]);
+   const preview=async()=>Object.values((await db.query(`select count(*)::int as total,
+     count(*) filter(where play_day=$1)::int as yesterday,
+     count(*) filter(where play_day=$2)::int as today from iroate_preview`,[yesterday,today])).rows[0]);
+   const actual=async()=>[
+     Number(await value("select total_play_count from public.get_game_play_stats('iroate')")),
+     ...await Promise.all([yesterday,today].map(async day=>Number(await value(`
+       select play_count from lab_ranking_private.game_plays_between(
+           $1::date::timestamp at time zone 'Asia/Tokyo',
+           ($1::date+1)::timestamp at time zone 'Asia/Tokyo') where game_slug='iroate'`,[day])??0)))
+   ];
+   assert.equal(await receipt(A,D,justBefore),D);
+   await proof(A,yesterday,'baseline');
+   assert.deepEqual(await actual(),[1,1,0]);
+   assert.equal(await value("select private.enable_lab_counted_starts_v1('iroate')"),true);
+   assert.equal(await common(A),true);
+   assert.deepEqual(await actual(),[2,1,1],'negative control: original start replayed across JST midnight');
+   assert.deepEqual(await preview(),[1,1,0]);
+
+   const acceptedAt=await value("select clock_timestamp()::text");
+   // After enrollment, the old-only acknowledgement must not be lost.
+   assert.equal(await receipt(B,L,acceptedAt),L);
+   assert.deepEqual(await preview(),[1,1,0],'no authority yet');
+   await proof(B,today,'new');
+   assert.deepEqual(await preview(),[2,1,1]);
+   assert.equal(await common(B),true);
+   assert.equal(await receipt(B,C,acceptedAt),L,'original old server-generated ID stays stable');
+   assert.deepEqual(await preview(),[2,1,1]);
+
+   // Replay the reverse order, with delivery today but a proven start yesterday.
+   await proof(C,yesterday,'new');
+   assert.deepEqual(await preview(),[2,1,1],'proof alone is not a receipt');
+   assert.equal(await common(C),true);
+   assert.deepEqual(await preview(),[3,2,1]);
+   const returned='66666666-6666-4666-8666-666666666666';
+   assert.equal(await receipt(C,returned,acceptedAt),returned);
+   assert.deepEqual(await actual(),[4,1,3]);
+   assert.deepEqual(await preview(),[3,2,1]);
+
+   // A damaged future-dated reconciliation record must not add to totals
+   // while contributing to neither reporting day.
+   await proof(D,today,'new');
+   assert.deepEqual(await preview(),[3,2,1],'the legacy acknowledgement play_id is not a canonical start receipt');
+   const future='77777777-7777-4777-8777-777777777777';
+   const tomorrow=await value("select ($1::date+1)::text",[today]);
+   await proof(future,tomorrow,'new');
+   assert.equal(await common(future),true);
+   assert.deepEqual(await preview(),[3,2,1],'future evidence remains held, even with a matching receipt');
+ } finally { await db.close(); }
+});
