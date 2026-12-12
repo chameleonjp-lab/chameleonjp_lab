@@ -15,6 +15,9 @@ const browser=await engine.launch({headless:true,...(engine===chromium && proces
   {executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}: {})});
 try{
   const page=await browser.newPage({viewport:{width:402,height:700},isMobile:true});
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator,'share',{value:async ({text})=>{window.sharedText=text;}});
+  });
   let requests=0,db=0;
   await page.route('**/*',async route=>{
     const url=new URL(route.request().url());
@@ -42,10 +45,14 @@ try{
       assert.equal(await page.locator('#players-box-porch_pirate').isVisible(),false);
       assert.equal(await card.locator('img.live-cover').getAttribute('src'),
         'https://chameleonjp.com/porch_pirate/assets/art/share-frame.jpg');
+      await card.locator('[data-share]').click();
+      await page.waitForFunction(()=>window.sharedText);
+      assert.equal(await page.evaluate(()=>window.sharedText.split('\n').at(-1)), 'https://chameleonjp.com/porch_pirate/');
+      assert.ok(!(await page.evaluate(()=>window.sharedText)).includes('github.io'));
     }
     await page.keyboard.press('Escape');
   }
   assert.equal(requests,1);assert.equal(db,0);
-  console.log('Both supplemented totals and two cards read one public file, without a database request.');
+  console.log('The three play counters read one public file, without a database request.');
   await verifyDetail(browser);
 }finally{await browser.close();}

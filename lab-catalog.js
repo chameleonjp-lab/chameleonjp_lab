@@ -111,7 +111,7 @@ const LabCatalog = (() => {
     const slug = cleanText(row.game_slug);
     const title = slug === "liquid_reversi" ? "リキッドリバーシ" : cleanText(row.title) || slug || "タイトル確認中";
     const description = cleanText(row.description) || "説明は準備中です。";
-    const url = cleanText(row.game_url) || "";
+    const url = slug === "porch_pirate" ? "https://chameleonjp.com/porch_pirate/" : cleanText(row.game_url) || "";
     const shareText = shareTextFor(row, title, description, url);
     return {
       displayOrder: Number(row.display_order || 0),
@@ -122,7 +122,8 @@ const LabCatalog = (() => {
       description,
       isActive: row.is_active !== false,
       releaseDate: cleanText(row.release_date),
-      shareText: slug === "liquid_reversi" ? shareText.replaceAll("液体オセロ", title) : shareText
+      shareText: slug === "porch_pirate" ? [title, description, url].join("\n")
+        : slug === "liquid_reversi" ? shareText.replaceAll("液体オセロ", title) : shareText
     };
   }
 
