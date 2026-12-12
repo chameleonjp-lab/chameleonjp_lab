@@ -254,7 +254,7 @@ try {
       game_slug text primary key, quantity bigint, meaning text, reported_on date, created_at timestamptz
     );
     insert into public.games values
-      ('rotation_reversi', true, '2026-12-10'), ('liquid_reversi', true, '2026-12-01');
+      ('rotation_reversi', true, '2026-12-10'), ('liquid_reversi', true, '2026-12-05');
     insert into private.lab_reported_play_baselines_v1 values
       ('rotation_reversi',65000,'reported_total','2026-12-12','2026-12-12 04:41:10+09'),
       ('liquid_reversi',580000,'unmeasured_addition','2026-12-12','2026-12-12 04:41:10+09');
@@ -303,9 +303,37 @@ try {
   assert.deepEqual(await counts('2026-11-13 00:00+09'), []);
   assert.equal((await db.query(`select has_function_privilege('anon',
     'lab_ranking_private.game_plays_between(timestamptz,timestamptz)', 'execute') allowed`)).rows[0].allowed,false);
+  // 12/12 JST: December 5 is outside the seven-day window. It is inside
+  // both the 30-day window and the distinct rolling month used for popularity.
+  const liquidOverlay = await readSql('../docs/chameleonjp-lab/sql/lab-liquid-reported-periods-v1.sql');
+  await db.exec(`
+    update public.games set is_active=true where game_slug='rotation_reversi';
+    insert into private.lab_counted_start_modes_v1 values ('liquid_reversi','2026-12-05 23:54:48+09');
+    insert into private.lab_counted_starts_v1
+      select 'liquid_reversi','2026-12-06 10:00+09' from generate_series(1,4);
+    insert into private.lab_counted_starts_v1 values ('liquid_reversi','2026-12-12 09:00+09');
+  `);
+  const preLiquid = await readSummary();
+  await db.exec(liquidOverlay);
+  await db.exec(liquidOverlay);
+  const liquid = play_count => [{game_slug:'liquid_reversi',play_count}];
+  await db.exec('set role anon');
+  assert.deepEqual(await readSummary(), {...preLiquid, today_plays:1317, last_7_plays:66321, last_30_plays:646321});
+  assert.deepEqual((await db.query('select * from public.lab_monthly_game_plays_v1()')).rows,
+    [...liquid(580005),...rotation(66316)]);
+  await db.exec('reset role');
+  assert.deepEqual(await counts('2026-12-05 00:00+09','2026-12-12 04:41:09+09'), liquid(4));
+  assert.deepEqual(await counts('2026-12-05 00:00+09','2027-01-03 23:59+09'), [...liquid(580005),...rotation(66316)]);
+  assert.deepEqual(await counts('2026-12-06 00:00+09','2027-01-04 00:00+09'), [...rotation(66316),...liquid(5)]);
+  assert.deepEqual(await counts('2026-12-05 00:00:00.001+09','2027-01-05 00:00:00.001+09'), [...rotation(66316),...liquid(5)]);
+  await db.exec("update public.games set is_active=false where game_slug='liquid_reversi'");
+  assert.deepEqual(await counts('2026-11-13 00:00+09'), rotation(66316));
+  console.log('Liquid report verified alongside rotation: full windows only, once, with no change to lifetime or today.');
   await db.exec(`create or replace function lab_ranking_private.game_plays_between(p_from timestamptz, p_until timestamptz)
     returns table(game_slug text,play_count bigint) language sql as $$select 'alternate'::text, 1::bigint$$;`);
   await assert.rejects(db.exec(overlay), /Reconcile the changed play-period reader/);
+  await db.exec('rollback');
+  await assert.rejects(db.exec(liquidOverlay), /Reconcile the changed play-period reader/);
   await db.exec('rollback');
   assert.deepEqual(await counts('2026-11-13 00:00+09'), [{game_slug:'alternate',play_count:1}]);
   console.log('Rotation report verified against the published card, including replay, expiry and hidden games.');
