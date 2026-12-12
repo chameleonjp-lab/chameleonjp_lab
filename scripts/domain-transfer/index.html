@@ -25,11 +25,20 @@
         <p class="notice" id="notice">
           対象は一部のゲームの進み具合と自己ベストです。名前、途中のプレイ、未送信の記録、対戦やログインの情報は含みません。
         </p>
+        <details>
+          <summary id="scope"></summary>
+          <p id="excluded"></p>
+        </details>
         <button id="scan" hidden>この端末の記録を確認</button>
         <label id="upload" hidden
           ><span id="choose">ファイルを選択</span>
           <input type="file" id="file" accept=".json,application/json" />
         </label>
+        <aside id="queues" role="status" hidden>
+          <p id="summary"></p>
+          <ul id="games"></ul>
+          <button id="again" class="secondary"></button>
+        </aside>
         <p id="message" role="status"></p>
         <section id="preview" hidden>
           <h2 id="pick">引き継ぐ記録を選択</h2>

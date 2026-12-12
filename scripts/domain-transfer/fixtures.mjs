@@ -46,6 +46,42 @@ export const sample = {
     name: 'private-name', soundEnabled: true, bestRuleVersion: 'm4-gameplay-4',
     bestScore: 105, bestChain: 8, practiceCompleted: true, practiceSkipped: false,
   },
+  'santa-first': 1,
+  'santa-intro': 1,
+  'santa-best': {
+    at: 1700000000000,
+    result: {
+      rulesVersion: 'santa-manual-v8', scenarioId: 'christmas-blocks-v7', runId: 'private-run',
+      rental: { reindeerType: 'medium', capacity: 4, forwardSpeed: 12 }, reason: 'timeout',
+      delivered: 20, basePoints: 3000, speedPoints: 74, accidentPenalty: 0, theftPenalty: 5,
+      quotaShortfall: 0, quotaPenalty: 0, evaluationTotal: 3069, finalScore: 3069, skippedSec: 2,
+      name: 'private-name', receipts: [{ parcelId: 'private-id' }],
+    },
+  },
+  'tsuna-distance': 12345,
+  'tsuna-lesson': 1,
+  'mojisu-best': {best: 425, name: 'private-name', mute: true, keys: ['private-keys']},
+  'mojisu-lesson': ['choose', 'confirm', 'clock', 'complete'],
+  'shark-tap': 1,
+  'shark-evolution': 1,
+  'takkeu-best': {version: 1, bestScore: 80, volume: 0.1, name: 'private-name'},
+  'inubo-stamps': {shiba: {park: true}, corgi: {riverside: true}},
+  'inubo-challenges': {'park|park-5': true},
+  ...Object.fromEntries([1, 2, 3].flatMap(version => {
+    const entry = {
+      runId: 'private-play', dogId: 'shiba', total: 840, timeScore: 800,
+      recordCs: 3245, trickScore: 40, savedAt: 1700000000000,
+    };
+    return [['inubo-score-' + version, entry],
+      ['inubo-time-' + version, {entry, replay: {frames: ['private-replay']}}]];
+  })),
+  'johba-hint': 1,
+  'bekutoru-bag': ['stage_009', 'stage_001'],
+  'bekutoru-last': 'stage_004',
+  'elevator-normal': 400,
+  'elevator-hard': 331,
+  'elevator-practice': 'used',
+  'elevator-intro': true,
   one: 0.38,
   time: 50,
   rain: 12,
@@ -83,7 +119,7 @@ export const sample = {
   },
 };
 export const seed = {
-  ...Object.fromEntries(records.map((r) => [r.key, JSON.stringify(sample[r.id])])),
+  ...Object.fromEntries(records.map((r) => [r.key, r.id === 'bekutoru-last' ? sample[r.id] : JSON.stringify(sample[r.id])])),
   'kakomare-ranking-session-v1': 'private-session',
   'kakomare-run-save-v3': 'private-run',
   'kakomare-ranking-start-pending-v1': 'private-start',

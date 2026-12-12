@@ -20,9 +20,9 @@ test('only recognized slots, no private or pending reads, round trip and repeat'
     },
   });
   assert.deepEqual(skipped, []);
-  assert.equal(entries.length, 33);
+  assert.equal(entries.length, 58);
   assert.deepEqual(new Set(entries.map((r) => r.id)), new Set(Object.keys(sample)));
-  assert.deepEqual(new Set(records.map((r) => r.key)).size, 33);
+  assert.deepEqual(new Set(records.map((r) => r.key)).size, 58);
   for (const [k, v] of Object.entries(seed)) if (v.startsWith('private-')) assert(!read.has(k));
   const file = encode(entries);
   assert(!file.includes('private-'));
@@ -31,7 +31,7 @@ test('only recognized slots, no private or pending reads, round trip and repeat'
   assert(restore(next, entries).every((r) => !r.saved));
   assert.deepEqual(Object.fromEntries(old.data), seed);
   assert.equal(JSON.parse(next.getItem(key('kakomare'))).profile.name, '');
-  assert.equal(next.data.size, 33);
+  assert.equal(next.data.size, 58);
 });
 test('aliases and negative scores survive. Any existing bytes, including damaged saves, block replacement', () => {
   const old = store({
@@ -127,7 +127,7 @@ test('rollback copies only empty slots and enforces file origin', () => {
   assert.throws(() => encode(all, 'https://chameleonjp.com.example'));
   const old = store({ 'paripari.best': '1000' });
   const result = restore(old, decode(file, target));
-  assert.equal(result.filter((r) => r.saved).length, 32);
+  assert.equal(result.filter((r) => r.saved).length, 57);
   assert.equal(old.getItem('paripari.best'), '1000');
 });
 test('separate progress from identity, decks, tickets, previous rules and pending submissions', () => {
@@ -205,4 +205,119 @@ test('reject malformed or future Porch Pirate records without truncating values 
     assert.equal(next.data.size, 0);
   }
   assert.throws(() => encode([{ id: 'porch-pirate', data: [4,1,0,0,64] }]));
+});
+
+test('new game slots are usable without names, settings, network tickets or replays', () => {
+  const next = store();
+  const rows = collect(store(seed)).entries;
+  assert.equal(rows.length, 58);
+  assert(!encode(rows).includes('private-'));
+  assert(restore(next, rows).every(r => r.saved));
+  const read = id => JSON.parse(next.getItem(key(id)));
+  assert.deepEqual(read('mojisu-best'), { best: 425 });
+  assert.deepEqual(read('takkeu-best'), { version: 1, bestScore: 80 });
+  assert.equal(next.getItem('tsunawataru.v1.bestCm'), '12345');
+  assert.equal(next.getItem('bekutoru_last_stage_key_v9'), 'stage_004');
+  assert.equal(read('inubo-time-3').entry.recordCs, 3245);
+  assert.equal(read('inubo-time-3').replay, null);
+  assert.equal(read('santa-best').result.finalScore, 3069);
+  assert.deepEqual(read('santa-best').result.receipts, []);
+  assert(!JSON.stringify([...next.data]).includes('private-'));
+  assert.deepEqual(collect(next).entries, rows);
+  assert.equal(restore(next, rows).filter(r => r.saved).length, 0);
+});
+
+test('mixed settings without a record do not invent a best or overwrite preferences', () => {
+  const existing = store({'mojisu-settings-v1':'{"mute":true}', 'takkeu.preferences.v1':'{"version":1,"bestScore":0}'});
+  const report = collect(existing);
+  assert.deepEqual(report, {entries: [{id:'takkeu-best',data:0}], skipped: []});
+  assert(!restore(existing, [{id:'mojisu-best',data:54}])[0].saved);
+  for (const [id,data] of [
+    ['elevator-hard',6301], ['elevator-intro',1], ['tsuna-distance',-1], ['tsuna-lesson',true],
+    ['mojisu-best',{best:25,name:'private-name'}], ['mojisu-lesson',['complete','other']],
+    ['inubo-stamps',{shiba:{park:'bad'}}], ['inubo-stamps', JSON.parse('{"__proto__":{"park":true}}')],
+    ['inubo-time-2',sample['inubo-score-2']], ['bekutoru-last','stage_012'],
+    ['bekutoru-bag',['stage_008','stage_008']], ['santa-best',sample['santa-best']],
+  ]) assert.throws(() => encode([{id,data}]), id);
+});
+
+import { readFileSync } from 'node:fs';
+import { inspectQueues, games } from './pending.mjs';
+import { indexedRecords } from './records.mjs';
+import { titles, languages } from './languages.mjs';
+
+function receiptStore(rows) {
+  const keys = Object.keys(rows);
+  return {
+    length: keys.length,
+    key: i => keys[i],
+    getItem(k) {
+      assert(!k.startsWith('secret-'));
+      return JSON.stringify(rows[k]);
+    },
+  };
+}
+
+const noDbs = {databases: async () => []};
+test('fixed game names and transfer coverage match the published list', () => {
+  const catalog = JSON.parse(readFileSync(new URL('games.json', import.meta.url)));
+  assert.deepEqual([...games], catalog.map(([slug, name]) => [slug, name]));
+  const covered = new Set([...records, ...indexedRecords].map(r => r.title.split('　')[0]));
+  assert.equal(covered.size, 38);
+  for (const name of covered) assert([...games.values()].includes(name), name);
+  for (const name of games.values()) {
+    const row = titles.find(t => t[0] === name);
+    assert.equal(row?.length, 15, name);
+    assert(row.every(Boolean), name);
+  }
+  assert(languages.every(l => l.pending && l.unknown && l.clear && l.scope));
+});
+test('flag a game once, never reveal a receipt or read unrelated values', async () => {
+  const storage = receiptStore({
+    'secret-room': 'private-secret',
+    'chameleonjp-lab:play-start:v1:private-1': {slug:'koroshine'},
+    'chameleonjp-lab:play-start-retained:v2:private-1': {slug:'koroshine'},
+    'chameleonjp-lab:play-start-batch-ingress:v2:private-2': {slug:'suiteki_catch'},
+    'koroshine:score-pending:v1:private-1': {state:'sending'},
+    'inubo:v1:rankingOutbox': {private: {startAcked:true, finish:{}, finishAcked:false}},
+    'takkeu.ranking.pending.v1.entry.v2.private-3': {score:22},
+    'songen_score_receipts_v1': {private:{status:'failed'}},
+    'johba_score_receipt_v1:private-1': {status:'failed'},
+    'liquid-reversi:pending-start:private-1': {},
+    'elevator-jump:lab:1:finish:private': {status:'pending'},
+    'haken-no-santaclaus:v1:outbox/result/private': {name:'private-user'},
+    'hima-start-handoff:v1:private': {},
+  });
+  const report = await inspectQueues(storage, noDbs);
+  assert.deepEqual(report, {games: [...games.keys()].filter(slug => [
+    'koroshine','suitekicatch','inubo','takkeu','songen_wo_kakeyouka','johba',
+    'liquid_reversi','elevator_jump','haken_no_santaclaus','himatubushi',
+  ].includes(slug)), incomplete:false});
+  assert(!JSON.stringify(report).includes('private'));
+});
+test('completed receipts, empty queues and retry clocks do not prompt a resend', async () => {
+  assert.deepEqual(await inspectQueues(receiptStore({
+    'koroshine:score-pending:v1:1': {state:'submitted'},
+    'inubo:v1:rankingOutbox': {a:{startAcked:true}, b:{startAcked:true,finish:{},finishAcked:true}},
+    'songen_wo_kakeyouka2_receipts_v2': [{status:'sent'}],
+    'songen_score_receipts_v1': {a:{status:'sent'}},
+    'kanijan:pending-result:v1:1': {status:'sent'},
+    'toremeshi:receipts:v1:1': {eligible:false},
+    'saisupi.pending-submissions.v1:1': {acknowledged:true},
+    'tomatooku:anonymous-start-batch:v1:1': {status:'confirmed'},
+    'takkeu.ranking.pending.v1.index.v2':['old'],
+    'tomatooku:anonymous-start-batch:v1:last-accepted-at': 5555,
+    'liquid-reversi:pending-start-retry:v2': 4444,
+    'faitofuraito.ranking-pending.v1': [],
+    'takkeu.guest-starts.v1': [],
+    'tsunawataru.v2.guest-used': true,
+    'secret-seat': {},
+  }), noDbs), {games:[], incomplete:false});
+});
+test('uncertain sources are never reported as clear, even for an unknown slug', async () => {
+  const rows = receiptStore({'chameleonjp-lab:play-start:v1:id': {slug:'../../private'}});
+  assert.deepEqual(await inspectQueues(rows,noDbs), {games:[],incomplete:true});
+  assert((await inspectQueues(receiptStore({}), {})).incomplete);
+  assert((await inspectQueues({get length(){throw Error();}},noDbs)).incomplete);
+  assert((await inspectQueues(receiptStore({}), {databases:async()=>{throw Error();}})).incomplete);
 });
