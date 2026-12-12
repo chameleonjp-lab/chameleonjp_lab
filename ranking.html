@@ -2573,6 +2573,7 @@
     const isKeyUnset = !hasSupabasePublishableKey();
     let supabaseClient = null;
     let currentLoadToken = 0;
+    let loadSelectedRanking = null;
     let hofController = null;
     let timeAttackController = null;
 
@@ -2637,7 +2638,8 @@
       };
     }
 
-    const GAME_SELECT_COLUMNS = "display_order, game_slug, title, game_url, description, is_active, release_date, top_ranking_type, score_order, score_unit, score_scale, score_decimals, score_label, first_score_label, best_score_label";
+    const SCORE_METADATA_COLUMNS = ["score_order", "score_unit", "score_scale", "score_decimals", "score_label", "first_score_label", "best_score_label"];
+    const GAME_SELECT_COLUMNS = ["display_order", "game_slug", "title", "game_url", "description", "is_active", "release_date", "top_ranking_type", ...SCORE_METADATA_COLUMNS].join(", ");
     const GAME_SELECT_COLUMNS_WITH_SHARE_TEXT = `${GAME_SELECT_COLUMNS}, share_text`;
 
     const VERIFIED_PLAY_URL_MOVES = new Map([
@@ -2710,6 +2712,8 @@
         isActive: row.is_active !== false,
         topRanking: cleanText(row.top_ranking_type) || "best",
         ...normalizeGameMetadata(row),
+        // A null column was fetched; a missing column still needs hydration.
+        hasScoreMetadata: SCORE_METADATA_COLUMNS.every(column => Object.hasOwn(row, column)),
         releaseDate: cleanText(row.release_date),
         key: cleanText(row.game_slug),
         difficultyLabel: "",
@@ -2880,12 +2884,12 @@
         scoreDecimals: Number(game.scoreDecimals || 0)
       };
 
-      if (publishedBoards || game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
+      if (publishedBoards || game.hasScoreMetadata || game.slug === "chameleol" || game.slug === "tsunawataru" || isKeyUnset) return fallback;
 
       try {
         const { data, error } = await readDetailMetadata(() => supabaseClient
           .from("games")
-          .select("game_slug, score_order, score_unit, score_scale, score_decimals, score_label, first_score_label, best_score_label")
+          .select(["game_slug", ...SCORE_METADATA_COLUMNS].join(", "))
           .eq("game_slug", game.slug)
           .eq("is_active", true)
           .maybeSingle());
@@ -3410,6 +3414,7 @@
       document.body.classList.toggle("hof-active", hofSelected);
       hofController?.onTabChange(hofSelected);
       timeAttackController?.onTabChange(activeTab === "timeAttack");
+      loadSelectedRanking?.(activeTab);
       if (updateUrl && chameleol) {
         const url = new URL(window.location.href);
         if (activeTab === "timeAttack") url.searchParams.set("tab", "time-attack");
@@ -3857,6 +3862,19 @@
       return load(0);
     }
 
+    // Start only the selected panel regardless of its data source.
+    // Each panel manages its own paging and retries after the first load.
+    function createRankingPanelSelector(panels, token, stateToken, loadPanel) {
+      const pending = new Map(panels);
+      return (tab) => {
+        if (token !== stateToken() || !pending.has(tab)) return false;
+        const panel = pending.get(tab);
+        pending.delete(tab);
+        loadPanel(tab, panel);
+        return true;
+      };
+    }
+
     async function loadRankings(game, token, stats = null) {
       const firstRankingEl = document.getElementById("firstRanking");
       const bestRankingEl = document.getElementById("bestRanking");
@@ -3920,25 +3938,15 @@
         await loadBest();
         return;
       }
-      if (publishedBoards) {
-        const panels = [
-          ["first",firstRankingEl,buildFirstRankingRows],
-          ["best",bestRankingEl,buildBestRankingRows],
-          ["plays",playsRankingEl,buildPlayCountRankingRows]
-        ];
-        for (const [tab,element,render] of panels) {
-          const button = document.getElementById(tab+"Tab");
-          const start = () => { if (token === currentLoadToken) void loadRankingPanel(element,game,tab,render,stats,token); };
-          if (button.getAttribute("aria-selected") === "true") start();
-          else button.addEventListener("click",start,{once:true});
-        }
-        return;
-      }
-      await Promise.all([
-        loadRankingPanel(firstRankingEl, game, "first", buildFirstRankingRows, stats, token),
-        loadRankingPanel(bestRankingEl, game, "best", buildBestRankingRows, stats, token),
-        loadRankingPanel(playsRankingEl, game, "plays", buildPlayCountRankingRows, stats, token)
-      ]);
+      loadSelectedRanking = createRankingPanelSelector([
+        ["first", [firstRankingEl, buildFirstRankingRows]],
+        ["best", [bestRankingEl, buildBestRankingRows]],
+        ["plays", [playsRankingEl, buildPlayCountRankingRows]]
+      ], token, () => currentLoadToken, (tab, [element, render]) => {
+        void loadRankingPanel(element, game, tab, render, stats, token);
+      });
+      const selected = document.querySelector('[data-ranking-tab][aria-selected="true"]');
+      loadSelectedRanking(selected?.dataset.rankingTab);
     }
 
     async function loadDisqualifiedEntries(game, token) {
@@ -3989,6 +3997,7 @@
     async function showGamePage(page, baseGame) {
       page = withVerifiedPlayUrl(page);
       const token = ++currentLoadToken;
+      loadSelectedRanking = null;
       const hydratedGame = await loadGameMetadata(baseGame);
       if (token !== currentLoadToken) return;
 
