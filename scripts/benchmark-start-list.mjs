@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
+import { comparison, decodeReply } from './fixtures/start-list-reply.mjs';
 
+const compareReplies = process.argv.includes('--compare-replies');
 const read = path => readFileSync(path, 'utf8');
 const origin = 'https://chameleonjp-lab.github.io';
 const common = read('play-start.js');
@@ -13,12 +15,15 @@ const clients = [ ['candidate', common] ];
 if (process.argv.includes('--compare')) {
   clients.unshift(['previous', execFileSync('git',['show',baseline+':play-start.js'],{encoding:'utf8'})]);
 }
-if (process.argv.includes('--liquid')) {
+const withRetry = process.argv.includes('--liquid-retry');
+if (process.argv.includes('--liquid') || withRetry) {
   // Optional companion checkout. Refuse to evaluate a changed or unrelated file.
   const source = read('../liquid_reversi/src/game/play-count.js');
   const blob = createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0'+source).digest('hex');
-  assert.equal(blob,'840a0d89410218d1e8bc516a61db00834cbfe00e');
-  clients.push(['liquid',source]);
+  // Liquid #46 is also pinned. Keep the original --liquid comparison unchanged.
+  assert.ok(!(withRetry && process.argv.includes('--liquid')), 'choose one Liquid version');
+  assert.equal(blob, withRetry ? 'a789f17bb64b2f2434ae8669d6bcb266bfb42216' : '840a0d89410218d1e8bc516a61db00834cbfe00e');
+  clients.push([withRetry ? 'liquid-retry' : 'liquid',source]);
 }
 
 const db = await PGlite.create();
@@ -38,7 +43,7 @@ function compile(source, liquid) {
 }
 
 async function simulate(label, source, devices, perDevice) {
-  const liquid = label === 'liquid';
+  const liquid = label === 'liquid' || label === 'liquid-retry';
   const slug = liquid ? 'liquid_reversi' : 'galaxy_shark';
   const make = compile(source, liquid);
   let elapsed=0, lastTick=0, firstAccepted, seed=103;
@@ -48,6 +53,7 @@ async function simulate(label, source, devices, perDevice) {
   const sent = new Set(), wanted = new Set(), totals = {
     label, devices, perDevice, posts:0, listPosts:0, idAttempts:0, requestBytes:0, replyBytes:0,
   };
+  if (compareReplies) Object.assign(totals, {shortReplies: 0, trialReplyBytes: 0});
   const errors=[];
   const request = async (url, init) => {
     try {
@@ -58,9 +64,21 @@ async function simulate(label, source, devices, perDevice) {
       assert.equal(body.p_game_slug,slug);
       const ids=name===list ? body.p_play_ids : [body.p_play_id];
       assert.ok(ids.length>0 && ids.length<=16 && ids.every(id=>wanted.has(id)));
-      const {rows:[{reply}]}=name===list ?
-        await db.query('select public.lab_record_play_start_list_v1($1,$2::uuid[]) as reply',[slug,ids]) :
-        await db.query('select public.lab_record_play_start_v1($1::uuid,$2) as reply',[ids[0],slug]);
+      let reply;
+      if (compareReplies && name === list) {
+        const {rows: [{original, candidate}]} = await db.query(comparison, [slug, ids]);
+        const wire = JSON.stringify(candidate);
+        reply = await decodeReply(slug, ids, JSON.parse(wire));
+        assert.deepEqual(reply, original);
+        totals.shortReplies += Number(typeof candidate === 'string');
+        totals.trialReplyBytes += Buffer.byteLength(wire);
+      } else {
+        const result = name === list
+          ? await db.query('select public.lab_record_play_start_list_v1($1,$2::uuid[]) as reply', [slug,ids])
+          : await db.query('select public.lab_record_play_start_v1($1::uuid,$2) as reply', [ids[0],slug]);
+        reply = result.rows[0].reply;
+        if (compareReplies) totals.trialReplyBytes += Buffer.byteLength(JSON.stringify(reply));
+      }
       totals.posts++;
       totals.listPosts+=Number(name===list);
       totals.idAttempts+=ids.length;
@@ -108,6 +126,10 @@ async function simulate(label, source, devices, perDevice) {
     assert.deepEqual(new Set(rows.map(r=>r.play_id)),wanted);
     assert.deepEqual(sent,wanted);
     assert.equal(rows.length,wanted.size);
+    if (compareReplies) {
+      assert.ok(totals.trialReplyBytes <= totals.replyBytes);
+      assert.equal(totals.shortReplies > 0, perDevice > 1 && label !== 'previous');
+    }
     if(label==='candidate' && perDevice>1)assert.ok(totals.listPosts>0);
     if(perDevice===1)assert.equal(totals.listPosts,0);
     return {...totals,firstAccepted,confirmed:rows.length,finalSecond:lastTick/1000};
@@ -125,7 +147,9 @@ try {
     await db.exec(read('docs/chameleonjp-lab/sql/'+name+'.sql'));
   }
   await db.exec("insert into public.games values ('galaxy_shark',true),('liquid_reversi',true); insert into private.lab_counted_start_modes_v1(game_slug,legacy_play_count) select game_slug,0 from public.games");
-  for(const [devices,perDevice] of [[15,8],[120,8],[1000,1]]){
+  const scenarios = [[15,8],[120,8],[1000,1]];
+  if (compareReplies) scenarios.push([55,2], [8,16]);
+  for(const [devices,perDevice] of scenarios){
     for(const [label,source] of clients) console.log(JSON.stringify(await simulate(label,source,devices,perDevice)));
   }
 } finally {await db.close();}

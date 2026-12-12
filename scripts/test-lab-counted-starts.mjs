@@ -1,4 +1,5 @@
 import './test-common-play-start-batch.mjs';
+import './test-start-list-reply.mjs';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
