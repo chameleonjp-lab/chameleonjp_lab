@@ -56,6 +56,7 @@ const LabCatalog = (() => {
   }
 
   const VERIFIED_PLAY_URL_MOVES = new Map([
+    ["https://chameleonjp-lab.github.io/porch_pirate/", "https://chameleonjp.com/porch_pirate/"],
     ["https://chameleonjp-lab.github.io/Medjedshin_ha_mamotteru/", "https://chameleonjp-lab.github.io/medjedshin_ha_mamotteru/"],
     ["https://chameleonjp.codeberg.page/yume_wo_mitandakedosa/", "https://chameleonjp-lab.github.io/yume_wo_mitandakedosa/"],
     ["https://chameleonjp.codeberg.page/jouzuni_kakerukana/", "https://chameleonjp-lab.github.io/jouzunikakerukana/"],
@@ -110,17 +111,19 @@ const LabCatalog = (() => {
     const slug = cleanText(row.game_slug);
     const title = slug === "liquid_reversi" ? "リキッドリバーシ" : cleanText(row.title) || slug || "タイトル確認中";
     const description = cleanText(row.description) || "説明は準備中です。";
-    const url = cleanText(row.game_url) || "";
+    const url = slug === "porch_pirate" ? "https://chameleonjp.com/porch_pirate/" : cleanText(row.game_url) || "";
     const shareText = shareTextFor(row, title, description, url);
     return {
       displayOrder: Number(row.display_order || 0),
       slug,
+      ...(slug === "porch_pirate" ? {playOnly:true} : {}),
       title,
       url,
       description,
       isActive: row.is_active !== false,
       releaseDate: cleanText(row.release_date),
-      shareText: slug === "liquid_reversi" ? shareText.replaceAll("液体オセロ", title) : shareText
+      shareText: slug === "porch_pirate" ? [title, description, url].join("\n")
+        : slug === "liquid_reversi" ? shareText.replaceAll("液体オセロ", title) : shareText
     };
   }
 
@@ -223,7 +226,7 @@ const LabCatalog = (() => {
   const areas = {
     action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu haken_no_santaclaus himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu tsunawataru uchikaeru yume_wo_mitandakedosa".split(" ") },
     puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi liquid_reversi rotation_reversi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
-    timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou elevator_jump hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
+    timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou elevator_jump hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari porch_pirate saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
   };
   const areaByGame = new Map(Object.entries(areas).flatMap(([area, entry]) =>
     entry.games.map(key => [key, area])));

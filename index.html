@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=48a7de5e991e" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=deba21e2049b" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -161,7 +161,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=48a7de5e991e"></script>
+  <script src="./lab-catalog.js?v=deba21e2049b"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1372,6 +1372,7 @@
     }
 
     const GAME_THUMBNAILS = new Map([
+      ["porch_pirate/", "assets/art/share-frame.jpg"],
       ["rotation_reversi/", "assets/images/rotation-reversi-share-v1.jpg"],
       ["toraniyasashiku/", "social-card-677e9d04.jpg"],
       ["suitekicatch/", "social-card-9b54ee76.jpg"],
@@ -1797,7 +1798,7 @@
     }
 
     async function fetchGameStats(game) {
-      if (publishedStats && ["rotation_reversi","liquid_reversi"].includes(game?.slug)) {
+      if (game?.slug === "porch_pirate" || (publishedStats && ["rotation_reversi","liquid_reversi"].includes(game?.slug))) {
         const stats = await fetchSingleGameStats(game.slug);
         return stats && {...stats, playerCount:null};
       }
@@ -2157,7 +2158,7 @@
 
     function statsHtml(game) {
       if (!publishedStats && game.slug === "rotation_reversi") return `<div class="stats"><div class="stat-box"><span class="stat-label">2026-12-12</span><span class="stat-value" id="plays-rotation_reversi">${formatNumber(rotationReportedPlays)}回</span></div></div>`;
-      if (game.playOnly && !(publishedStats && game.slug === "rotation_reversi")) return "";
+      if (game.playOnly && game.slug !== "porch_pirate" && !(publishedStats && game.slug === "rotation_reversi")) return "";
       const grouped = isGroupedGame(game);
       const playLabel = game.slug === "ikagetto" ? "釣りのプレイ回数"
         : game.slug === "chameleol" ? "通常モードのプレイ回数" : grouped ? "合計プレイ回数（合算）" : "合計プレイ回数";
