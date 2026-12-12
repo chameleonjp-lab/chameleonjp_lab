@@ -27,14 +27,24 @@ as $function$
       select 1 from public.games g where g.game_slug = 'chameleol' and g.is_active
     )
     group by w.days
-  ), cards as (
+  ), totals as (
     select game_slug,
       coalesce(sum(play_count) filter (where days = 7), 0)::bigint as last_7_plays,
       coalesce(sum(play_count) filter (where days = 30), 0)::bigint as last_30_plays
     from all_period_plays group by game_slug
+  ), cards as (
+    select g.game_slug, coalesce(t.last_7_plays, 0)::bigint as last_7_plays,
+      coalesce(t.last_30_plays, 0)::bigint as last_30_plays
+    from public.games g left join totals t using (game_slug)
+    where g.is_active and g.game_slug <> 'songen_wo_kakeyouka3'
   )
   select pg_catalog.jsonb_build_object(
-    'play_periods', coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(c) order by c.game_slug),'[]'::jsonb),
+    'play_periods', pg_catalog.jsonb_build_object(
+      'version', 1, 'generated_at', p_captured_at,
+      'since_7_jst', (select (since at time zone 'Asia/Tokyo')::date from windows where days = 7),
+      'since_30_jst', (select (since at time zone 'Asia/Tokyo')::date from windows where days = 30),
+      'rows', coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(c) order by c.game_slug),'[]'::jsonb)
+    ),
     'summary', p_summary || pg_catalog.jsonb_build_object(
       'last_7_plays', coalesce(sum(c.last_7_plays),0)::bigint,
       'last_30_plays', coalesce(sum(c.last_30_plays),0)::bigint
