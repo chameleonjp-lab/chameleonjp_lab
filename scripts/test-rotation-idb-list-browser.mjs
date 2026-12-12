@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {chromium,webkit} from 'playwright';
+const fixture=await readFile(new URL('./fixtures/rotation-idb-list-rehearsal.mjs',import.meta.url));
+const server=createServer((request,response)=>{
+ if(request.url==='/fixture.mjs')response.writeHead(200,{'content-type':'text/javascript'}).end(fixture);
+ else if(request.url==='/')response.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><title>isolated IndexedDB</title>');
+ else response.writeHead(404).end();
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const root='http://127.0.0.1:'+server.address().port+'/';
+const start=Date.parse('2026-12-09T14:59:59Z'),now=start+60_100;
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const rows=[1,2,3].map(n=>({id:id(n),slug:'rotation_reversi',mode:'default',time:start+n,batch:false}));
+try{
+ for(const engine of [chromium,webkit]){
+  const browser=await engine.launch();
+  try{
+   const c=await browser.newContext({serviceWorkers:'block'});
+   const requests=[];
+   await c.route('**/*',route=>{
+    const url=route.request().url();
+    if(url===root||url===root+'fixture.mjs')return route.continue();
+    requests.push(url);return route.abort();
+   });
+   const openTab=async()=>{
+    const page=await c.newPage();await page.goto(root);
+    await page.evaluate(async()=>{
+     const {reserveRotationGroup,settleRotationGroup}=await import('/fixture.mjs');
+     const ask=request=>new Promise((resolve,reject)=>{
+      request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+     });
+     const q=indexedDB.open('isolated-rotation-rehearsal',1);
+     q.onupgradeneeded=()=>q.result.createObjectStore('receipts',{keyPath:'id'});
+     const db=await ask(q);
+     const tx=async work=>{
+      const t=db.transaction('receipts','readwrite');
+      const done=new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error??Error('aborted'));});
+      const s=t.objectStore('receipts');
+      const r=Promise.resolve(work({get:k=>ask(s.get(k)),put:x=>ask(s.put(x)),delete:k=>ask(s.delete(k))})).catch(error=>{
+       try{t.abort();}catch{}throw error;
+      });
+      return (await Promise.all([r,done]))[0];
+     };
+     window.queue={reserve:x=>reserveRotationGroup(tx,x),settle:x=>settleRotationGroup(tx,x),
+      put:rows=>tx(async s=>{for(const row of rows)await s.put(row);}),
+      read:ids=>tx(async s=>{const values=[];for(const id of ids)values.push((await s.get(id))??null);return values;})};
+    });
+    return page;
+   };
+   const [a,b]=await Promise.all([openTab(),openTab()]);
+   await a.evaluate(rows=>queue.put(rows),rows);
+   const pair=await Promise.all([a,b].map((p,i)=>p.evaluate(opts=>queue.reserve(opts),{candidates:rows,now,token:'tab-'+i})));
+   assert.deepEqual(pair.map(x=>x.status).sort(),['cooldown','reserved']);
+   const win=pair.find(x=>x.status==='reserved');
+   assert.deepEqual(win.ids,rows.map(r=>r.id));
+   const arrived={...rows[0],id:id(4),time:now+5};
+   await b.evaluate(row=>queue.put([row]),arrived);
+   const payload={lease:win.lease,acknowledged:[id(1),id(2)],due:now+60_000};
+   assert.deepEqual((await b.evaluate(x=>queue.settle(x),payload)).deleted,[id(1),id(2)]);
+   await a.close();await b.close();
+   const reopened=await openTab();
+   assert.deepEqual(await reopened.evaluate(ids=>queue.read(ids),[id(1),id(2),id(3),id(4)]),[null,null,rows[2],arrived]);
+   assert.equal((await reopened.evaluate(x=>queue.settle(x),payload)).status,'stale');
+   assert.deepEqual(requests,[]);
+   console.log(engine.name()+': two tabs share a single native IndexedDB reservation; partial ACK and reopen preserve the other IDs.');
+  } finally {await browser.close();}
+ }
+}finally{await new Promise(resolve=>server.close(resolve));}
