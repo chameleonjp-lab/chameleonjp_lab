@@ -3,8 +3,10 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium,webkit} from 'playwright';
 const fixture=await readFile(new URL('./fixtures/rotation-idb-list-rehearsal.mjs',import.meta.url));
+const legacySource=await readFile(new URL('../play-start-backup.mjs',import.meta.url));
 const server=createServer((request,response)=>{
  if(request.url==='/fixture.mjs')response.writeHead(200,{'content-type':'text/javascript'}).end(fixture);
+ else if(request.url==='/legacy.mjs')response.writeHead(200,{'content-type':'text/javascript'}).end(legacySource);
  else if(request.url==='/')response.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><title>isolated IndexedDB</title>');
  else response.writeHead(404).end();
 });
@@ -29,24 +31,24 @@ const start=Date.parse('2026-12-09T14:59:59Z'),now=start+60_100;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const rows=[1,2,3].map(n=>({id:id(n),slug:'rotation_reversi',mode:'default',time:start+n,batch:false}));
 try{
- for(const engine of [chromium,webkit]){
+ for(const engine of (process.argv.includes('--chromium-only')?[chromium]:[chromium,webkit])){
   const browser=await engine.launch();
   try{
    const c=await browser.newContext({serviceWorkers:'block'});
    const requests=[];
    await c.route('**/*',route=>{
     const url=route.request().url();
-    if(url===root||url===root+'fixture.mjs'||url===retryRoot+'hidden'||url===retryRoot+'exposed')return route.continue();
+    if(url===root||url===root+'fixture.mjs'||url===root+'legacy.mjs'||url===retryRoot+'hidden'||url===retryRoot+'exposed')return route.continue();
     requests.push(url);return route.abort();
    });
-   const openTab=async()=>{
+   const openTab=async(dbName='isolated-rotation-rehearsal')=>{
     const page=await c.newPage();await page.goto(root);
-    await page.evaluate(async()=>{
+    await page.evaluate(async dbName=>{
      const {reserveRotationGroup,settleRotationGroup}=await import('/fixture.mjs');
      const ask=request=>new Promise((resolve,reject)=>{
       request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
      });
-     const q=indexedDB.open('isolated-rotation-rehearsal',1);
+     const q=indexedDB.open(dbName,1);
      q.onupgradeneeded=()=>q.result.createObjectStore('receipts',{keyPath:'id'});
      const db=await ask(q);
      const tx=async work=>{
@@ -65,7 +67,7 @@ try{
       }})),input),
       put:rows=>tx(async s=>{for(const row of rows)await s.put(row);}),
       read:ids=>tx(async s=>{const values=[];for(const id of ids)values.push((await s.get(id))??null);return values;})};
-    });
+    },dbName);
     return page;
    };
    const [a,b]=await Promise.all([openTab(),openTab()]);
@@ -106,6 +108,34 @@ try{
     return results;
    },{retryRoot,backoff});
    assert.deepEqual(retry,[{status:429,value:null,ms:65_000},{status:429,value:'120',ms:125_000}]);
+   // Test real old/new modules sharing the same IndexedDB store and retry metadata.
+   const oldTab=await c.newPage();await oldTab.goto(root);
+   const seventeen=Array.from({length:17},(_,i)=>({...rows[0],id:id(i+20),time:now-65_000+i}));
+   await oldTab.evaluate(async({rows,now})=>{
+    window.legacy=await import('/legacy.mjs');
+    for(const row of rows)await legacy.saveFallback(row);
+    const prior=await legacy.reserveLegacyRetry(rows[0],now-1,now);
+    await legacy.finishLegacyRetry(prior.claim,now,4);
+    window.inFlight=(await legacy.reserveLegacyRetry(rows[0],now,now+60_000)).claim;
+   },{rows:seventeen,now});
+   const newTab=await openTab('chameleonjp-lab-play-start-fallback-v1');
+   const claim=at=>newTab.evaluate(opts=>queue.reserve(opts),{candidates:seventeen,now:at,token:'mixed-version'});
+   assert.equal((await claim(now+59_999)).status,'cooldown');
+   const handover=await claim(now+60_000), due=now+180_000;
+   assert.deepEqual(handover.ids,seventeen.slice(0,16).map(row=>row.id));
+   await oldTab.evaluate(now=>legacy.finishLegacyRetry(inFlight,now+80_000,0),now);
+   const refused=await newTab.evaluate(x=>queue.settle(x),{lease:handover.lease,acknowledged:[],due});
+   assert.deepEqual(refused,{status:'settled',deleted:[],unremoved:16});
+   await newTab.close();await oldTab.close();
+   const legacyAgain=await c.newPage();await legacyAgain.goto(root);
+   const observation=await legacyAgain.evaluate(async({row,due})=>{
+    const old=await import('/legacy.mjs');
+    const early=await old.reserveLegacyRetry(row,due-1,due+60_000);
+    const ready=await old.reserveLegacyRetry(row,due,due+60_000);
+    return {early:early.retry?.due,attempts:ready.claim?.attempts,pending:await old.listFallback()};
+   },{row:seventeen[16],due});
+   assert.deepEqual(observation,{early:due,attempts:4,pending:seventeen});
+   console.log(engine.name()+': old -> group -> old preserves retry history and 17 original IndexedDB rows.');
    assert.deepEqual(requests,[]);
    console.log(engine.name()+': loopback cross-origin Retry-After exposed vs hidden: 125000/65000 ms.');
    console.log(engine.name()+': two tabs share a single native IndexedDB reservation; partial ACK and reopen preserve the other IDs.');

@@ -31,7 +31,9 @@ export async function reserveRotationGroup(transaction,{candidates,now,token}) {
       expected.push({id:row.id,slug:row.slug,mode:row.mode,time:row.time,batch:false});
     }
     if(!expected.length||now-expected[0].time<60_000)return {status:'empty'};
-    const lease={id:leaseKey,token,startedAt:now,due:now+60_000,expected};
+    const retryAttempts=previous?.attempts;
+    const attempts=Number.isInteger(retryAttempts)&&retryAttempts>=0&&retryAttempts<=8?retryAttempts:0;
+    const lease={id:leaseKey,token,startedAt:now,due:now+60_000,expected,attempts};
     await store.put(lease);
     return {status:'reserved',lease,ids:expected.map(x=>x.id)};
   });
@@ -62,7 +64,7 @@ export async function settleRotationGroup(transaction,{lease,acknowledged,due}){
     }
     // Keep the cooldown after the lease; an empty verified reply is not an ACK.
     // This data is written in the same transaction as any deletions.
-    await store.put({id:leaseKey,due:Math.max(held.due,due),startedAt:held.startedAt});
+    await store.put({id:leaseKey,due:Math.max(held.due,due),startedAt:held.startedAt,attempts:deleted.length?0:held.attempts});
     return {status:'settled',deleted,unremoved:held.expected.length-deleted.length};
   });
 }
