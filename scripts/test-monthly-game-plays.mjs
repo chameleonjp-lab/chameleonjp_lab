@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { validateRecentPlayPeriods } from '../docs/chameleonjp-lab/staged/jst-play-periods/validate.mjs';
 
 const db = new PGlite();
 try {
@@ -117,42 +118,91 @@ try {
   `, [anchor])).rows;
   assert.equal(rolled.n, 8, 'old rolling month includes three excluded rows and omits two TA rows');
   // Mimic the public summary's prior independently prepared period fields.
-  const prior = { total_plays:955939, ranked_players:14594, today_plays:4415, last_7_plays:73106, last_30_plays:242066 };
+  const prior = { total_plays:10000, ranked_players:8, today_plays:2, last_7_plays:15, last_30_plays:50 };
+  const captured = '2026-12-12T08:00:00+00:00';
+  const eligible = ['chameleol','liquid_reversi','rotation_reversi'];
+  const zeroRotation = {game_slug:'rotation_reversi',last_7_plays:0,last_30_plays:0};
   const expected = {
     summary:{...prior,last_7_plays:4,last_30_plays:7},
-    play_periods:[
-      {game_slug:'chameleol',last_7_plays:3,last_30_plays:6},
-      {game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1},
-    ],
+    play_periods:{
+      version:1,generated_at:captured,since_7_jst:'2026-12-06',since_30_jst:'2026-11-13',
+      rows:[
+        {game_slug:'chameleol',last_7_plays:3,last_30_plays:6},
+        {game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1},
+        zeroRotation,
+      ],
+    },
   };
   assert.notEqual(expected.summary.last_30_plays, rolled.n);
   await db.exec(await readSql('../docs/chameleonjp-lab/staged/jst-play-periods/periods.sql'));
-  assert.deepEqual((await db.query(`
-    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
-  `, [anchor, JSON.stringify(prior)])).rows[0].document, expected);
-  // Missing period counts are genuinely zero; no materialized lifetime deltas.
-  // On 12/06 the 30-day window begins on 11/07: all three 11/12 starts are present.
-  const [midnight] = (await db.query(`
-    select private.lab_recent_play_periods_rehearsal_v1('2026-12-06 00:00:00+09', $1::jsonb) as document
-  `, [JSON.stringify(prior)])).rows;
-  assert.deepEqual(midnight.document, {
-    summary:{...prior,last_7_plays:1,last_30_plays:6},
-    play_periods:[{game_slug:'chameleol',last_7_plays:1,last_30_plays:6}],
+  async function stagedSnapshot(time) {
+    return (await db.query(`
+      select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
+    `, [time, JSON.stringify(prior)])).rows[0].document;
+  }
+  const actual = await stagedSnapshot(anchor);
+  assert.deepEqual(actual, expected);
+  const snapshot = {schema_version:1,generated_at:captured,...actual};
+  const nowMs = Date.parse(captured) + 1000;
+  const verify = (data, slugs = eligible, now = nowMs) => validateRecentPlayPeriods(data, slugs, now);
+  assert.deepEqual(verify(snapshot), {play_periods:expected.play_periods,last_7_plays:4,last_30_plays:7});
+  function refuses(mutate, message) {
+    const data = structuredClone(snapshot);
+    mutate(data);
+    assert.throws(() => verify(data), message);
+  }
+  refuses(s => delete s.play_periods, /capture/);
+  refuses(s => {s.play_periods.version = 2;}, /capture/);
+  refuses(s => {s.play_periods.generated_at = '2026-12-12T08:00:00.000001+00:00';}, /capture/);
+  refuses(s => {s.play_periods.since_7_jst = '2026-12-05';}, /anchors/);
+  refuses(s => {s.play_periods.since_30_jst = '2026-11-12';}, /anchors/);
+  refuses(s => {s.play_periods.rows.pop();}, /Incomplete/); // Missing zero row: totals still agree.
+  refuses(s => {s.play_periods.rows[2] = s.play_periods.rows[1];}, /duplicate/);
+  refuses(s => {s.play_periods.rows[2].game_slug = 'inactive';}, /Unknown/);
+  refuses(s => {delete s.play_periods.rows[2];}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_7_plays = 1;}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_30_plays = -1;}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_30_plays = '0';}, /invalid/);
+  refuses(s => {s.play_periods.rows[2].last_30_plays = Number.MAX_SAFE_INTEGER;}, /overflow/);
+  refuses(s => {s.summary.last_30_plays += 1;}, /reproduce summary/);
+  assert.throws(() => verify(snapshot, [...eligible,'chameleol']), /Incomplete/);
+  assert.throws(() => verify(snapshot, eligible, Date.parse(captured)+3*3600000+1), /stale/);
+  assert.throws(() => verify(snapshot, eligible, Date.parse(captured)-60001), /stale/);
+  assert.throws(() => validateRecentPlayPeriods(snapshot,eligible,nowMs,Date.parse(captured)+1), /stale/);
+  assert.doesNotThrow(() => validateRecentPlayPeriods(snapshot,eligible,nowMs,Date.parse(captured)));
+  assert.doesNotThrow(() => verify(snapshot, eligible, Date.parse(captured)+3*3600000));
+  assert.doesNotThrow(() => verify(snapshot, eligible, Date.parse(captured)-60000));
+
+  // At JST midnight only earlier play dates are eligible; the UTC date is still December 5.
+  const midCapture = '2026-12-05T15:00:00+00:00';
+  const midnight = await stagedSnapshot('2026-12-06 00:00:00+09');
+  assert.deepEqual(midnight.summary, {...prior,last_7_plays:1,last_30_plays:6});
+  assert.deepEqual(midnight.play_periods, {
+    version:1,generated_at:midCapture,since_7_jst:'2026-11-30',since_30_jst:'2026-11-07',
+    rows:[
+      {game_slug:'chameleol',last_7_plays:1,last_30_plays:6},
+      {game_slug:'liquid_reversi',last_7_plays:0,last_30_plays:0},
+      zeroRotation,
+    ],
   });
-  // A withdrawn title must disappear from both the periods and the summary, even if replies are retained.
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:midCapture,...midnight}, eligible, Date.parse(midCapture)));
+  // Withdrawn titles leave both periods even while their receipts remain.
   await db.exec("update public.games set is_active=false where game_slug='chameleol'");
-  const [retired] = (await db.query(`
-    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
-  `, [anchor, JSON.stringify(prior)])).rows;
-  assert.deepEqual(retired.document, {
-    summary:{...prior,last_7_plays:1,last_30_plays:1},
-    play_periods:[{game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1}],
-  });
+  const retired = await stagedSnapshot(anchor);
+  assert.deepEqual(retired.summary, {...prior,last_7_plays:1,last_30_plays:1});
+  assert.deepEqual(retired.play_periods.rows, [
+    {game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1},zeroRotation,
+  ]);
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:captured,...retired}, eligible.slice(1)));
   await db.exec("update public.games set is_active=false where game_slug='liquid_reversi'");
-  const [empty] = (await db.query(`
-    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
-  `, [anchor, JSON.stringify(prior)])).rows;
-  assert.deepEqual(empty.document, {summary:{...prior,last_7_plays:0,last_30_plays:0},play_periods:[]});
+  const emptyPlays = await stagedSnapshot(anchor);
+  assert.deepEqual(emptyPlays.summary, {...prior,last_7_plays:0,last_30_plays:0});
+  assert.deepEqual(emptyPlays.play_periods.rows, [zeroRotation]);
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:captured,...emptyPlays}, ['rotation_reversi']));
+  await db.exec("update public.games set is_active=false where game_slug='rotation_reversi'");
+  const emptyCatalog = await stagedSnapshot(anchor);
+  assert.deepEqual(emptyCatalog.play_periods.rows, []);
+  assert.doesNotThrow(() => verify({schema_version:1,generated_at:captured,...emptyCatalog}, []));
   assert.equal((await db.query(`
     select has_function_privilege('anon',
        'private.lab_recent_play_periods_rehearsal_v1(timestamptz,jsonb)'::regprocedure::oid, 'execute') as allowed
