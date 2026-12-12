@@ -179,7 +179,18 @@ export const records = [
   record('one', 'あなたの1秒って', 'anatano_1byo_best_score_v1', number, (n) => '合計誤差 ' + seconds(n)),
   record('time', '暇つぶし', 'hima-tsu-bushi-best-score', count, points),
   record('rain', 'ゴリラ豪雨', 'goriragouu-best-score', count, points),
-  record('maron', 'マロン飛行', 'maron_hikou_best_score', count, points),
+  // maron_hikou/index.html buildRankingScore and parseRankingScore pack progress and points.
+  record(
+    'maron',
+    'マロン飛行',
+    'maron_hikou_best_score',
+    (n) => count(n) && n < 320_000_000,
+    (n) => {
+      const wave = Math.floor(n / 10_000_000);
+      const label = wave === 31 ? '全クリア' : '第' + wave + '波';
+      return (wave ? label + '、' : '') + points(n % 10_000_000);
+    },
+  ),
   record('child', '子供デモ解けちゃう', 'kodomo_demo_tokechau:bestScore:v1', signed, points),
   record('sort', '仕分けざる', 'shiwakezaru_best_score', signed, points),
   record('take', '取ればいいのよ', 'toreba_iinoyo_best_score_v1', (n) => count(n) && n <= 800, points),

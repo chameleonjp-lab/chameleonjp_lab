@@ -39,7 +39,7 @@ export const sample = {
   one: 0.38,
   time: 50,
   rain: 12,
-  maron: 412,
+  maron: 120_000_412,
   child: 14,
   sort: 7,
   take: 666,

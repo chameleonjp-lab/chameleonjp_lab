@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availability, collect, decode, encode, records, restore, limit } from './records.mjs';
+import { availability, collect, describe, decode, encode, records, restore, limit } from './records.mjs';
 import { sample, seed } from './fixtures.mjs';
 
 function store(rows = {}) {
@@ -109,4 +109,13 @@ test('reject whole malformed files before the first write', () => {
     assert.throws(() => restore(next, [all[0], bad]));
   }
   assert.equal(next.data.size, 0);
+});
+
+test('Maron shows the played wave and score separately, preserving its stored ranking number', () => {
+  const record = all.find((row) => row.id === 'maron');
+  assert.equal(describe(record).detail, '第12波、412点');
+  assert.equal(describe({ id: 'maron', data: 310_012_345 }).detail, '全クリア、12345点');
+  const next = store();
+  restore(next, [record]);
+  assert.equal(next.getItem(key('maron')), '120000412');
 });
