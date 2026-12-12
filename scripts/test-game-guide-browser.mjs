@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 
 const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
+// Browsing origin and published share URL may differ during cutover and rollback.
+const custom = 'https://chameleonjp.com';
+const publishedOrigin = process.env.LAB_PUBLIC_ORIGIN ?? base.origin;
+assert.ok([base.origin, custom].includes(publishedOrigin), 'Invalid LAB_PUBLIC_ORIGIN');
+const otherOrigin = publishedOrigin === custom ? base.origin : custom;
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 async function verifyDirectoryOrigin(browser, site) {
@@ -27,6 +32,7 @@ async function verifyDirectoryOrigin(browser, site) {
   });
   try {
     await page.goto(root);
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), publishedOrigin + base.pathname);
     await page.locator('#game-rotation_reversi').waitFor({state:'attached'});
     const list = await page.locator('#gameList article').evaluateAll(cards => cards.map(card => [
       card.dataset.slug, card.querySelector('.actions > a').href, card.dataset.area,
@@ -45,8 +51,8 @@ async function verifyDirectoryOrigin(browser, site) {
     assert.equal(await cover.evaluate(image => image.parentElement.href), site + '/liquid_reversi/');
     await game.locator('[data-share]').evaluate(button => button.click());
     const shared = await page.evaluate(() => window.shareText);
-    assert.ok(shared.endsWith(base.origin + '/liquid_reversi/'), 'sharing keeps the published URL until cutover');
-    assert.ok(!shared.includes('https://chameleonjp.com/'));
+    assert.ok(shared.endsWith(publishedOrigin + '/liquid_reversi/'), 'share must use the configured publication origin');
+    assert.ok(!shared.includes(otherOrigin + '/'));
     await page.goto(root + 'games.html');
     const links = await page.locator('h3 a[itemprop="url"], .guide-cover, .ranking-link').evaluateAll(
       nodes => nodes.map(node => node.href || node.src));
@@ -84,7 +90,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await entries.filter({ has: countOnlyGame }).locator('.ranking-link').count(), 0);
       assert.equal(await entries.filter({ hasNot: countOnlyGame }).count(), await page.locator('.ranking-link').count());
       if (!count) await page.getByText('条件に合うゲームがありません。').waitFor();
-      assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base.href + 'games.html');
+      assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), publishedOrigin + base.pathname + 'games.html');
       for (const [width, height] of [[320, 640], [402, 700], [874, 402]]) {
         await page.setViewportSize({ width, height });
         assert.ok(await page.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth));

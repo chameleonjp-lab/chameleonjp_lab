@@ -7,41 +7,36 @@ import { source, target } from './records.mjs';
 const games = JSON.parse(await readFile(new URL('games.json', import.meta.url), 'utf8'));
 const rows = games.filter(([slug]) => slug !== 'porch_pirate')
   .map(([slug]) => ({ game_url: source + '/' + slug + '/', is_active: true }));
-const bytes = name => Buffer.from('fixture-' + name);
+const link = ([slug]) => '<a itemprop="url" href="/' + slug + '/">';
+const guide = games.filter(([slug]) => slug !== 'porch_pirate').map(link).join('\n');
 function fixture(url) {
-  const name = url.split('/').at(-1) || 'index.html';
-  if (name === 'public-stats.json') {
+  if (url.endsWith('/public-stats.json')) {
     return { status: 200, type: 'application/json', body: Buffer.from(JSON.stringify({ games: rows })) };
   }
-  const type = name === 'index.html' ? 'text/html' : name === 'style.css' ? 'text/css' : 'text/javascript';
-  return { status: 200, type, body: bytes(name) };
+  return { status: 200, type: 'text/html', body: Buffer.from(guide) };
 }
 
-test('all catalog modes resolve to the reviewed games, including aliases and the early release', () => {
+test('compare the real catalog format, aliases, multiple modes, and unlisted game with the transfer list', () => {
   const changed = rows.map(r => ({ ...r, game_url: r.game_url.replace(source, target) }));
   changed.find(r => r.game_url.endsWith('/toraniyasashiku/')).game_url = 'https://chameleonjp.codeberg.page/torani_yasashiku/';
-  assert.equal(inventory([...changed, changed[0]]), games.length);
-  assert.equal(inventory([...rows, { game_url: target + '/porch_pirate/', is_active: true }]), games.length);
-  assert.throws(() => inventory([...rows.slice(1), rows[1]]));
-  assert.throws(() => inventory([...rows, { game_url: target + '/other/', is_active: true }]));
+  assert.equal(inventory([...changed, changed[0]], guide).reviewed, games.length);
+  const listed = [...rows, { game_url: target + '/porch_pirate/', is_active: true }];
+  assert.equal(inventory(listed, guide + link(['porch_pirate'])).listed, games.length);
+  assert.throws(() => inventory([...rows.slice(1), rows[1]], guide));
+  assert.throws(() => inventory(rows, guide.replace('/toraniyasashiku/', '/sainome/')));
+  assert.throws(() => inventory(rows, guide.replace('/toraniyasashiku/', 'https://elsewhere.invalid/')));
+  assert.throws(() => inventory([...rows, { game_url: target + '/other/', is_active: true }], guide + link(['other'])));
 });
 
-test('compare all transfer files at exactly one origin and refuse stale or unavailable releases', async () => {
+test('never use a redirected or unavailable catalog as proof of a successful release', async () => {
   for (const [mode, origin] of [['before', source], ['after', target]]) {
-    const good = await inspect(mode, fixture, bytes);
-    assert(good.ok);
-    assert.equal(good.results.length, 8);
-    assert(good.results.every(r => new URL(r.url).origin === origin));
-    for (const patch of [{status:302}, {status:404}, {type:'text/html'}, {body:bytes('old')}]) {
-      const seen = [];
-      const result = await inspect(mode, url => {
-        seen.push(url);
-        return url.endsWith('/pending.mjs') ? { ...fixture(url), ...patch } : fixture(url);
-      }, bytes);
-      assert(!result.ok);
-      assert.equal(result.results.filter(r => !r.ok).length, 1);
-      assert.deepEqual(seen, good.results.map(r => r.url));
+    const seen = [];
+    const result = await inspect(mode, url => { seen.push(url); return fixture(url); });
+    assert.equal(result.reviewed, games.length);
+    assert.deepEqual(seen, ['public-stats.json', 'games.html'].map(path => origin + '/chameleonjp_lab/' + path));
+    for (const patch of [{status:302}, {status:404}, {type:'text/html'}, {body:Buffer.from('bad')}]) {
+      await assert.rejects(inspect(mode, url => ({ ...fixture(url), ...patch })));
     }
   }
-  await assert.rejects(inspect('unknown', fixture, bytes));
+  await assert.rejects(inspect('unknown', fixture));
 });

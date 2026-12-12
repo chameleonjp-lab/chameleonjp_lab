@@ -42,6 +42,8 @@ jobs:
           LAB_REFRESH_GAME_GUIDE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '1' || '0' }}
         run: npm run build
       - name: Verify catalog and ranking links with mocked requests
+        env:
+          LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
         run: |
           node scripts/test-public-statistics-browser.mjs
           node scripts/test-public-statistics-browser.mjs --webkit
