@@ -131,12 +131,13 @@ try {
     select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
   `, [anchor, JSON.stringify(prior)])).rows[0].document, expected);
   // Missing period counts are genuinely zero; no materialized lifetime deltas.
+  // On 12/06 the 30-day window begins on 11/07: all three 11/12 starts are present.
   const [midnight] = (await db.query(`
     select private.lab_recent_play_periods_rehearsal_v1('2026-12-06 00:00:00+09', $1::jsonb) as document
   `, [JSON.stringify(prior)])).rows;
   assert.deepEqual(midnight.document, {
     summary:{...prior,last_7_plays:1,last_30_plays:6},
-    play_periods:[{game_slug:'chameleol',last_7_plays:1,last_30_plays:5}],
+    play_periods:[{game_slug:'chameleol',last_7_plays:1,last_30_plays:6}],
   });
   // A withdrawn title must disappear from both the periods and the summary, even if replies are retained.
   await db.exec("update public.games set is_active=false where game_slug='chameleol'");
@@ -158,6 +159,7 @@ try {
        'private.lab_recent_play_periods_rehearsal_v1(timestamptz,jsonb)', 'execute') as allowed
   `)).rows[0].allowed, false);
   await db.exec('rollback');
+  console.log('Same-source 7/30 JST rehearsal passed: rolling divergence, cutoff, replay dedup, TA, and hidden/empty periods.');
   console.log('Play summary verified across all three Tokyo date boundaries, distinct ranked names, guest receipts and hidden games.');
   console.log('Monthly play totals verified across period boundaries, mode cutover, guest starts and overlapping sources.');
 } finally {await db.close();}
