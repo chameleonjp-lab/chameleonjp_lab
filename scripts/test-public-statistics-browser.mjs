@@ -6,9 +6,11 @@ import {extname,resolve} from 'node:path';
 const base=new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
 const game=(game_slug,title,display_order)=>({game_slug,title,game_url:new URL('/'+game_slug+'/',base).href,
   is_active:true,display_order,release_date:'2026-12-10',description:'',share_text:''});
-const snapshot={schema_version:1,generated_at:new Date().toISOString(),monthly:[],
+const snapshot={schema_version:1,generated_at:new Date().toISOString(),
+  monthly:[{game_slug:'rotation_reversi',play_count:65005},{game_slug:'liquid_reversi',play_count:51000},
+    {game_slug:'porch_pirate',play_count:17}],
   games:[game('porch_pirate','置き配トラップ〜Porch Pirate Trap〜',77),game('rotation_reversi','回転リバーシ',76),game('liquid_reversi','リキッドリバーシ',75)],
-  summary:{total_plays:696005,ranked_players:0,today_plays:1,last_7_plays:2,last_30_plays:3},
+  summary:{total_plays:696022,ranked_players:0,today_plays:5,last_7_plays:65022,last_30_plays:116022},
   stats:{porch_pirate:{total_play_count:17,player_count:0},rotation_reversi:{total_play_count:65005,player_count:0},liquid_reversi:{total_play_count:631000,player_count:0}}};
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const browser=await engine.launch({headless:true,...(engine===chromium && process.env.CHROMIUM_EXECUTABLE_PATH ?
@@ -33,7 +35,7 @@ try{
     }catch{return route.fulfill({status:404});}
   });
   await page.goto(base.href,{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>document.querySelector('#playSummary [data-count="total_plays"]')?.textContent.includes('696,005'));
+  await page.waitForFunction(()=>document.querySelector('#playSummary [data-count="total_plays"]')?.textContent.includes('696,022'));
   for(const [slug,num] of [['liquid_reversi','631,000'],['rotation_reversi','65,005'],['porch_pirate','17']]){
     await page.locator('[data-accordion="'+slug+'"]').click();
     await page.waitForFunction(([id,count])=>document.getElementById('plays-'+id)?.textContent===count+'回',[slug,num]);
@@ -53,6 +55,13 @@ try{
     }
     await page.keyboard.press('Escape');
   }
+  assert.deepEqual(await page.locator('#playSummary [data-count]').allTextContents(),
+    ['0','696,022','5','65,022','116,022']);
+  await page.locator('#popularGames').click();
+  const first = page.locator('#gameList .game-card:visible').first();
+  await page.locator('#monthly-rotation_reversi').waitFor();
+  assert.equal(await first.getAttribute('data-slug'),'rotation_reversi');
+  assert.equal(await first.locator('.monthly-count span').textContent(),'65,005回');
   assert.equal(requests,1);assert.equal(db,0);
   console.log('The three play counters read one public file, without a database request.');
   await verifyDetail(browser);

@@ -247,6 +247,68 @@ try {
     select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb)
   `, [anchor, JSON.stringify(prior)]), {code:'42501'});
   await db.exec('rollback');
+  // The site card's 66,316 at 2026-12-12 21:22 JST included 1,316 dated starts.
+  await db.exec(`
+    alter table public.games add column release_date date;
+    create table private.lab_reported_play_baselines_v1 (
+      game_slug text primary key, quantity bigint, meaning text, reported_on date, created_at timestamptz
+    );
+    insert into public.games values
+      ('rotation_reversi', true, '2026-12-10'), ('liquid_reversi', true, '2026-12-01');
+    insert into private.lab_reported_play_baselines_v1 values
+      ('rotation_reversi',65000,'reported_total','2026-12-12','2026-12-12 04:41:10+09'),
+      ('liquid_reversi',580000,'unmeasured_addition','2026-12-12','2026-12-12 04:41:10+09');
+    insert into private.lab_counted_start_modes_v1 values ('rotation_reversi','2026-12-12 06:03:10+09');
+    insert into private.lab_counted_starts_v1
+      select 'rotation_reversi','2026-12-12 09:00:00+09' from generate_series(1,1316);
+  `);
+  // Freeze both production window formulas in this isolated DB, independent of the test date.
+  const wrappers = (await db.query(`select pg_get_functiondef(oid) as sql from pg_proc
+    where oid in ('lab_ranking_private.play_summary_v1()'::regprocedure,
+                  'public.lab_monthly_game_plays_v1()'::regprocedure)`)).rows;
+  for (const {sql} of wrappers) await db.exec(sql.replaceAll('now()', "timestamptz '2026-12-12 21:22:19+09'"));
+  const readSummary = async () => (await db.query('select * from public.lab_play_summary_v1()')).rows[0];
+  const before = await readSummary();
+  assert.equal(before.last_30_plays,1316);
+  const overlay = await readSql('../docs/chameleonjp-lab/sql/lab-rotation-reported-periods-v1.sql');
+  await db.exec(overlay);
+  await db.exec(overlay);
+  const counts = async (start, end = '2026-12-12 21:22:19+09') => (await db.query(`
+    select * from lab_ranking_private.game_plays_between($1,$2)
+  `, [start,end])).rows;
+  const rotation = play_count => [{game_slug:'rotation_reversi',play_count}];
+  await db.exec('set role anon');
+  assert.deepEqual(await readSummary(), {...before, today_plays:1316, last_7_plays:66316, last_30_plays:66316});
+  assert.deepEqual((await db.query('select * from public.lab_monthly_game_plays_v1()')).rows, rotation(66316));
+  await db.exec('reset role');
+  assert.deepEqual(await counts('2026-12-12 00:00+09'), rotation(1316));
+  assert.deepEqual(await counts('2026-12-06 00:00+09'), rotation(66316));
+  assert.deepEqual(await counts('2026-11-13 00:00+09'), rotation(66316));
+  assert.deepEqual(await counts('2026-11-12 21:22:19+09'), rotation(66316));
+  assert.deepEqual(await counts('2026-12-10 00:00+09','2026-12-12 04:41:09+09'), []);
+  assert.deepEqual(await counts('2026-12-10 00:00+09','2026-12-12 05:00+09'), rotation(65000));
+  assert.deepEqual(await counts('2026-12-10 00:00+09','2027-01-08 23:59+09'), rotation(66316));
+  assert.deepEqual(await counts('2026-12-11 00:00+09','2027-01-09 00:00+09'), rotation(1316));
+  assert.deepEqual(await counts('2026-12-10 00:00:00.001+09','2027-01-10 00:00:00.001+09'), rotation(1316));
+  assert.deepEqual(await counts('2026-12-13 00:00+09','2027-01-11 00:00+09'), []);
+  // Re-publishing or changing the catalog date must not put the entire report in Today.
+  await db.exec("update public.games set release_date='2026-12-12' where game_slug='rotation_reversi'");
+  assert.deepEqual(await counts('2026-12-12 00:00+09'), rotation(1316));
+  assert.deepEqual(await counts('2026-11-13 00:00+09'), rotation(66316));
+  // A later report cannot inherit this report's first possible play date.
+  await db.exec("update private.lab_reported_play_baselines_v1 set reported_on='2026-12-13' where game_slug='rotation_reversi'");
+  assert.deepEqual(await counts('2026-11-13 00:00+09','2026-12-14 12:00+09'), rotation(1316));
+  await db.exec("update private.lab_reported_play_baselines_v1 set reported_on='2026-12-12' where game_slug='rotation_reversi'");
+  await db.exec("update public.games set is_active=false where game_slug='rotation_reversi'");
+  assert.deepEqual(await counts('2026-11-13 00:00+09'), []);
+  assert.equal((await db.query(`select has_function_privilege('anon',
+    'lab_ranking_private.game_plays_between(timestamptz,timestamptz)', 'execute') allowed`)).rows[0].allowed,false);
+  await db.exec(`create or replace function lab_ranking_private.game_plays_between(p_from timestamptz, p_until timestamptz)
+    returns table(game_slug text,play_count bigint) language sql as $$select 'alternate'::text, 1::bigint$$;`);
+  await assert.rejects(db.exec(overlay), /Reconcile the changed play-period reader/);
+  await db.exec('rollback');
+  assert.deepEqual(await counts('2026-11-13 00:00+09'), [{game_slug:'alternate',play_count:1}]);
+  console.log('Rotation report verified against the published card, including replay, expiry and hidden games.');
   console.log('Same-source 7/30 JST rehearsal passed: rolling divergence, cutoff, replay dedup, TA, and hidden/empty periods.');
   console.log('Play summary verified across all three Tokyo date boundaries, distinct ranked names, guest receipts and hidden games.');
   console.log('Monthly play totals verified across period boundaries, mode cutover, guest starts and overlapping sources.');
