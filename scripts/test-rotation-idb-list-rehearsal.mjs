@@ -287,3 +287,19 @@ test('an overlapping primary handoff cannot consume a leased receipt; failed wri
  assert.deepEqual(primary.get(b.id),b);
  assert.equal(db.get(b.id),undefined);
 });
+
+test('replacement with the same ID cannot use the primary route while that ID is in flight',async()=>{
+ const old=row(1),db=journal([old]);
+ const c=await reserveRotationGroup(db.transaction,options([old],'tabA'));
+ const replacement=row(1,{time:old.time+1});
+ await db.put(replacement);
+ let writes=0;
+ const outcome=await promoteUnleasedRotationRow(db.transaction,{row:replacement,now:now+1,copyAndVerify:()=>{
+  writes++;
+  return true;
+ }});
+ assert.equal(outcome,'leased');
+ assert.equal(writes,0);
+ assert.deepEqual((await settleRotationGroup(db.transaction,{lease:c.lease,acknowledged:c.ids,due:now+60_000})).deleted,[]);
+ assert.deepEqual(db.get(old.id),replacement);
+});

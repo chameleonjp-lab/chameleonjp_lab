@@ -79,7 +79,7 @@ export async function promoteUnleasedRotationRow(transaction,{row,now,copyAndVer
     const saved=await store.get(row.id);
     if(!match(saved,row))return 'missing';
     const lease=await store.get(leaseKey);
-    if(Array.isArray(lease?.expected)&&lease.due>now&&lease.expected.some(item=>match(item,row)))
+    if(Array.isArray(lease?.expected)&&lease.due>now&&lease.expected.some(item=>item.id.toLowerCase()===row.id.toLowerCase()))
       return 'leased';
     if(copyAndVerify(saved)!==true)return 'retained';
     await store.delete(row.id);
