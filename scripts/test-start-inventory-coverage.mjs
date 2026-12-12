@@ -251,7 +251,8 @@ const publicRouteByRepo = {
 function verifyPublicRoster(snapshot, archived) {
  assert.equal(snapshot.observedSource,'https://chameleonjp.com/chameleonjp_lab/public-stats.json');
  assert.equal(new Date(snapshot.generatedAt).toISOString(),snapshot.generatedAt);
- assert.match(snapshot.sourceSha256,/^[a-f0-9]{64}$/);
+ assert.equal(snapshot.sourceSha256,'753edae983429d51a2efd25b245c01f1d05d79ac624f2bce3abc0e60b082db14','unexpected source snapshot digest');
+ assert.equal(snapshot.generatedAt,'2026-12-12T15:00:00.034Z','unexpected source snapshot time');
  const expected = new Map(archived);
  for (const [key,repo] of Object.entries(afterArchive)) {
    assert.ok(!expected.has(key),'supplement no longer distinct: '+key);
@@ -287,6 +288,10 @@ test('fixed public snapshot covers newer counted sites without changing archived
    lost.statsKeys=lost.statsKeys.filter(x=>x!==key);
    assert.throws(()=>verifyPublicRoster(lost,archived),/published keys missing/);
  }
+ const spoof=structuredClone(snapshot);spoof.sourceSha256='0'.repeat(64);
+ assert.throws(()=>verifyPublicRoster(spoof,archived),/unexpected source snapshot digest/);
+ const wrongDate=structuredClone(snapshot);wrongDate.generatedAt='2026-12-12T16:00:00.034Z';
+ assert.throws(()=>verifyPublicRoster(wrongDate,archived),/unexpected source snapshot time/);
  const duplicate=structuredClone(snapshot);
  duplicate.rows.push(duplicate.rows[0]);
  assert.throws(()=>verifyPublicRoster(duplicate,archived),/duplicate published key/);

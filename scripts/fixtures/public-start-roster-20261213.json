@@ -3,311 +3,67 @@
   "generatedAt": "2026-12-12T15:00:00.034Z",
   "sourceSha256": "753edae983429d51a2efd25b245c01f1d05d79ac624f2bce3abc0e60b082db14",
   "rows": [
-    {
-      "key": "torani_yasashiku",
-      "path": "/torani_yasashiku/",
-      "active": true
-    },
-    {
-      "key": "nayuta_no_himatsubushi",
-      "path": "/nayuta_no_himatsubushi/",
-      "active": true
-    },
-    {
-      "key": "iroate",
-      "path": "/iroate/",
-      "active": true
-    },
-    {
-      "key": "yume_wo_mitandakedosa",
-      "path": "/yume_wo_mitandakedosa/",
-      "active": true
-    },
-    {
-      "key": "suiteki_catch",
-      "path": "/suiteki_catch/",
-      "active": true
-    },
-    {
-      "key": "jouzuni_kakerukana",
-      "path": "/jouzuni_kakerukana/",
-      "active": true
-    },
-    {
-      "key": "juden_ga",
-      "path": "/juden_ga/",
-      "active": true
-    },
-    {
-      "key": "anatano_1byou",
-      "path": "/anatano_1byou/",
-      "active": true
-    },
-    {
-      "key": "bekutoru",
-      "path": "/bekutoru/",
-      "active": true
-    },
-    {
-      "key": "songen_wo_kakeyouka",
-      "path": "/songen_wo_kakeyouka/",
-      "active": true
-    },
-    {
-      "key": "hito_wo_yurusuna",
-      "path": "/hito_wo_yurusuna/",
-      "active": true
-    },
-    {
-      "key": "maketara_omae_no_sei_dakara",
-      "path": "/maketara_omae_no_sei_dakara/",
-      "active": true
-    },
-    {
-      "key": "kodomo_demo_tokechau",
-      "path": "/kodomo_demo_tokechau/",
-      "active": true
-    },
-    {
-      "key": "meoshi_wo_seisu_normal",
-      "path": "/meoshi_wo_seisu/",
-      "active": true
-    },
-    {
-      "key": "meoshi_wo_seisu_hard",
-      "path": "/meoshi_wo_seisu/",
-      "active": true
-    },
-    {
-      "key": "maron_hikou",
-      "path": "/maron_hikou/",
-      "active": true
-    },
-    {
-      "key": "toreba_iinoyo",
-      "path": "/toreba_iinoyo/",
-      "active": true
-    },
-    {
-      "key": "shiwakezaru",
-      "path": "/shiwakezaru/",
-      "active": true
-    },
-    {
-      "key": "emojihiroi",
-      "path": "/emojihiroi/",
-      "active": true
-    },
-    {
-      "key": "machigai_mikke_easy",
-      "path": "/machigai_mikke/",
-      "active": true
-    },
-    {
-      "key": "machigai_mikke_hard",
-      "path": "/machigai_mikke/",
-      "active": true
-    },
-    {
-      "key": "machigai_mikke_super_hard",
-      "path": "/machigai_mikke/",
-      "active": true
-    },
-    {
-      "key": "kuma_no_fpsagashi",
-      "path": "/kuma_no_fpsagashi/",
-      "active": true
-    },
-    {
-      "key": "johba",
-      "path": "/johba/",
-      "active": true
-    },
-    {
-      "key": "sandoicchi",
-      "path": "/sandoicchi/",
-      "active": true
-    },
-    {
-      "key": "kanijan",
-      "path": "/kanijan/",
-      "active": true
-    },
-    {
-      "key": "toremeshi",
-      "path": "/toremeshi/",
-      "active": true
-    },
-    {
-      "key": "uchikaeru",
-      "path": "/uchikaeru/",
-      "active": true
-    },
-    {
-      "key": "binkarabin",
-      "path": "/binkarabin/",
-      "active": true
-    },
-    {
-      "key": "koroshine",
-      "path": "/koroshine/",
-      "active": true
-    },
-    {
-      "key": "songen_wo_kakeyouka2",
-      "path": "/songen_wo_kakeyouka2/",
-      "active": true
-    },
-    {
-      "key": "ironarabe",
-      "path": "/ironarabe/",
-      "active": true
-    },
-    {
-      "key": "goriragouu",
-      "path": "/goriragouu/",
-      "active": true
-    },
-    {
-      "key": "tomatoku_competition_v1",
-      "path": "/tomatooku/",
-      "active": true
-    },
-    {
-      "key": "sainome_300_seconds",
-      "path": "/sainome/",
-      "active": true
-    },
-    {
-      "key": "sabasaba_normal",
-      "path": "/sabasaba/",
-      "active": true
-    },
-    {
-      "key": "sabasaba_endless",
-      "path": "/sabasaba/",
-      "active": true
-    },
-    {
-      "key": "paripari",
-      "path": "/paripari/",
-      "active": true
-    },
-    {
-      "key": "kakomare",
-      "path": "/kakomare/",
-      "active": true
-    },
-    {
-      "key": "masumen",
-      "path": "/masumen/",
-      "active": true
-    },
-    {
-      "key": "saisupi",
-      "path": "/saisupi/",
-      "active": true
-    },
-    {
-      "key": "hanabin",
-      "path": "/hanabin/",
-      "active": true
-    },
-    {
-      "key": "faitofuraito_normal",
-      "path": "/faitofuraito/",
-      "active": true
-    },
-    {
-      "key": "faitofuraito_easy",
-      "path": "/faitofuraito/",
-      "active": true
-    },
-    {
-      "key": "takkeu",
-      "path": "/takkeu/",
-      "active": true
-    },
-    {
-      "key": "chameleol",
-      "path": "/chameleol/",
-      "active": true
-    },
-    {
-      "key": "inubo",
-      "path": "/inubo/",
-      "active": true
-    },
-    {
-      "key": "ikagetto",
-      "path": "/ikagetto/",
-      "active": true
-    },
-    {
-      "key": "junglegym_onigokko",
-      "path": "/junglegym_onigokko/",
-      "active": true
-    },
-    {
-      "key": "medjedshin_ha_mamotteru",
-      "path": "/Medjedshin_ha_mamotteru/",
-      "active": true
-    },
-    {
-      "key": "songen_wo_kakeyouka3_online",
-      "path": "/songen_wo_kakeyouka3/",
-      "active": true
-    },
-    {
-      "key": "galaxy_shark",
-      "path": "/galaxy_shark/",
-      "active": true
-    },
-    {
-      "key": "mojisu_mahou",
-      "path": "/mojisu_mahou/",
-      "active": true
-    },
-    {
-      "key": "elevator_jump_normal_ej6_lift5",
-      "path": "/elevator_jump/",
-      "active": true
-    },
-    {
-      "key": "elevator_jump_hard_ej6_lift5",
-      "path": "/elevator_jump/",
-      "active": true
-    },
-    {
-      "key": "tsunawataru",
-      "path": "/tsunawataru/",
-      "active": true
-    },
-    {
-      "key": "haken_no_santaclaus",
-      "path": "/haken_no_santaclaus/",
-      "active": true
-    },
-    {
-      "key": "otoshidama_chinchiro",
-      "path": "/otoshidama_chinchiro/",
-      "active": true
-    },
-    {
-      "key": "liquid_reversi",
-      "path": "/liquid_reversi/",
-      "active": true
-    },
-    {
-      "key": "rotation_reversi",
-      "path": "/rotation_reversi/",
-      "active": true
-    },
-    {
-      "key": "porch_pirate",
-      "path": "/porch_pirate/",
-      "active": true
-    }
+    {"key":"torani_yasashiku","path":"/torani_yasashiku/","active":true},
+    {"key":"nayuta_no_himatsubushi","path":"/nayuta_no_himatsubushi/","active":true},
+    {"key":"iroate","path":"/iroate/","active":true},
+    {"key":"yume_wo_mitandakedosa","path":"/yume_wo_mitandakedosa/","active":true},
+    {"key":"suiteki_catch","path":"/suiteki_catch/","active":true},
+    {"key":"jouzuni_kakerukana","path":"/jouzuni_kakerukana/","active":true},
+    {"key":"juden_ga","path":"/juden_ga/","active":true},
+    {"key":"anatano_1byou","path":"/anatano_1byou/","active":true},
+    {"key":"bekutoru","path":"/bekutoru/","active":true},
+    {"key":"songen_wo_kakeyouka","path":"/songen_wo_kakeyouka/","active":true},
+    {"key":"hito_wo_yurusuna","path":"/hito_wo_yurusuna/","active":true},
+    {"key":"maketara_omae_no_sei_dakara","path":"/maketara_omae_no_sei_dakara/","active":true},
+    {"key":"kodomo_demo_tokechau","path":"/kodomo_demo_tokechau/","active":true},
+    {"key":"meoshi_wo_seisu_normal","path":"/meoshi_wo_seisu/","active":true},
+    {"key":"meoshi_wo_seisu_hard","path":"/meoshi_wo_seisu/","active":true},
+    {"key":"maron_hikou","path":"/maron_hikou/","active":true},
+    {"key":"toreba_iinoyo","path":"/toreba_iinoyo/","active":true},
+    {"key":"shiwakezaru","path":"/shiwakezaru/","active":true},
+    {"key":"emojihiroi","path":"/emojihiroi/","active":true},
+    {"key":"machigai_mikke_easy","path":"/machigai_mikke/","active":true},
+    {"key":"machigai_mikke_hard","path":"/machigai_mikke/","active":true},
+    {"key":"machigai_mikke_super_hard","path":"/machigai_mikke/","active":true},
+    {"key":"kuma_no_fpsagashi","path":"/kuma_no_fpsagashi/","active":true},
+    {"key":"johba","path":"/johba/","active":true},
+    {"key":"sandoicchi","path":"/sandoicchi/","active":true},
+    {"key":"kanijan","path":"/kanijan/","active":true},
+    {"key":"toremeshi","path":"/toremeshi/","active":true},
+    {"key":"uchikaeru","path":"/uchikaeru/","active":true},
+    {"key":"binkarabin","path":"/binkarabin/","active":true},
+    {"key":"koroshine","path":"/koroshine/","active":true},
+    {"key":"songen_wo_kakeyouka2","path":"/songen_wo_kakeyouka2/","active":true},
+    {"key":"ironarabe","path":"/ironarabe/","active":true},
+    {"key":"goriragouu","path":"/goriragouu/","active":true},
+    {"key":"tomatoku_competition_v1","path":"/tomatooku/","active":true},
+    {"key":"sainome_300_seconds","path":"/sainome/","active":true},
+    {"key":"sabasaba_normal","path":"/sabasaba/","active":true},
+    {"key":"sabasaba_endless","path":"/sabasaba/","active":true},
+    {"key":"paripari","path":"/paripari/","active":true},
+    {"key":"kakomare","path":"/kakomare/","active":true},
+    {"key":"masumen","path":"/masumen/","active":true},
+    {"key":"saisupi","path":"/saisupi/","active":true},
+    {"key":"hanabin","path":"/hanabin/","active":true},
+    {"key":"faitofuraito_normal","path":"/faitofuraito/","active":true},
+    {"key":"faitofuraito_easy","path":"/faitofuraito/","active":true},
+    {"key":"takkeu","path":"/takkeu/","active":true},
+    {"key":"chameleol","path":"/chameleol/","active":true},
+    {"key":"inubo","path":"/inubo/","active":true},
+    {"key":"ikagetto","path":"/ikagetto/","active":true},
+    {"key":"junglegym_onigokko","path":"/junglegym_onigokko/","active":true},
+    {"key":"medjedshin_ha_mamotteru","path":"/Medjedshin_ha_mamotteru/","active":true},
+    {"key":"songen_wo_kakeyouka3_online","path":"/songen_wo_kakeyouka3/","active":true},
+    {"key":"galaxy_shark","path":"/galaxy_shark/","active":true},
+    {"key":"mojisu_mahou","path":"/mojisu_mahou/","active":true},
+    {"key":"elevator_jump_normal_ej6_lift5","path":"/elevator_jump/","active":true},
+    {"key":"elevator_jump_hard_ej6_lift5","path":"/elevator_jump/","active":true},
+    {"key":"tsunawataru","path":"/tsunawataru/","active":true},
+    {"key":"haken_no_santaclaus","path":"/haken_no_santaclaus/","active":true},
+    {"key":"otoshidama_chinchiro","path":"/otoshidama_chinchiro/","active":true},
+    {"key":"liquid_reversi","path":"/liquid_reversi/","active":true},
+    {"key":"rotation_reversi","path":"/rotation_reversi/","active":true},
+    {"key":"porch_pirate","path":"/porch_pirate/","active":true}
   ],
   "statsKeys": [
     "anatano_1byou",
