@@ -690,10 +690,10 @@ test('a common Ironarabe receipt cannot settle a dedicated stage or named confli
       const expected=authority.get(id);
       if (!expected) return 'hold';
       if (expected.version!==version) return 'stage-conflict';
-      if (expected.basis==='covered') return 'already-covered';
-      if (preview.has(id)) return 'already-credited';
       const dedicatedVersion=await val('select client_version from private.ironarabe_guest_plays_v1 where start_id=$1',[id]);
       if (dedicatedVersion && dedicatedVersion!==version) return 'stage-conflict';
+      if (expected.basis==='covered') return 'already-covered';
+      if (preview.has(id)) return 'already-credited';
       const commonAccepted=await val("select exists(select 1 from private.lab_counted_starts_v1 where game_slug='ironarabe' and play_id=$1)",[id]);
       if (!dedicatedVersion && !commonAccepted) return 'hold';
       preview.add(id);
@@ -710,6 +710,16 @@ test('a common Ironarabe receipt cannot settle a dedicated stage or named confli
     assert.equal((await asRole(db,'anon',()=>guest(db,newId,versionB))).accepted,true);
     assert.equal(await reconcile(newId,versionB),'already-credited');
     assert.deepEqual([...preview],[newId]);
+    // The dedicated route may appear only after the common acknowledgement.
+    // A late contradictory version must be visible even after provisional credit.
+    const lateId=randomUUID();
+    authority.set(lateId,{version:versionB,basis:'new'});
+    assert.equal(await common(lateId),true);
+    assert.equal(await reconcile(lateId,versionB),'added');
+    assert.equal((await asRole(db,'anon',()=>guest(db,lateId,validVersion))).accepted,true);
+    assert.equal(await reconcile(lateId,versionB),'stage-conflict',
+      'a persisted credit cannot turn a contradictory late stage into a valid duplicate');
+    assert.equal(preview.size,2,'the contradiction must not silently add or remove credit');
     assert.equal((await asRole(db,'anon',()=>guest(db,firstId))).play_id,first.play_id);
     assert.equal((await stats(db,'ironarabe')).player_count,baseline.player_count);
   } finally { await db.close(); }
