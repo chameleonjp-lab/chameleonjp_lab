@@ -64,6 +64,12 @@ function canDrainStarts() {
 }
 const minute = 60_000;
 const ROTATION_REVERSI = 'rotation_reversi';
+// Unlike Rotation, these modes may still use the original single-ID receiver.
+const optionalListModes = new Set([
+  'elevator_jump_hard_ej6_lift5', 'elevator_jump_normal_ej6_lift5', 'galaxy_shark',
+  'liquid_reversi', 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
+]);
+let listUnavailableUntil = 0;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validSegment = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 let alreadyUsed = false;
@@ -325,6 +331,7 @@ function canSendLegacy(now,closing) {
   return now>=legacyCooldown.due||(closing&&legacyCooldown.initial===true&&legacyCooldown.attempts===0);
 }
 function storedIdentityMatches(play) {
+  if (!primaryKeysReadable(play.id)) return false;
   const matching = [];
   for (const prefix of [legacyShadow,legacyPrefix]) {
     const row = readStoredStart(prefix+play.id,play.id);
@@ -334,8 +341,9 @@ function storedIdentityMatches(play) {
     (row.mode??'default') === (play.mode??'default'));
 }
 function matchingStarts(first, now) {
-  if (first.slug !== ROTATION_REVERSI || journalLegacy.has(first.id) ||
-      !storedIdentityMatches(first)) return [first];
+  if (first.slug !== ROTATION_REVERSI &&
+      (!optionalListModes.has(first.slug) || now < listUnavailableUntil)) return [first];
+  if (journalLegacy.has(first.id) || !storedIdentityMatches(first)) return [first];
   const group = [first], ids = new Set([first.id.toLowerCase()]);
   for (const play of legacy.values()) {
     if (group.length === 16) break;
@@ -345,6 +353,22 @@ function matchingStarts(first, now) {
     ids.add(play.id.toLowerCase());
   }
   return group;
+}
+// A full refusal can be a busy minute. Keep the submitted IDs together:
+// rotating only the first rejected ID would resend the rest every minute.
+function deferRefusedStarts(group, retryAfter) {
+  const attempt = Math.min(8, 1 + Math.max(...group.map(play =>
+    Number.isSafeInteger(play.itemAttempts) ? Math.max(0,play.itemAttempts) : 0)));
+  const minimum = Math.min(15*minute, 2**attempt * minute);
+  const spread = Math.max(10_000, Math.min(2*minimum, 15*minute-minimum));
+  const delay = minimum + Math.floor(Math.random()*spread);
+  const retryNotBefore = Date.now() + Math.max(delay, Math.min(3600,retryAfter)*1000);
+  for (const play of group) {
+    if (!storedIdentityMatches(play)) continue;
+    const current = readStoredStart(legacyShadow+play.id,play.id);
+    if (current?.retryNotBefore > retryNotBefore) continue;
+    save({...play,itemAttempts:attempt,retryNotBefore},false,false);
+  }
 }
 async function sendOneV1(closing) {
   recover();
@@ -379,8 +403,8 @@ async function sendOneV1(closing) {
   // signals cannot bypass the reservation, cooldown or failure backoff.
   delayLegacy(now+minute,tries);
   const group = claim ? [next] : matchingStarts(next, now);
-  const useList = next.slug === ROTATION_REVERSI;
-  let retryAfter=0, ambiguousFalse=false, accepted=false;
+  const useList = next.slug === ROTATION_REVERSI || group.length > 1;
+  let retryAfter=0, ambiguousFalse=false, accepted=false, allRefused=false;
   // Keep the legacy slot available when older WebViews lack the static timeout helper.
   const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
   const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
@@ -397,17 +421,26 @@ async function sendOneV1(closing) {
     retryAfter=/^\d+$/.test(h)?Number(h):(Math.max(0,(Date.parse(h)-Date.now())/1000)||0);
     const decision=response.ok ? await response.json() : null;
     if (useList) {
+      if (response.status === 404 && next.slug !== ROTATION_REVERSI) {
+        listUnavailableUntil = Date.now() + 60*minute;
+      }
       const sent = new Set(group.map(play=>play.id.toLowerCase()));
-      if (Array.isArray(decision) && decision.every(id=>typeof id==='string' && sent.has(id))) {
+      if (Array.isArray(decision) && decision.length <= sent.size &&
+          new Set(decision).size === decision.length && decision.every(id=>sent.has(id))) {
+        allRefused = decision.length === 0;
         const acknowledged = new Set(decision);
         for (const play of group.slice(1)) {
           if (acknowledged.has(play.id.toLowerCase()) && storedIdentityMatches(play)) remove(play,false);
         }
-        accepted = acknowledged.has(next.id.toLowerCase()) && (claim || storedIdentityMatches(next));
-        ambiguousFalse = !acknowledged.has(next.id.toLowerCase());
+        // A late partial response cannot re-create or replace another tab's receipt.
+        if (claim || storedIdentityMatches(next)) {
+          accepted = acknowledged.has(next.id.toLowerCase());
+          ambiguousFalse = !accepted;
+        }
       }
     } else {
       ambiguousFalse=decision===false;
+      allRefused=ambiguousFalse;
       accepted=decision===true;
     }
     // A legacy false conflates admission pressure and invalid inputs; never
@@ -419,6 +452,12 @@ async function sendOneV1(closing) {
     await settle(Date.now()+minute,0);
     journalLegacy.delete(next.id);
     remove(next,false);
+    return;
+  }
+  if (allRefused && !claim && optionalListModes.has(next.slug) &&
+      !journalLegacy.has(next.id) && (useList || retained(next.id,false))) {
+    deferRefusedStarts(group,retryAfter);
+    await settle(Date.now()+minute,0);
     return;
   }
   if(ambiguousFalse){
