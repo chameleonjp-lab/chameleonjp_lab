@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {setTimeout as delay} from 'node:timers/promises';
 const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const origin='https://chameleonjp-lab.github.io';
 const clock0=Date.parse('2026-12-10T14:59:59Z');
@@ -37,6 +38,14 @@ const guard=`      if(!batch && retry?.due>Date.now()){
           legacy.set(row.id,keep);journalLegacy.add(row.id);wake=true;continue;
         }
       }`;
+async function until(check, label) {
+ const deadline=Date.now()+9_000;
+ do {
+  if(await check())return;
+  await delay(25);
+ }while(Date.now()<deadline);
+ assert.fail(label);
+}
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const b=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{}); 
 try {
@@ -97,10 +106,10 @@ try {
    // Reservation and final failure can both expose attempts=1. Advance only
    // after the aborted fetch is settled and the seeded backoff is committed.
    const finalDue=clock0+60_000+65_000;
-   await p.waitForFunction(async due=>{
+   await until(()=>p.evaluate(async due=>{
     const retry=await (await import('/play-start-backup.mjs')).readLegacyRetry();
     return retry?.attempts===1 && retry.due===due;
-   },finalDue,{timeout:9000});
+   },finalDue),'IndexedDB must commit the final retry deadline');
    const {due}=await p.evaluate(async()=>(await import('/play-start-backup.mjs')).readLegacyRetry());
    assert.equal(calls.length,1);
    assert.equal(due,finalDue);
@@ -135,9 +144,9 @@ try {
     assert.equal(calls.length,1,'still too early, so no second attempt');
     await goOnline(reopened,effectiveDue);
    }
-   await reopened.waitForFunction(async({retained,uuid})=>{
+   await until(()=>reopened.evaluate(async({retained,uuid})=>{
     return !localStorage.getItem(retained)&&!(await (await import('/play-start-backup.mjs')).listFallback()).some(r=>r.id===uuid);
-   },{retained,uuid},{timeout:9000});
+   },{retained,uuid}),'reopen must consume both copies only after accepted replay');
    assert.deepEqual(calls,Array.from({length:2},()=>({p_game_slug:slug,p_play_ids:[uuid]})));
    assert.equal(ids.size,1);
    assert.deepEqual(unexpected,[]);
