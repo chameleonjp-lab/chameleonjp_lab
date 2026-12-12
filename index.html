@@ -2651,7 +2651,12 @@
       function checkPlacement() {
         function hasContent(doc) {
           // Leave inaccessible or still loading creatives alone.
-          if (!doc || doc.readyState !== "complete" || !doc.body) return true;
+          if (!doc) return true;
+          if (doc.readyState !== "complete") {
+            doc.defaultView.addEventListener("load", scheduleCheck, {once:true});
+            return true;
+          }
+          if (!doc.body) return true;
           if (doc.body.innerText.trim()) return true;
           for (const el of doc.body.querySelectorAll("*")) {
             const rect = el.getBoundingClientRect();
@@ -2662,14 +2667,17 @@
               if (hasContent(el.contentDocument)) return true;
             } else if (el.matches("canvas,video,svg,object,embed") ||
                        (el.tagName === "IMG" && (!el.complete || el.naturalWidth > 2)) ||
-                       style.backgroundImage !== "none" || style.backgroundColor !== "rgba(0, 0, 0, 0)") {
+                       style.backgroundImage !== "none") {
               return true;
             }
           }
           return false;
         }
-        const banner = document.querySelector("iframe");
-        if (banner.getBoundingClientRect().width && !hasContent(banner.contentDocument)) {
+        function scheduleCheck() {
+          setTimeout(checkPlacement, 10000);
+        }
+        const banner = document.getElementById("placement");
+        if (banner && banner.getBoundingClientRect().width && !hasContent(banner.contentDocument)) {
           parent.postMessage("lab-ad-error", "*");
         }
       }
@@ -2697,6 +2705,7 @@
         // in the blank child created by the provider, including on WebKit.
         const layout = '<style>body{margin:0;overflow:hidden;line-height:0}iframe{border:0}</style>';
         const banner = document.createElement("iframe");
+        banner.id = "placement";
         banner.title = frame.title;
         banner.width = width;
         banner.height = height;

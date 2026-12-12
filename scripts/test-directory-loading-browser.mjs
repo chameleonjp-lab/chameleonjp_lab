@@ -33,6 +33,11 @@ async function verifyNoFill(browser, serve, scenario) {
       doc.body.innerHTML = '<iframe width="320" height="100" style="border:0"></iframe>';
       const target = doc.querySelector('iframe').contentDocument;
       target.body.innerHTML = '<img width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">';
+      if (${scenario === 'pending'}) setTimeout(() => {
+        target.open();
+        target.write('<body>');
+        setTimeout(() => target.close(), 6000);
+      }, 6000);
       if (${scenario === 'late'}) setTimeout(() => {
         target.body.innerHTML = '<div id="late" style="width:320px;height:100px;background:teal">Ad</div>';
       }, 6000);`;
@@ -49,6 +54,14 @@ async function verifyNoFill(browser, serve, scenario) {
   await page.clock.fastForward(7000);
   assert.ok(await slot.isVisible());
   await page.clock.fastForward(5000);
+  if (scenario === 'pending') {
+    assert.ok(await slot.isVisible());
+    await page.clock.fastForward(3000);
+    await outer.frameLocator('iframe').frameLocator('iframe').frameLocator('iframe').locator('body').evaluate(async () => {
+      if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+    });
+    await page.clock.fastForward(11000);
+  }
   if (scenario === 'late') {
     const ad = outer.frameLocator('iframe').frameLocator('iframe').frameLocator('iframe').locator('#late');
     await ad.waitFor({ timeout: 3000 });
@@ -78,7 +91,11 @@ async function verifySponsor(browser, serve, phone) {
     if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
     if (url.href === 'https://fixture.invalid/creative.js') {
       return route.fulfill({ contentType: 'application/javascript',
-        body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+        body: `document.write('<img id="test-banner" src="https://fixture.invalid/banner.svg" alt="Test">')` });
+    }
+    if (url.href === 'https://fixture.invalid/banner.svg') {
+      return route.fulfill({contentType: 'image/svg+xml',
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`});
     }
     if (url.hostname !== 'adm.shinobi.jp') return serve(route);
     requests.push(url.href);
@@ -103,6 +120,10 @@ async function verifySponsor(browser, serve, phone) {
   const tagFrame = frame.contentFrame().frameLocator('iframe');
   const banner = tagFrame.frameLocator('iframe').locator('#test-banner');
   await banner.waitFor({ timeout: 5000 });
+  assert.deepEqual(await banner.evaluate(async img => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  }), [width, height]);
   assert.ok(await frame.evaluate(el => el.src.startsWith('data:text/html') && !el.hasAttribute('srcdoc')));
   assert.ok(await tagFrame.locator('body').evaluate(() => {
     const blocked = read => {
@@ -274,7 +295,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(errors, []);
     await verifySponsor(browser, serve, true);
     await verifySponsor(browser, serve, false);
-    await Promise.all(['empty', 'beacon', 'late'].map(scenario => verifyNoFill(browser, serve, scenario)));
+    await Promise.all(['empty', 'beacon', 'late', 'pending'].map(scenario => verifyNoFill(browser, serve, scenario)));
     console.log(engine.name(), 'verified empty responses, nested empty frames, and delayed sponsorship');
     console.log(engine.name(), 'verified isolated 320×100 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
