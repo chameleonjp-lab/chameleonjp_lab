@@ -269,15 +269,18 @@ test('Iroate anonymous overlap uses a proven original JST day and one client sta
        play_day date not null check (isfinite(play_day)),
        basis text not null check (basis in ('baseline','new'))
      );
+     create temp table iroate_audit_anchor (day date primary key);
      create temp view iroate_preview as
        select p.start_id,p.play_day
        from iroate_proof p
-       where p.basis='baseline'
+       where p.play_day <= (select max(day) from iroate_audit_anchor)
+         and (p.basis='baseline'
           or exists (select 1 from private.iroate_guest_plays_v1 r where r.start_id=p.start_id)
           or exists (select 1 from private.lab_counted_starts_v1 r
-                     where r.game_slug='iroate' and r.play_id=p.start_id);
+                     where r.game_slug='iroate' and r.play_id=p.start_id));
    `);
    const today=await value("select (now() at time zone 'Asia/Tokyo')::date::text");
+   await db.query("insert into iroate_audit_anchor values ($1)",[today]);
    const yesterday=await value("select ($1::date-1)::text",[today]);
    const receipt=async (id,returned,received)=>value(`
      with insert_once as (
@@ -327,5 +330,15 @@ test('Iroate anonymous overlap uses a proven original JST day and one client sta
    assert.equal(await receipt(C,returned,acceptedAt),returned);
    assert.deepEqual(await actual(),[4,1,3]);
    assert.deepEqual(await preview(),[3,2,1]);
+
+   // A damaged future-dated reconciliation record must not add to totals
+   // while contributing to neither reporting day.
+   await proof(D,today,'new');
+   assert.deepEqual(await preview(),[3,2,1],'the legacy acknowledgement play_id is not a canonical start receipt');
+   const future='77777777-7777-4777-8777-777777777777';
+   const tomorrow=await value("select ($1::date+1)::text",[today]);
+   await proof(future,tomorrow,'new');
+   assert.equal(await common(future),true);
+   assert.deepEqual(await preview(),[3,2,1],'future evidence remains held, even with a matching receipt');
  } finally { await db.close(); }
 });
