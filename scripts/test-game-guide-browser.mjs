@@ -50,10 +50,18 @@ async function verifyDirectoryOrigin(browser, site) {
     assert.ok(shared.endsWith(publishedOrigin + '/liquid_reversi/'), 'share must use the configured publication origin');
     assert.ok(!shared.includes(otherOrigin + '/'));
     await page.goto(root + 'games.html');
-    const links = await page.locator('h3 a[itemprop="url"], .guide-cover, .ranking-link').evaluateAll(
-      nodes => nodes.map(node => node.href || node.src));
+    const entries = await page.locator('h3 a[itemprop="url"], .guide-cover, .ranking-link').evaluateAll(
+      nodes => nodes.map(node => [node.closest('h3')?.id, node.href || node.src]));
+    const direct = 'https://chameleonjp.com/porch_pirate/';
+    const porch = entries.filter(([id]) => id === 'title-porch_pirate');
+    if (porch.length) {
+      assert.deepEqual(porch.map(([,url]) => url), [direct, direct + 'assets/art/share-frame.jpg']);
+    }
+    const links = entries.map(([id,link]) => {
+      if (id !== 'title-porch_pirate') assert.equal(new URL(link).origin, site, link);
+      return id === 'title-porch_pirate' ? new URL(link).pathname : link;
+    });
     assert.ok(links.length > list.length);
-    for (const link of links) assert.equal(new URL(link).origin, site, link);
     assert.deepEqual(errors, []);
     return [list,links].map(rows => JSON.stringify(rows).replaceAll(site + '/', '/'));
   } finally {
@@ -82,7 +90,7 @@ for (const engine of [chromium, webkit]) {
       await page.getByRole('heading', { level: 1, name: 'ゲームの作品一覧' }).waitFor();
       const count = await titles.count();
       const entries = page.locator('li[itemtype="https://schema.org/VideoGame"]');
-      const countOnlyGame = page.locator('#title-liquid_reversi, #title-rotation_reversi');
+      const countOnlyGame = page.locator('#title-liquid_reversi, #title-rotation_reversi, #title-porch_pirate');
       assert.equal(await entries.filter({ has: countOnlyGame }).locator('.ranking-link').count(), 0);
       assert.equal(await entries.filter({ hasNot: countOnlyGame }).count(), await page.locator('.ranking-link').count());
       if (!count) await page.getByText('条件に合うゲームがありません。').waitFor();
