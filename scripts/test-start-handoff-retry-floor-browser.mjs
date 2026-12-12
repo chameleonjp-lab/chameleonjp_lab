@@ -14,18 +14,22 @@ const journal=await readFile(new URL('../play-start-backup.mjs',import.meta.url)
 const pathAnchor=/^const path = .*;$/m;
 assert.equal(source.split(marker).length,2);
 assert.match(source,pathAnchor);
+const readAnchor='    const retry=await module.readLegacyRetry();';
+assert.equal(source.split(readAnchor).length,2);
 const guard=`      if(!batch && retry?.due>Date.now()){
-        delayLegacy(Math.max(retry.due,legacyCooldown.due),Math.max(retry.attempts||0,legacyCooldown.attempts||0));
-        let storedFloor;
-        try{storedFloor=JSON.parse(localStorage.getItem(retryKey)||'null')?.due;}catch{}
-        if(!Number.isSafeInteger(storedFloor)||storedFloor<retry.due){
+        const readFloor=()=>{try{return JSON.parse(localStorage.getItem(retryKey)||'null')?.due;}catch{}};
+        const required=Math.max(retry.due,legacyCooldown.due);
+        if(!(readFloor()>=required))
+          delayLegacy(required,Math.max(retry.attempts||0,legacyCooldown.attempts||0));
+        const storedFloor=readFloor();
+        if(!Number.isSafeInteger(storedFloor)||storedFloor<required){
           legacy.set(row.id,keep);journalLegacy.add(row.id);wake=true;continue;
         }
       }`;
 const engine=process.argv.includes('--webkit')?webkit:chromium;
 const b=await engine.launch(engine===chromium?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{}); 
 try {
- for(const [guarded,denyRetry] of [[false,false],[true,false],[true,true]]){
+ for(const [guarded,denyRetry,stronger] of [[false,false,false],[true,false,false],[true,true,false],[true,false,true]]){
   const c=await b.newContext({serviceWorkers:'block'});
   try {
    const ids=new Set(),calls=[],unexpected=[];
@@ -36,7 +40,8 @@ try {
     if(u.pathname==='/fixture.html')return r.fulfill({contentType:'text/html',body:
       '<script type="module">import {recordPlayStart,fixtureRecover} from "/play-start.js";window.fixture={recordPlayStart,fixtureRecover};</script>'});
     if(u.pathname==='/play-start.js'){
-     const src=guarded?source.replace(marker,guard+'\n'+marker):source;
+     let src=guarded?source.replace(marker,guard+'\n'+marker):source;
+     if(stronger)src=src.replace(readAnchor,readAnchor+'\n    await window.floorWriteBarrier?.();');
      return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\n'});
     }
     if(u.pathname==='/play-start-backup.mjs')return r.fulfill({contentType:'text/javascript',body:journal});
@@ -81,22 +86,34 @@ try {
    const {due}=await p.evaluate(async()=>(await import('/play-start-backup.mjs')).readLegacyRetry());
    assert.equal(calls.length,1);
    assert.ok(due>clock0+60_000);
+   const effectiveDue=stronger?due+20_000:due;
+   if(stronger){
+    const writer=await open(true);
+    let written=false;
+    await p.exposeFunction('floorWriteBarrier',async()=>{
+     if(written)return;
+     written=true;
+     await writer.evaluate(({retryKey,effectiveDue})=>{
+      localStorage.setItem(retryKey,JSON.stringify({due:effectiveDue,attempts:4}));
+     },{retryKey,effectiveDue});
+    });
+   }
    const transfer=await p.evaluate(async({retained,retryKey})=>{
     window.network=false;window.denyAll=false;
     await window.fixture.fixtureRecover();
     return {floor:JSON.parse(localStorage.getItem(retryKey)||'null')?.due??null,
      primary:!!localStorage.getItem(retained),rows:(await (await import('/play-start-backup.mjs')).listFallback()).length};
    },{retained,retryKey});
-   assert.deepEqual(transfer,{floor:guarded&&!denyRetry?due:null,primary:!(guarded&&denyRetry),rows:guarded&&denyRetry?1:0});
+   assert.deepEqual(transfer,{floor:guarded&&!denyRetry?effectiveDue:null,primary:!(guarded&&denyRetry),rows:guarded&&denyRetry?1:0});
    await p.close();
    const reopened=await open(true);
-   await goOnline(reopened,due-1);
+   await goOnline(reopened,effectiveDue-1);
    if(guarded){
     // Pass an event-loop window and a second lifecycle cue, then verify no early attempt.
     await reopened.evaluate(async()=>{await window.fixture.fixtureRecover();window.dispatchEvent(new Event('pagehide'));});
     await reopened.waitForTimeout(150);
     assert.equal(calls.length,1,'still too early, so no second attempt');
-    await goOnline(reopened,due);
+    await goOnline(reopened,effectiveDue);
    }
    await reopened.waitForFunction(async({retained,uuid})=>{
     return !localStorage.getItem(retained)&&!(await (await import('/play-start-backup.mjs')).listFallback()).some(r=>r.id===uuid);
@@ -104,7 +121,7 @@ try {
    assert.deepEqual(calls,Array.from({length:2},()=>({p_game_slug:slug,p_play_ids:[uuid]})));
    assert.equal(ids.size,1);
    assert.deepEqual(unexpected,[]);
-   console.log(engine.name()+': '+(!guarded?'baseline retries early':denyRetry?'retain native journal until its floor expires':'copy verified floor before handoff')+'; two attempts, one isolated ID, cleared after verified ACK');
+   console.log(engine.name()+': '+(!guarded?'baseline retries early':denyRetry?'retain native journal until its floor expires':stronger?'preserve another tab’s stronger floor':'copy verified floor before handoff')+'; two attempts, one isolated ID, cleared after verified ACK');
   } finally {await c.close();}
  }
 } finally {await b.close();}
