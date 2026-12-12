@@ -123,3 +123,43 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
  assert.deepEqual({requests:[log.length,next.length],upload:[bytes(log,'body'),bytes(next,'body')],download:[bytes(log,'reply'),bytes(next,'reply')]},
   {requests:[3,1],upload:[264,166],download:[120,118]});
 });
+
+test('lost group ACK and old-tab retry count each original only once in the isolated receiver',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
+ const methods=source.slice(source.indexOf('const matches='),source.indexOf('export async function removeFallback')).replace(/export /g,'');
+ const all=[row(1,{time:older}),row(2,{time:older+1}),row(3,{time:older+2})],db=journal(all);
+ const oldTab=new Function('mutate','ask',methods+';return {reserveLegacyRetry,finishLegacyRetry};')(
+  (_,operation)=>db.transaction(operation),async request=>request);
+ // The fake receiver exercises its explicit idempotent-ID contract, not production SQL.
+ const ledger=new Map(all.map(x=>[x.id,x.time])),accepted=new Map();
+ let increments=0;
+ const receive=ids=>ids.map(key=>{
+   assert.ok(ledger.has(key));
+   if(!accepted.has(key)){accepted.set(key,ledger.get(key));increments++;}
+   return key;
+ });
+ const first=await reserveRotationGroup(db.transaction,options(all,'lost-reply'));
+ const delayed=receive(first.ids);
+ assert.equal(increments,3);
+ assert.ok(all.every(r=>db.get(r.id)));
+ assert.equal((await oldTab.reserveLegacyRetry(all[0],now+15_000,now+75_000)).retry.due,now+60_000);
+ const tick=now+60_001;
+ const {claim}=await oldTab.reserveLegacyRetry(all[0],tick,tick+60_000);
+ assert.equal(claim.startedAt,tick);
+ const stale=await settleRotationGroup(db.transaction,{lease:first.lease,acknowledged:delayed,due:tick+60_000});
+ assert.equal(stale.status,'stale');
+ assert.deepEqual(stale.deleted,[]);
+ assert.equal(db.get('legacy-retry').startedAt,tick);
+ assert.deepEqual(receive([all[0].id]),[all[0].id]);
+ await db.transaction(store=>store.delete(all[0].id)); // Acknowledged original receipt.
+ await oldTab.finishLegacyRetry(claim,tick+60_000,0);
+ const later=tick+60_001;
+ const last=await reserveRotationGroup(db.transaction,options(all,'new-tab',later));
+ assert.deepEqual(last.ids,all.slice(1).map(r=>r.id));
+ const res=await settleRotationGroup(db.transaction,{lease:last.lease,acknowledged:receive(last.ids),due:later+60_000});
+ assert.deepEqual(res.deleted,last.ids);
+ assert.equal(increments,3);
+ assert.deepEqual([...accepted],all.map(r=>[r.id,r.time]));
+ assert.ok(all.every(r=>!db.get(r.id)));
+});
