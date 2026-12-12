@@ -23,6 +23,11 @@ async function fixtures() {
     return bytes.toString('utf8');
   }));
 }
+async function cutoverFixture() {
+  const bytes=await readFile(new URL('./fixtures/start-cutover-decisions.sql',import.meta.url));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),'4dc4cedd9f6f6be760355ac63736bbc38d9bc6655e19ad8cb0a6703d376769a7','frozen cutover fixture drift');
+  return bytes.toString('utf8');
+}
 const q=v=>v===null?'NULL':"'"+String(v).replaceAll("'","''")+"'";
 const schema='common_start_candidate_v1';
 const tables=['allowed_release','start_ledger','mode_era'];
@@ -49,7 +54,7 @@ export function sessionIdentity(output, expectedLabel) {
   return identity.sessionPid;
 }
 
-async function runtime(container, sources) {
+async function runtime(container, sources, cutoverSql) {
   // env -i also clears container-side libpq and psql environment; every route is fixed.
   const args=['exec','-i',container,'env','-i','PATH=/usr/local/bin:/usr/bin:/bin','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-h','/var/run/postgresql','-p','5432','-U','postgres','-d','start_fixture'];
   const childEnv={PATH:'/usr/bin:/bin',LANG:'C.UTF-8'};
@@ -216,14 +221,59 @@ async function runtime(container, sources) {
       }
       t.diagnostic('Synthetic superuser-administered ownership transfer only. Owner bypasses table RLS; no claim of real deployer/default ACL parity.');
     });
+    await t.test('cutover replay times out on the same uncommitted ID without holding other titles',async()=>{
+      const ns='cutover_start_fixture';
+      assert.equal(sql(`select count(*) from pg_namespace where nspname=${q(ns)};`),'0');
+      sql(`create schema ${ns};
+        create table ${ns}.migration_authority (
+          id uuid primary key,slug text not null,day date not null,disposition text not null
+        );
+        create table ${ns}.migration_settled (
+          id uuid primary key,slug text not null,day date not null,credited boolean not null
+        );
+        create function ${ns}.decide(jsonb) returns table(id uuid,outcome text)
+        language sql volatile set search_path=${ns},pg_catalog as $cutover$
+        ${cutoverSql}$cutover$;`);
+      const aId=randomUUID(), cId=randomUUID(), rollbackId=randomUUID(), startDay='2026-12-12';
+      sql(`insert into ${ns}.migration_authority values
+       (${q(aId)},'fixture_a',${q(startDay)},'baseline'),(${q(cId)},'fixture_b',${q(startDay)},'new'),
+       (${q(rollbackId)},'fixture_a',${q(startDay)},'new');`);
+      const decision=(id,slug,day=startDay)=>`select row_to_json(r) from ${ns}.decide(
+        ${q(JSON.stringify([{id,slug,day}]))}::jsonb) r;`;
+      const winner=session('cutover-first'), contender=session('cutover-retry');
+      try {
+        winner.write('begin; '+decision(aId,'fixture_a')+'\n\\echo CUTOVER_READY');
+        await until(()=>winner.output().includes('CUTOVER_READY'),'uncommitted baseline settlement');
+        contender.end("set lock_timeout='3000ms'; "+decision(aId,'fixture_a'));
+        await waitLock(winner,contender);
+        assert.deepEqual(json("set lock_timeout='500ms'; "+decision(cId,'fixture_b')),{id:cId,outcome:'added'});
+        const loser=await contender.done;
+        assert.notEqual(loser.code,0);assert.match(loser.err,/ERROR:  55P03:/);
+        winner.end('commit;');success(await winner.done);
+        assert.deepEqual(json(decision(aId,'fixture_a')),{id:aId,outcome:'already-covered'});
+        assert.deepEqual(json(decision(aId,'fixture_b')),{id:aId,outcome:'conflict'});
+      }finally{await close([winner,contender]);}
+      const before=session('cutover-rollback'), after=session('cutover-after');
+      try {
+        before.write('begin; '+decision(rollbackId,'fixture_a')+'\n\\echo ROLLBACK_READY');
+        await until(()=>before.output().includes('ROLLBACK_READY'),'uncommitted new settlement');
+        after.end(decision(rollbackId,'fixture_a'));await waitLock(before,after);
+        before.end('rollback;');
+        const [a,b]=await Promise.all([before.done,after.done]);success(a);success(b);
+        assert.ok(b.out.split('\n').some(l=>l.startsWith('{')&&JSON.parse(l).outcome==='added'));
+        assert.deepEqual(json(decision(rollbackId,'fixture_a')),{id:rollbackId,outcome:'already-credited'});
+        assert.equal(sql(`select count(*) from ${ns}.migration_settled where credited;`),'2');
+        assert.equal(sql(`select count(*) from ${ns}.migration_settled where not credited;`),'1');
+      }finally{await close([before,after]);}
+    });
     t.diagnostic('No HTTP, PostgREST, production, IndexedDB, load or release verification. Sessions close normally or exact owned PID cleanup; disposable service teardown is handled by the CI job.');
   });
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv.length===3 && process.argv[2]==='--validate-only'){
-    await fixtures();console.log('PASS frozen source hashes; SQL runtime NOT RUN; subprocess calls: 0');
+    await fixtures();await cutoverFixture();console.log('PASS frozen source hashes; SQL runtime NOT RUN; subprocess calls: 0');
   }else{
     const container=validateRoute(process.env,process.argv.slice(2));
-    const sources=await fixtures();await runtime(container,sources);
+    const sources=await fixtures();const cutoverSql=await cutoverFixture();await runtime(container,sources,cutoverSql);
   }
 }
