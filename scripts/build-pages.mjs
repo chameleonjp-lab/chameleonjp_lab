@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+import { currentOrigin, publicFiles, publicPage } from './public-origin.mjs';
 import { publishStatistics } from './publish-statistics.mjs';
 import { publishedRows, renderGuide } from './game-guide.mjs';
 
@@ -64,6 +65,14 @@ if (process.env.LAB_PUBLISH_STATISTICS === '1') {
   const guide = await readFile(guidePath, 'utf8');
   const index = await readFile(join(stage, 'index.html'), 'utf8');
   await writeFile(guidePath, renderGuide(guide, index, snapshot.games));
+}
+// Set both the manual release and hourly rebuild from the same default.
+const publicOrigin = process.env.LAB_PUBLIC_ORIGIN ?? currentOrigin;
+if (publicOrigin !== currentOrigin) {
+  for (const file of publicFiles) {
+    const path = join(stage, file);
+    await writeFile(path, publicPage(file, await readFile(path, 'utf8'), publicOrigin));
+  }
 }
 await writeFile(join(stage, '.nojekyll'), '', { flag: 'wx' });
 await writeFile(join(stage, 'release.json'), `${JSON.stringify({ commit })}\n`, { flag: 'wx' });

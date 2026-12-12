@@ -17,12 +17,12 @@ export function mountMedjedRanking(host, { gameUrl, request, share }) {
   });
 }
 
-export function mountSantaRanking(host, { gameUrl, request }) {
+export function mountSantaRanking(host, { gameUrl, shareUrl = gameUrl, request }) {
   mountPagedRanking(host, {
     stats: () => request('santa_play_stats_v1'),
     gameUrl, explicitPlayLanguage: true, shareLabel: 'Xにシェア',
     share: () => {
-      const query = new URLSearchParams({ text: document.title, url: gameUrl, hashtags: '派遣のサンタクロース' });
+      const query = new URLSearchParams({ text: document.title, url: shareUrl, hashtags: '派遣のサンタクロース' });
       window.open('https://twitter.com/intent/tweet?' + query, '_blank', 'noopener,noreferrer');
     },
     unit: ' pt', minScore: 0, maxScore: Number.MAX_SAFE_INTEGER,

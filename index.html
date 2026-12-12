@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=032d135a1f78" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=48a7de5e991e" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -161,7 +161,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=032d135a1f78"></script>
+  <script src="./lab-catalog.js?v=48a7de5e991e"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -2041,15 +2041,28 @@
       }, 2400);
     }
 
+    // Share the published game even when a newer catalog or an older page is cached.
+    const PUBLIC_GAME_ORIGIN = "https://chameleonjp-lab.github.io";
+    function publishedGameUrl(value) {
+      const url = withVerifiedPlayUrl({ url: value }).url;
+      return url?.replace(/^https:\/\/chameleonjp-lab\.github\.io(\/[a-z0-9_-]+\/)$/i, PUBLIC_GAME_ORIGIN + "$1");
+    }
+
     function buildShareMessage(item) {
       let shareText = cleanText(item.shareText) || `${item.title || ""}\n${item.description || ""}`.trim();
       if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou" || item.slug === "elevator_jump" || item.slug === "tsunawataru" || item.slug === "haken_no_santaclaus" || item.slug === "otoshidama_chinchiro") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
-      const url = cleanText(item.url);
-      if (url && shareText.includes(url)) {
-        return shareText;
+      const url = publishedGameUrl(cleanText(item.url));
+      let included = false;
+      if (url) {
+        shareText = shareText.replace(/https:\/\/[^\s<>"'、。！？（）]+/g, link => {
+          if (publishedGameUrl(link) !== url) return link;
+          included = true;
+          return url;
+        });
       }
+      if (included) return shareText;
       return `${shareText}\n${url || "公開URL確認中"}`.trim();
     }
 

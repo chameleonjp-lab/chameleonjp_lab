@@ -2683,7 +2683,11 @@
 
     function withVerifiedPlayUrl(game) {
       const original = game.url;
-      const url = VERIFIED_PLAY_URL_MOVES.get(original);
+      // Keep lookup keys stable if a new catalog outlives a rollback.
+      const key = typeof original === "string"
+        ? original.replace(/^https:\/\/chameleonjp\.com(\/[a-z0-9_-]+\/)$/i, "https://chameleonjp-lab.github.io$1")
+        : original;
+      const url = VERIFIED_PLAY_URL_MOVES.get(key) || (key !== original ? key : null);
       if (!url) return game;
 
       // Match complete URL tokens, not an alias, an unrelated link, or a query variant.
@@ -3002,15 +3006,28 @@
       }, 2400);
     }
 
+    // Share the published game even when a newer catalog or an older page is cached.
+    const PUBLIC_GAME_ORIGIN = "https://chameleonjp-lab.github.io";
+    function publishedGameUrl(value) {
+      const url = withVerifiedPlayUrl({ url: value }).url;
+      return url?.replace(/^https:\/\/chameleonjp-lab\.github\.io(\/[a-z0-9_-]+\/)$/i, PUBLIC_GAME_ORIGIN + "$1");
+    }
+
     function buildShareMessage(page) {
       let shareText = cleanText(page.shareText) || `${page.title || ""}\n${page.description || ""}`.trim();
       if ((page.pageSlug === "ikagetto" || page.pageSlug === "songen_wo_kakeyouka3_online" || page.pageSlug === "galaxy_shark" || page.pageSlug === "mojisu_mahou" || page.pageSlug === "elevator_jump" || page.pageSlug === "tsunawataru") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
-      const url = cleanText(page.url);
-      if (url && shareText.includes(url)) {
-        return shareText;
+      const url = publishedGameUrl(cleanText(page.url));
+      let included = false;
+      if (url) {
+        shareText = shareText.replace(/https:\/\/[^\s<>"'、。！？（）]+/g, link => {
+          if (publishedGameUrl(link) !== url) return link;
+          included = true;
+          return url;
+        });
       }
+      if (included) return shareText;
       return `${shareText}\n${url || "公開URL確認中"}`.trim();
     }
 
@@ -4070,7 +4087,7 @@
         pageLeadEl.textContent = page.description;
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261212-boards");
+        const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261212-share-origin");
         mountChinchiroRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), request: requestDedicatedRanking, share: () => shareGame(page) });
         return;
       }
@@ -4081,8 +4098,8 @@
         pageLeadEl.textContent = "自己ベスト";
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
-        const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261212-boards");
-        mountSantaRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), request: requestDedicatedRanking });
+        const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261212-share-origin");
+        mountSantaRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), shareUrl: publishedGameUrl(page.url), request: requestDedicatedRanking });
         const cover = new Image(1200, 600);
         cover.className = "summary-cover";
         cover.alt = "";
@@ -4124,7 +4141,7 @@
         document.title = window.LabI18n.t(title);
         const mountRanking = isSongen3
           ? (await import("./songen3-online-ranking.js?v=20261212-pages")).mountSongen3OnlineRanking
-          : (await import("./junglegym-ranking.js?v=20261212-boards"))[isMedjed ? "mountMedjedRanking" : "mountJungleGymRanking"];
+          : (await import("./junglegym-ranking.js?v=20261212-share-origin"))[isMedjed ? "mountMedjedRanking" : "mountJungleGymRanking"];
         mountRanking(contentAreaEl, {
           gameUrl: playUrlForThisSite(page.url),
           share: () => shareGame(page),
