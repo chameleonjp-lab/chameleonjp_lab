@@ -2670,6 +2670,14 @@
       ["https://chameleonjp.codeberg.page/emojihiroi/", "https://chameleonjp-lab.github.io/emojihiroi/"]
     ]);
 
+    // The catalog and share URLs stay on the current domain until cutover.
+    function playUrlForThisSite(url) {
+      const oldSite = "https://chameleonjp-lab.github.io";
+      const newSite = "https://chameleonjp.com";
+      if (globalThis.location?.origin !== newSite || typeof url !== "string" || !url.startsWith(oldSite + "/")) return url;
+      return newSite + url.slice(oldSite.length);
+    }
+
     function withVerifiedPlayUrl(game) {
       const original = game.url;
       const url = VERIFIED_PLAY_URL_MOVES.get(original);
@@ -3206,7 +3214,7 @@
           ${game.slug.startsWith("faitofuraito_") ? '<p class="ranking-sub" id="unregisteredPlayCount">名前未登録のプレイ回数を読み込み中です</p>' : ""}
 
           <div class="actions">
-            <a class="button link-callout" href="${escapeHtml(page.url)}">ゲームで遊ぶ</a>
+            <a class="button link-callout" href="${escapeHtml(playUrlForThisSite(page.url))}">ゲームで遊ぶ</a>
             <button class="button secondary" type="button" id="shareButton">シェア</button>
           </div>
 
@@ -4035,7 +4043,7 @@
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
         const { mountChinchiroRanking } = await import("./junglegym-ranking.js?v=20261205-chinchiro-tabs");
-        mountChinchiroRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking, share: () => shareGame(page) });
+        mountChinchiroRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), request: requestDedicatedRanking, share: () => shareGame(page) });
         return;
       }
       if (gameSlug === "haken_no_santaclaus") {
@@ -4046,11 +4054,11 @@
         document.documentElement.dataset.labSourceTitle = title;
         document.title = window.LabI18n.t(title);
         const { mountSantaRanking } = await import("./junglegym-ranking.js?v=20261205-santa-current");
-        mountSantaRanking(contentAreaEl, { gameUrl: page.url, request: requestDedicatedRanking });
+        mountSantaRanking(contentAreaEl, { gameUrl: playUrlForThisSite(page.url), request: requestDedicatedRanking });
         const cover = new Image(1200, 600);
         cover.className = "summary-cover";
         cover.alt = "";
-        cover.src = new URL("og-image.jpg?v=b8827dde3cc4", page.url).href;
+        cover.src = new URL("og-image.jpg?v=b8827dde3cc4", playUrlForThisSite(page.url)).href;
         contentAreaEl.querySelector(".summary-card").prepend(cover);
         return;
       }
@@ -4064,7 +4072,7 @@
         document.title = window.LabI18n.t(title);
         const { mountIkagettoRanking } = await import("./ikagetto-ranking.js?v=20261128-hall");
         mountIkagettoRanking(contentAreaEl, {
-          gameUrl: page.url,
+          gameUrl: playUrlForThisSite(page.url),
           apiUrl: SUPABASE_URL,
           apiKey: getSupabasePublishableKey(),
           share: () => shareGame(page)
@@ -4089,7 +4097,7 @@
           ? (await import("./songen3-online-ranking.js?v=20261127-v2")).mountSongen3OnlineRanking
           : (await import("./junglegym-ranking.js?v=20261126-medjed"))[isMedjed ? "mountMedjedRanking" : "mountJungleGymRanking"];
         mountRanking(contentAreaEl, {
-          gameUrl: page.url,
+          gameUrl: playUrlForThisSite(page.url),
           share: () => shareGame(page),
           request: requestDedicatedRanking
         });
