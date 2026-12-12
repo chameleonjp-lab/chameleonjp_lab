@@ -1,5 +1,5 @@
 // The production game's release file selects the same API used by its own screens.
-const releaseUrl = (globalThis.location?.origin === "https://chameleonjp.com" ? 'https://chameleonjp.com/chameleol/release.json' : 'https://chameleonjp-lab.github.io/chameleol/release.json');
+export const releaseUrl = (globalThis.location?.origin === "https://chameleonjp.com" ? 'https://chameleonjp.com/chameleol/release.json' : 'https://chameleonjp-lab.github.io/chameleol/release.json');
 const integer = (value, min, max = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(value) && value >= min && value <= max;
 const timeAttackMode = 'chameleol_time_attack';
