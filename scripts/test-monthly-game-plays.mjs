@@ -185,7 +185,17 @@ try {
       zeroRotation,
     ],
   });
-  assert.doesNotThrow(() => verify({schema_version:1,generated_at:midCapture,...midnight}, eligible, Date.parse(midCapture)));
+  const midnightMs = Date.parse(midCapture);
+  const oldDayCapture = '2026-12-05T14:59:59.999+00:00';
+  const oldDay = {schema_version:1,generated_at:oldDayCapture,...await stagedSnapshot(oldDayCapture)};
+  const priorCopy = structuredClone(oldDay);
+  assert.equal(Date.parse(oldDayCapture),midnightMs-1);
+  assert.doesNotThrow(() => verify(oldDay,eligible,midnightMs-1));
+  assert.throws(() => verify(oldDay,eligible,midnightMs), /current JST day/);
+  assert.deepEqual(oldDay,priorCopy,'failed validation must not alter the old date or counts');
+  const newDay = {schema_version:1,generated_at:midCapture,...midnight};
+  assert.throws(() => verify(newDay,eligible,midnightMs-1), /current JST day/);
+  assert.doesNotThrow(() => verify(newDay,eligible,midnightMs));
   // Withdrawn titles leave both periods even while their receipts remain.
   await db.exec("update public.games set is_active=false where game_slug='chameleol'");
   const retired = await stagedSnapshot(anchor);
