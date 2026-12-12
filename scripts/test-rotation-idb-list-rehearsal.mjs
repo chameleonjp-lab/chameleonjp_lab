@@ -217,5 +217,19 @@ test('PostgreSQL: fresh group uses one receipt timestamp, lost ACK does not re-d
   const after=(await db.query("select play_id, (started_at at time zone 'Asia/Tokyo')::date::text as jst_day from private.lab_counted_starts_v1 order by play_id")).rows;
   assert.deepEqual(before,keys.map(play_id=>({play_id,jst_day:'2026-12-09'})));
   assert.deepEqual(after,before);
+  // Fill the real recent-receipt cap up to 118. Duplicate and obsolete rows
+  // must not use the two available admission slots.
+  const filler=Array.from({length:118},(_,i)=>id(1000+i));
+  await db.query("insert into private.lab_counted_starts_v1(play_id,game_slug) select x,'rotation_reversi' from unnest($1::uuid[]) x",[filler]);
+  const extra=[id(201),id(202),id(203)];
+  assert.deepEqual(await receive(extra),extra.slice(0,2));
+  assert.deepEqual(await receive([extra[2],keys[0],extra[1]]),[keys[0],extra[1]]);
+  const parked=(await db.query("select count(*)::int as n from private.lab_counted_starts_v1 where play_id=$1::uuid",[extra[2]])).rows[0];
+  assert.equal(parked.n,0);
+  // Move only fixture rows outside the real one-minute window; no DB clock change.
+  await db.exec("update private.lab_counted_starts_v1 set started_at=started_at-interval '70 seconds' where started_at>=now()-interval '1 minute'");
+  assert.deepEqual(await receive([extra[2],extra[1],extra[0]]),[extra[2],extra[1],extra[0]]);
+  assert.deepEqual((await db.query("select count(*)::int as n from private.lab_counted_starts_v1 where play_id=any($1::uuid[])",[extra])).rows[0],{n:3});
+  console.log('isolated PostgreSQL admits 2 of 3 at the limit; retained retry converges to exactly 3 after expiry');
  } finally {await db.close();}
 });
