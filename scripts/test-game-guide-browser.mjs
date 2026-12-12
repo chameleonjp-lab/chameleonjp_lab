@@ -55,7 +55,7 @@ async function verifyDirectoryOrigin(browser, site) {
     const direct = 'https://chameleonjp.com/porch_pirate/';
     const porch = entries.filter(([id]) => id === 'title-porch_pirate');
     if (porch.length) {
-      assert.deepEqual(porch.map(([,url]) => url), [direct, direct + 'assets/art/share-frame.jpg']);
+      assert.deepEqual(porch.map(([,url]) => url), [direct, direct + 'assets/art/share-frame.jpg?v=2']);
     }
     const links = entries.map(([id,link]) => {
       if (id !== 'title-porch_pirate') assert.equal(new URL(link).origin, site, link);
