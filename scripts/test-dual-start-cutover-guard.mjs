@@ -205,37 +205,16 @@ test('identity-first transition model separates covered, proven-new and unknown 
     id uuid primary key, slug text not null, day date not null,
     disposition text not null check(disposition in ('baseline','new','waiting'))
    );
-   create temporary table migration_credits (id uuid primary key, slug text not null, day date not null);
+   create temporary table migration_settled (
+     id uuid primary key, slug text not null, day date not null, credited boolean not null
+   );
+   create temporary view migration_credits as select id,slug,day from migration_settled where credited;
   `);
   await db.query(`insert into migration_authority values
     ($1,'iroate','2026-12-10','baseline'),($2,'iroate','2026-12-11','new'),
     ($3,'iroate','2026-12-10','waiting'),($4,'ironarabe','2026-12-11','new')`,[A,B,D,L]);
-  const submit=async entries=>(await db.query(`
-    with input as (
-     select id, slug, day from jsonb_to_recordset($1::jsonb) as p(id uuid, slug text, day date)
-    ), one_per_id as (
-     select id, min(slug) as slug, min(day) as day,
-       bool_or(id is null or slug is null or day is null or not isfinite(day)) as malformed,
-       count(distinct (slug,day)) > 1 as contradictory
-     from input group by id
-    ), classified as (
-     select q.id,q.slug,q.day,case
-      when q.malformed then 'invalid'
-      when q.contradictory or (a.id is not null and (q.slug<>a.slug or q.day<>a.day)) then 'conflict'
-      when a.disposition='baseline' then 'already-covered'
-      when a.disposition='new' then 'eligible'
-      else 'hold'
-     end as state
-     from one_per_id q left join migration_authority a on a.id=q.id
-    ), applied as (
-     insert into migration_credits
-     select id,slug,day from classified where state='eligible'
-     on conflict(id) do nothing returning id
-    )
-    select c.id,case when a.id is not null then 'added'
-      when c.state='eligible' then 'already-credited' else c.state end as outcome
-    from classified c left join applied a on a.id=c.id order by c.id
-   `,[JSON.stringify(entries)])).rows.map(r=>[r.id,r.outcome]);
+  const transition=await read('./fixtures/start-cutover-decisions.sql');
+ const submit=async entries=>(await db.query(transition,[JSON.stringify(entries)])).rows.map(r=>[r.id,r.outcome]);
   const row=(id,day,slug='iroate')=>({id,slug,day});
   assert.deepEqual(await submit([row(B,null)]),[[B,'invalid']]);
   const entries=[row(A,'2026-12-10'),row(B,'2026-12-11'),row(B,'2026-12-11'),
@@ -248,8 +227,26 @@ test('identity-first transition model separates covered, proven-new and unknown 
   assert.deepEqual(await submit([row(D,'2026-12-10','ironarabe'),row(C,'2026-12-11')]),[[C,'hold'],[D,'conflict']]);
   assert.deepEqual(await submit([row(D,'2026-12-10')]),[[D,'added']]);
   assert.deepEqual(await submit([row(D,'2026-12-10')]),[[D,'already-credited']]);
+  // A later source revision can only change unresolved receipts.
+  // Simulate bad cross-title and date reclassification after the original credit.
+  await db.query("update migration_authority set slug='paripari',day='2026-12-12' where id=$1",[B]);
+  assert.deepEqual(await submit([row(B,'2026-12-12','paripari')]),[[B,'conflict']]);
+  assert.deepEqual(await submit([row(B,'2026-12-11')]),[[B,'already-credited']]);
+  await db.query("update migration_authority set disposition='new' where id=$1",[A]);
+  assert.deepEqual(await submit([row(A,'2026-12-10')]),[[A,'already-covered']]);
+  // A distinct receipt for a genuinely new play on the other title still proceeds.
+  await db.query("insert into migration_authority values ($1,'paripari','2026-12-12','new')",[C]);
+  assert.deepEqual(await submit([row(C,'2026-12-12','paripari')]),[[C,'added']]);
+  // A previously conflicting receipt stays recoverable; only conclusive evidence is frozen.
+  await db.query("update migration_authority set disposition='waiting' where id=$1",[L]);
+  assert.deepEqual(await submit([row(L,'2026-12-11','ironarabe')]),[[L,'hold']]);
+  await db.query("update migration_authority set disposition='baseline' where id=$1",[L]);
+  assert.deepEqual(await submit([row(L,'2026-12-11','ironarabe')]),[[L,'already-covered']]);
+  await db.query("update migration_authority set disposition='new' where id=$1",[L]);
+  assert.deepEqual(await submit([row(L,'2026-12-11','ironarabe')]),[[L,'already-covered']]);
+  assert.deepEqual(await submit([row(L,'2026-12-12','paripari')]),[[L,'conflict']]);
   const counts=(await db.query("select slug,day::text,count(*)::int as n from migration_credits group by slug,day order by day")).rows;
-  assert.deepEqual(counts,[{slug:'iroate',day:'2026-12-10',n:1},{slug:'iroate',day:'2026-12-11',n:1}]);
+  assert.deepEqual(counts,[{slug:'iroate',day:'2026-12-10',n:1},{slug:'iroate',day:'2026-12-11',n:1},{slug:'paripari',day:'2026-12-12',n:1}]);
   console.log('transition fixture: never add covered, unknown or conflicting receipts; accepted IDs and original days remain fixed on replay.');
  }finally{await db.close();}
 });
