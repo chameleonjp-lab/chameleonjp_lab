@@ -26,24 +26,33 @@ async function verifySponsor(browser, serve, phone) {
       body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
   });
   await page.goto(base.href + '?lang=en');
-  const frame = page.locator('#supporterList > #supporterAd:first-child iframe');
+  const slot = page.locator('#supporterList > #supporterAd:first-child');
+  const frame = slot.locator('iframe');
   assert.deepEqual(requests, []);
-  await frame.scrollIntoViewIfNeeded();
+  assert.equal(await frame.count(), 0);
+  await slot.scrollIntoViewIfNeeded();
   const banner = frame.contentFrame().locator('#test-banner');
   await banner.waitFor({ timeout: 5000 });
-  assert.equal(await frame.getAttribute('title'), 'Advertisement');
-  for (const [w, h] of (phone ? [[402,874], [320,568], [874,402]] : [[1280,800], [728,600]])) {
+  await slot.locator('iframe[title="Advertisement"]').waitFor({ timeout: 3000 });
+  for (const [w, h] of (phone ? [[402,874], [320,568], [390,844], [430,932], [874,402]] : [[1280,800], [728,600]])) {
     await page.setViewportSize({ width: w, height: h });
     await frame.scrollIntoViewIfNeeded();
     const box = await frame.boundingBox();
     assert.deepEqual([box.width, box.height], [width, height]);
-    assert.equal(box.x, (w - width) / 2);
-    assert.deepEqual(await banner.boundingBox(), box);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // WebKit can round a fractional grid track to 1/64 of a CSS pixel.
+    assert.ok(Math.abs(box.x - (w - width) / 2) < 0.5);
+    const inner = await banner.boundingBox();
+    assert.deepEqual([inner.width, inner.height], [width, height]);
+    assert.ok(Math.abs(box.x - inner.x) < 0.5 && Math.abs(box.y - inner.y) < 0.5);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     for (const id of ['diagnosis-banner-card', 'supporter-static-aruku']) {
       assert.ok((await page.locator('#' + id).boundingBox()).y >= box.y + height + 20);
     }
   }
+  await page.setViewportSize({ width: width - 1, height: 568 });
+  await frame.waitFor({ state: 'hidden', timeout: 3000 });
+  await page.setViewportSize({ width, height: 568 });
+  await banner.waitFor({ timeout: 3000 });
   assert.deepEqual(requests, ['https://adm.shinobi.jp/s/' + tag]);
   await page.close();
 }
@@ -158,7 +167,12 @@ for (const engine of [chromium, webkit]) {
     const brokenPage = await browser.newPage(mobile);
     brokenPage.on('pageerror', error => errors.push(error.message));
     await brokenPage.route('**/*', route => serve(route, true));
+    const blocked = brokenPage.waitForRequest('https://adm.shinobi.jp/s/*', { timeout: 8000 });
     await brokenPage.goto(base.href + '#directoryTitle');
+    await brokenPage.locator('#diagnosisBannerImage').scrollIntoViewIfNeeded();
+    await blocked;
+    await brokenPage.locator('#supporterAd').waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await brokenPage.locator('#supporterList > article a:visible').count(), 2);
     const fallback = brokenPage.locator('#directoryFallback');
     await fallback.waitFor();
     assert.equal(await fallback.getAttribute('href'), 'games.html');

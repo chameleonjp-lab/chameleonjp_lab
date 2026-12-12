@@ -135,7 +135,7 @@ html:has(.game-dialog[open]) { overflow: hidden; }
 .detail-link-wrap { display: flex; }
 .supporter-area { margin-block: 46px 32px; }
 #supporterList { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-top: 14px; }
-#supporterAd { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 5px; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
+#supporterAd { grid-column: 1 / -1; display: grid; grid-template: auto var(--ad-height) / minmax(0, 1fr); justify-items: center; gap: 5px; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
 #supporterAd iframe { display: block; border: 0; }
 .diagnosis-banner-link,.diagnosis-banner-img { display: block; width: 100%; }
 .diagnosis-banner-img { height: auto; aspect-ratio: 3/1; border-radius: 9px; }

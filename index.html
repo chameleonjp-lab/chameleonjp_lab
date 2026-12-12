@@ -126,7 +126,6 @@
       <section id="supporterList" class="game-list">
         <div id="supporterAd" hidden>
           <span aria-hidden="true">広告</span>
-          <iframe title="広告" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"></iframe>
         </div>
         <article class="diagnosis-banner-card" id="diagnosis-banner-card">
           <a class="diagnosis-banner-link link-callout" href="/chameleon-type-pages/" aria-label="カメレオン診断を開く">
@@ -2624,28 +2623,34 @@
   <script>
     (() => {
       const slot = document.getElementById("supporterAd");
-      const frame = slot.querySelector("iframe");
       // Keep the phone placement in landscape. A narrow PC window cannot serve a phone ad.
       const phone = navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
         || (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
       const [width, height, src] = phone
         ? [320, 50, "https://adm.shinobi.jp/s/f3e893bb219433ff7fdc3ae990f66694"]
         : [728, 90, "https://adm.shinobi.jp/s/3ee6e57e9d86ee3109e3ea3a273e69b0"];
-      frame.width = width;
-      frame.height = height;
+      slot.style.setProperty("--ad-height", height + "px");
+      // Check the device viewport and exclude any desktop scrollbar.
       const fits = matchMedia(`(min-width: ${width}px)`);
-      const updateSize = () => { slot.hidden = !fits.matches; };
+      const updateSize = () => { slot.hidden = !fits.matches || document.documentElement.clientWidth < width; };
       fits.addEventListener("change", updateSize);
+      window.addEventListener("resize", updateSize);
       updateSize();
 
       // Parse the synchronous tag in its own document, only once near the sponsors.
       const observer = new IntersectionObserver(entries => {
         if (slot.hidden || !entries.some(entry => entry.isIntersecting)) return;
         observer.disconnect();
+        const frame = document.createElement("iframe");
+        frame.title = "広告";
+        frame.width = width;
+        frame.height = height;
+        frame.sandbox = "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
         window.addEventListener("message", function onFailure(event) {
           if (event.source !== frame.contentWindow || event.data !== "lab-ad-error") return;
           window.removeEventListener("message", onFailure);
           fits.removeEventListener("change", updateSize);
+          window.removeEventListener("resize", updateSize);
           slot.remove();
         });
         frame.srcdoc = `<!doctype html><meta charset="utf-8">
@@ -2653,6 +2658,7 @@
           <!-- admax -->
           <script src="${src}" onerror="parent.postMessage('lab-ad-error', '*')"><\/script>
           <!-- admax -->`;
+        slot.append(frame);
       }, { rootMargin: "240px 0px" });
       observer.observe(slot);
     })();
