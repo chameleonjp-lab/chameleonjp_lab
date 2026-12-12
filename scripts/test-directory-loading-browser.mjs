@@ -10,20 +10,34 @@ const mediaTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', 
 
 async function verifySponsor(browser, serve, phone) {
   const [width, height, tag] = phone
-    ? [320, 50, 'f3e893bb219433ff7fdc3ae990f66694']
+    ? [320, 100, 'f3e893bb219433ff7fdc3ae990f66694']
     : [728, 90, '3ee6e57e9d86ee3109e3ea3a273e69b0'];
   const page = await browser.newPage({
     viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
     isMobile: phone, hasTouch: phone
   });
-  const requests = [];
+  const requests = [], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
+    if (url.href === 'https://fixture.invalid/creative.js') {
+      return route.fulfill({ contentType: 'application/javascript',
+        body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+    }
     if (url.hostname !== 'adm.shinobi.jp') return serve(route);
     requests.push(url.href);
-    return route.fulfill({ contentType: 'application/javascript',
-      body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+    // Reproduce the synchronous tag, its blank child and protocol-relative creative.
+    return route.fulfill({ contentType: 'application/javascript', body: `
+      const child = document.createElement('iframe');
+      child.width = ${width};
+      child.height = ${height};
+      document.body.append(child);
+      const doc = child.contentWindow.document;
+      doc.open();
+      doc.write('<style>body{margin:0}</style><body><script src="//fixture.invalid/creative.js"></script>');
+      doc.close();
+    ` });
   });
   await page.goto(base.href + '?lang=en');
   const slot = page.locator('#supporterList > #supporterAd:first-child');
@@ -31,8 +45,16 @@ async function verifySponsor(browser, serve, phone) {
   assert.deepEqual(requests, []);
   assert.equal(await frame.count(), 0);
   await slot.scrollIntoViewIfNeeded();
-  const banner = frame.contentFrame().locator('#test-banner');
+  const tagFrame = frame.contentFrame().frameLocator('iframe');
+  const banner = tagFrame.frameLocator('iframe').locator('#test-banner');
   await banner.waitFor({ timeout: 5000 });
+  assert.ok(await frame.evaluate(el => el.src.startsWith('data:text/html') && !el.hasAttribute('srcdoc')));
+  assert.ok(await tagFrame.locator('body').evaluate(() => {
+    const blocked = read => {
+      try { read(); return false; } catch (error) { return error.name === 'SecurityError'; }
+    };
+    return self.origin === 'null' && blocked(() => top.document) && blocked(() => localStorage.length);
+  }), 'the ad must not be able to read the page or player storage');
   await slot.locator('iframe[title="Advertisement"]').waitFor({ timeout: 3000 });
   for (const [w, h] of (phone ? [[402,874], [320,568], [390,844], [430,932], [874,402]] : [[1280,800], [728,600]])) {
     await page.setViewportSize({ width: w, height: h });
@@ -53,6 +75,7 @@ async function verifySponsor(browser, serve, phone) {
   await frame.waitFor({ state: 'hidden', timeout: 3000 });
   await page.setViewportSize({ width, height: 568 });
   await banner.waitFor({ timeout: 3000 });
+  assert.deepEqual(errors, []);
   assert.deepEqual(requests, ['https://adm.shinobi.jp/s/' + tag]);
   await page.close();
 }
@@ -183,7 +206,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(errors, []);
     await verifySponsor(browser, serve, true);
     await verifySponsor(browser, serve, false);
-    console.log(engine.name(), 'verified isolated 320×50 and 728×90 sponsor banners');
+    console.log(engine.name(), 'verified isolated 320×100 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
   } finally {
     await browser.close();
