@@ -1,8 +1,9 @@
 import {
-  source, target, limit, collect, encode, decode, describe, availability, restore,
+  source, target, limit, records, indexedRecords, collect, encode, decode, describe, availability, restore,
 } from './records.mjs';
 import { languages, resolve, titles } from './languages.mjs';
 
+import { games, inspectQueues } from './pending.mjs';
 import { indexed, lookup, addIndexed } from './indexed.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -13,9 +14,16 @@ let exporting = old;
 let available = [];
 let revision = 0;
 let language;
+let lastCheck;
+const transferable = new Set([...records, ...indexedRecords].map(r => r.title.split('　')[0]));
+const excluded = [...games.values()].filter(name => !transferable.has(name));
 
 function reset() {
   revision++;
+  lastCheck = undefined;
+  el('queues').hidden = true;
+  el('reminder').hidden = true;
+  el('games').replaceChildren();
   available = [];
   el('items').replaceChildren();
   el('preview').hidden = true;
@@ -49,14 +57,45 @@ function titleFor(title) {
 function detailFor(entry) {
   const detail = describe(entry).detail;
   if (language.code === 'ja') return detail;
-  if (entry.id.startsWith('rotation-')) return '✓';
+  if (entry.id === 'tsuna-distance') return detail;
+  if (entry.id === 'elevator-practice') return entry.data === 'used' ? '✓' : '↷';
+  if (entry.id.startsWith('rotation-') || /案内を確認済み|初進化済み/.test(detail)) return '✓';
   if (entry.id === 'sabasaba') return [entry.data.normal ?? '—', entry.data.endless ?? '—'].join(' / ');
   return detail.match(/-?\d+(?:\.\d+)?%?|[SABC]/g)?.join(' · ') || '—';
 }
 async function scan() {
+  const [extra, queues] = await Promise.all([lookup(), inspectQueues(localStorage)]);
   const data = collect(localStorage);
-  const extra = await lookup();
-  return { entries: [...data.entries, ...extra.entries], skipped: [...data.skipped, ...extra.skipped] };
+  return {
+    entries: [...data.entries, ...extra.entries],
+    skipped: [...data.skipped, ...extra.skipped],
+    queues,
+  };
+}
+function showQueues(report) {
+  lastCheck = report;
+  const warning = !!report.games.length || report.incomplete;
+  const panel = el('queues');
+  panel.hidden = false;
+  el('reminder').textContent = '⚠ ' + language.reminder;
+  el('reminder').hidden = !warning;
+  panel.classList.toggle('warning', warning);
+  el('summary').textContent = [
+    report.games.length ? language.pending : '',
+    report.incomplete ? language.unknown : '',
+    !warning ? language.clear : '',
+  ].filter(Boolean).join('\n');
+  el('games').replaceChildren();
+  for (const slug of report.games) {
+    const link = element('a', titleFor(games.get(slug)) + ' ↗');
+    link.href = '/' + slug + '/';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const item = document.createElement('li');
+    item.append(link);
+    el('games').append(item);
+  }
+  el('again').hidden = !warning;
 }
 function preview(entries, skipped = [], extra) {
   const notices = [];
@@ -92,8 +131,10 @@ async function download(entries) {
   if (rev !== revision) return;
   const chosen = new Set(entries.map((item) => item.id));
   const latest = current.entries.filter((item) => chosen.has(item.id));
-  if (JSON.stringify(latest) !== JSON.stringify(entries)) {
+  if (JSON.stringify(latest) !== JSON.stringify(entries) ||
+      JSON.stringify(current.queues) !== JSON.stringify(lastCheck)) {
     reset();
+    showQueues(current.queues);
     preview(current.entries, current.skipped);
     message.textContent = language.changed + '\n' + message.textContent;
     return;
@@ -131,6 +172,9 @@ function render() {
   document.title = language.title + ' | ChameleonJP';
   el('lang').value = language.code;
   for (const id of ['title', 'notice', 'scan', 'choose', 'all', 'back', 'pick']) el(id).textContent = language[id];
+  el('scope').textContent = language.scope + ' (' + excluded.length + ')';
+  el('excluded').textContent = excluded.map(titleFor).join(language.code === 'ja' ? '、' : ' · ');
+  el('again').textContent = language.scan;
   el('back').href = '../?lang=' + language.code;
   el('switch').textContent = exporting ? language.restore : language.save;
   el('guide').textContent = exporting ? language.before : language.after;
@@ -156,15 +200,19 @@ function init() {
   };
   render();
   el('panel').hidden = false;
-  el('scan').onclick = async () => {
+  el('again').onclick = el('scan').onclick = async () => {
     reset();
     if (!exporting) return;
     const rev = revision;
     try {
-      const { entries, skipped } = await scan();
-      if (rev === revision) preview(entries, skipped);
+      const { entries, skipped, queues } = await scan();
+      if (rev !== revision) return;
+      showQueues(queues);
+      preview(entries, skipped);
     } catch {
+      if (rev !== revision) return;
       reset();
+      showQueues({ games: [], incomplete: true });
       message.textContent = language.error;
     }
   };
@@ -218,7 +266,8 @@ function init() {
     }
     for (const node of fields) if (node !== action && node.isConnected) node.disabled = false;
     update();
-    message.scrollIntoView({ block: 'center' });
+    const warning = exporting && !el('reminder').hidden && action.disabled;
+    (warning ? el('queues') : message).scrollIntoView({ block: warning ? 'start' : 'center' });
   };
   window.addEventListener('pagehide', reset);
 }

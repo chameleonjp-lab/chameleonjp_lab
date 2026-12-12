@@ -126,6 +126,194 @@ const porchSave = (v) =>
   Array.isArray(v) && [5, 6].includes(v.length) && v.every(count) &&
   v[0] === 4 && v[1] >= 1 && v[1] <= 100000 && v[2] <= 1e9 && v[3] <= 1e9 &&
   v[4] < 128 * 9 * 5 * 3 && (v[5] ?? 0) <= 1e9;
+// Only independent, device-local slots. Mixed values are projected first and
+// validated again on import. Do not attach a restored best to a real play.
+const choices =
+  (...ids) =>
+  (value) =>
+    ids.includes(value);
+const unique = (test, max) => (list) =>
+  Array.isArray(list) && list.length <= max && new Set(list).size === list.length && list.every(test);
+const stage = (id) => typeof id === 'string' && /^stage_0(?:0[1-9]|1[01])$/.test(id);
+const seen = (value) => value === true;
+const dog = choices('shiba', 'corgi', 'whippet');
+const tracks = ['park', 'shopping-street', 'riverside', 'practice'];
+const challengeTracks = [
+  'park|park-4',
+  'park|park-5',
+  'shopping-street|street-1',
+  'riverside|river-1',
+  'practice|plaza-2',
+];
+const dogBest = shape({
+  dogId: dog,
+  total: signed,
+  recordCs: (n) => count(n) && n > 0,
+  timeScore: signed,
+  trickScore: signed,
+  savedAt: count,
+});
+function dogProjection({ dogId, total, recordCs, timeScore, trickScore, savedAt }) {
+  return { dogId, total, recordCs, timeScore, trickScore, savedAt };
+}
+const santaFields = [
+  'delivered',
+  'basePoints',
+  'speedPoints',
+  'accidentPenalty',
+  'theftPenalty',
+  'quotaShortfall',
+  'quotaPenalty',
+  'evaluationTotal',
+  'finalScore',
+  'skippedSec',
+];
+const santaRules = 'santa-manual-v8',
+  santaScenario = 'christmas-blocks-v7';
+const rental = { large: [6, 9], medium: [4, 12], small: [2, 18] };
+const santaBest = shape({
+  at: count,
+  reason: choices('timeout', 'retired'),
+  type: choices(...Object.keys(rental)),
+  ...Object.fromEntries(santaFields.map((k) => [k, k === 'skippedSec' ? number : signed])),
+});
+function extractSanta({ at, result }) {
+  valid(result.rulesVersion === santaRules && result.scenarioId === santaScenario);
+  return {
+    at,
+    reason: result.reason,
+    type: result.rental.reindeerType,
+    ...Object.fromEntries(santaFields.map((k) => [k, result[k]])),
+  };
+}
+function restoreSanta({ at, type, ...summary }) {
+  const [capacity, forwardSpeed] = rental[type];
+  // The game's getBest validator requires a UUID. This fresh local reference
+  // exists only inside the best slot. No last run, outbox or event log is made.
+  return {
+    at,
+    result: {
+      ...summary,
+      rulesVersion: santaRules,
+      scenarioId: santaScenario,
+      runId: crypto.randomUUID(),
+      rental: { reindeerType: type, capacity, forwardSpeed },
+      receipts: [],
+      accidents: [],
+      thefts: [],
+      returnSkips: [],
+    },
+  };
+}
+const lesson = () => '案内を確認済み';
+const additionalRecords = [
+  record('santa-first', '派遣のサンタクロース　1', 'haken-no-santaclaus:first-shift', unlocked, lesson),
+  record(
+    'santa-intro',
+    '派遣のサンタクロース　2',
+    'haken-no-santaclaus:krampus-introduction',
+    unlocked,
+    lesson,
+  ),
+  record(
+    'santa-best',
+    '派遣のサンタクロース',
+    'haken-no-santaclaus:v1:best/' + santaRules + '/' + santaScenario,
+    santaBest,
+    (v) => points(v.finalScore),
+    { extract: extractSanta, restore: restoreSanta },
+  ),
+  record('tsuna-distance', 'ツナワタル', 'tsunawataru.v1.bestCm', count, (n) => (n / 100).toFixed(2) + ' m'),
+  record('tsuna-lesson', 'ツナワタル　✓', 'tsunawataru.v1.leanLesson', unlocked, lesson),
+  record('mojisu-best', '文字数魔法', 'mojisu-settings-v1', count, points, {
+    extract(v) {
+      valid(object(v));
+      return v.best;
+    },
+    optional: true,
+    restore: (best) => ({ best }),
+  }),
+  record(
+    'mojisu-lesson',
+    '文字数魔法　✓',
+    'mojisu-tutorial-v1',
+    unique(choices('choose', 'confirm', 'clock', 'contact', 'move', 'danger', 'cast', 'complete'), 8),
+    (v) => '案内 ' + v.length + '項目',
+  ),
+  record('shark-tap', 'ギャラクシーシャーク　1', 'gs_tap_guide_v2', unlocked, lesson),
+  record('shark-evolution', 'ギャラクシーシャーク　2', 'gs_first_evo_done', unlocked, () => '初進化済み'),
+  record('takkeu-best', 'タッケウ', 'takkeu.preferences.v1', count, points, {
+    extract(v) {
+      valid(v?.version === 1);
+      return v.bestScore;
+    },
+    restore: (bestScore) => ({ version: 1, bestScore }),
+  }),
+  record(
+    'inubo-stamps',
+    'イヌボー　★',
+    'inubo:v1:stamps',
+    subset(['shiba', 'corgi', 'whippet'], subset(tracks, seen)),
+    (v) => '完走スタンプ ' + Object.values(v).reduce((n, t) => n + Object.keys(t).length, 0),
+  ),
+  record(
+    'inubo-challenges',
+    'イヌボー　☆',
+    'inubo:v1:challenges',
+    subset(challengeTracks, seen),
+    (v) => '寄り道課題 ' + Object.keys(v).length,
+  ),
+  ...[1, 2, 3].flatMap((version) => {
+    const scope = 'park|park-' + (version === 3 ? 5 : 4) + '|rules-freestyle-' + version;
+    const title = 'イヌボー　v' + version;
+    return [
+      record(
+        'inubo-score-' + version,
+        title + ' pt',
+        'inubo:v1:bestScore:' + scope,
+        dogBest,
+        (v) => points(v.total),
+        { extract: dogProjection },
+      ),
+      record(
+        'inubo-time-' + version,
+        title + ' s',
+        'inubo:v1:bestTime:' + scope,
+        dogBest,
+        (v) => seconds(v.recordCs / 100),
+        { extract: (v) => dogProjection(v.entry), restore: (entry) => ({ entry, replay: null }) },
+      ),
+    ];
+  }),
+  record('johba-hint', 'ジョーバ　✓', 'johba_hint_done', unlocked, lesson),
+  record(
+    'bekutoru-bag',
+    'ベク取る　1',
+    'bekutoru_stage_bag_v9',
+    unique(stage, 11),
+    (v) => '残り ' + v.length + '面',
+  ),
+  record('bekutoru-last', 'ベク取る　2', 'bekutoru_last_stage_key_v9', stage, (v) => '前回 ' + v.slice(-3), {
+    plain: true,
+  }),
+  ...['normal', 'hard'].map((mode, i) =>
+    record(
+      'elevator-' + mode,
+      'エレベータージャンプ　' + ['ノーマル', 'ハード'][i],
+      'elevator-jump:1:best:ej-6:lift-5:' + mode + ':',
+      (n) => count(n) && n <= 6300,
+      points,
+    ),
+  ),
+  record(
+    'elevator-practice',
+    'エレベータージャンプ　✓ 1',
+    'elevator-jump:1:firstPractice',
+    choices('used', 'declined'),
+    (v) => (v === 'used' ? '初回練習済み' : '初回練習をスキップ'),
+  ),
+  record('elevator-intro', 'エレベータージャンプ　✓ 2', 'elevator-jump:1:hardIntro', seen, lesson),
+];
 
 export const records = [
   record(
@@ -369,6 +557,7 @@ export const records = [
       },
     },
   ),
+  ...additionalRecords,
 ];
 export const indexedRecords = [
   record('chameleon', 'カメレオる　∞', 'localBest',
@@ -413,7 +602,8 @@ export function collect(storage) {
           continue;
         }
         valid(input.length <= limit);
-        value = r.extract(JSON.parse(input));
+        value = r.extract(r.plain ? input : JSON.parse(input));
+        if (r.optional && value === undefined) continue;
       }
       valid(r.check(value));
       entries.push({ id: r.id, data: value });
@@ -469,7 +659,7 @@ export function restore(storage, entries) {
     const skipped = availability(storage, entry);
     if (skipped) return { id: r.id, message: skipped, saved: false };
     try {
-      const raw = JSON.stringify(r.restore(entry.data));
+      const raw = r.plain ? entry.data : JSON.stringify(r.restore(entry.data));
       storage.setItem(r.key, raw);
       if (storage.getItem(r.key) === raw) return { id: r.id, message: '復元しました', saved: true };
     } catch {

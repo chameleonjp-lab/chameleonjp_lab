@@ -139,3 +139,35 @@ select { background: white; border: 1px solid #789a8e; border-radius: 8px; font-
 button, h1, a, input { max-width: 100%; overflow-wrap: anywhere; }
 summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
 #report { white-space: pre-line; }
+#queues {
+  background: #e7f2ed;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-top: 14px;
+  font-size: 15px;
+}
+#queues.warning {
+  background: #fff0dc;
+  border: 1px solid #b36026;
+  color: #6a310b;
+}
+#summary { white-space: pre-line; margin: 0; }
+#games { list-style: none; margin: 0; padding: 0; }
+#games a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #004c42;
+  font-weight: 600;
+}
+#again { margin-bottom: 0; }
+summary { overflow-wrap: anywhere; }
+#reminder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  color: #783400;
+  font-size: 14px;
+  font-weight: 600;
+}
