@@ -124,7 +124,9 @@
     <section class="supporter-area" aria-label="協賛者">
       <h2 class="section-title">協賛者</h2>
       <section id="supporterList" class="game-list">
-        <div id="supporterAd" hidden>
+        <div id="supporterAd" hidden
+             data-phone-ad="https://adm.shinobi.jp/s/2478af3c29f73284c44952d795f0af96"
+             data-pc-ad="https://adm.shinobi.jp/s/f0a4153772da8b08fd8afc796356afd5">
           <span aria-hidden="true">広告</span>
         </div>
         <article class="diagnosis-banner-card" id="diagnosis-banner-card">
@@ -2633,8 +2635,9 @@
       const phone = navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
         || (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
       const [width, height, src] = phone
-        ? [320, 100, "https://adm.shinobi.jp/s/f3e893bb219433ff7fdc3ae990f66694"]
-        : [728, 90, "https://adm.shinobi.jp/s/3ee6e57e9d86ee3109e3ea3a273e69b0"];
+        ? [320, 100, slot.dataset.phoneAd]
+        : [728, 90, slot.dataset.pcAd];
+      if (!/^https:\/\/adm\.shinobi\.jp\/s\/[a-f0-9]{32}$/.test(src)) return;
       slot.style.setProperty("--ad-height", height + "px");
       // Check the device viewport and exclude any desktop scrollbar.
       const fits = matchMedia(`(min-width: ${width}px)`);
@@ -2642,6 +2645,34 @@
       fits.addEventListener("change", updateSize);
       window.addEventListener("resize", updateSize);
       updateSize();
+
+      // This function runs inside the isolated document. A successful script
+      // request, a tracking pixel, or an empty nested frame is not a banner.
+      function checkPlacement() {
+        function hasContent(doc) {
+          // Leave inaccessible or still loading creatives alone.
+          if (!doc || doc.readyState !== "complete" || !doc.body) return true;
+          if (doc.body.innerText.trim()) return true;
+          for (const el of doc.body.querySelectorAll("*")) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width < 3 || rect.height < 3) continue;
+            const style = doc.defaultView.getComputedStyle(el);
+            if (style.visibility === "hidden" || style.opacity === "0") continue;
+            if (el.tagName === "IFRAME") {
+              if (hasContent(el.contentDocument)) return true;
+            } else if (el.matches("canvas,video,svg,object,embed") ||
+                       (el.tagName === "IMG" && (!el.complete || el.naturalWidth > 2)) ||
+                       style.backgroundImage !== "none" || style.backgroundColor !== "rgba(0, 0, 0, 0)") {
+              return true;
+            }
+          }
+          return false;
+        }
+        const banner = document.querySelector("iframe");
+        if (banner.getBoundingClientRect().width && !hasContent(banner.contentDocument)) {
+          parent.postMessage("lab-ad-error", "*");
+        }
+      }
 
       // Parse the synchronous tag in its own document, only once near the sponsors.
       const observer = new IntersectionObserver(entries => {
@@ -2673,9 +2704,12 @@
           <!-- admax -->
           <script src="${src}" onerror="parent.reportFailure()"><\/script>
           <!-- admax -->`;
+        // Wait for the ad network's child documents and allow late rendering.
+        const emptyCheck = slot.closest("#supporterList")
+          ? `addEventListener("load", () => setTimeout(${checkPlacement}, 10000), {once:true});` : "";
         frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
           <meta charset="utf-8"><base href="${location.origin}/">${layout}
-          <script>function reportFailure(){parent.postMessage("lab-ad-error","*")}<\/script>
+          <script>function reportFailure(){parent.postMessage("lab-ad-error","*")}${emptyCheck}<\/script>
           <body>${banner.outerHTML}`);
         slot.append(frame);
       }, { rootMargin: "240px 0px" });
