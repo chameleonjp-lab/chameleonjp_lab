@@ -2627,7 +2627,7 @@
       const phone = navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
         || (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
       const [width, height, src] = phone
-        ? [320, 50, "https://adm.shinobi.jp/s/f3e893bb219433ff7fdc3ae990f66694"]
+        ? [320, 100, "https://adm.shinobi.jp/s/f3e893bb219433ff7fdc3ae990f66694"]
         : [728, 90, "https://adm.shinobi.jp/s/3ee6e57e9d86ee3109e3ea3a273e69b0"];
       slot.style.setProperty("--ad-height", height + "px");
       // Check the device viewport and exclude any desktop scrollbar.
@@ -2645,19 +2645,32 @@
         frame.title = "広告";
         frame.width = width;
         frame.height = height;
-        frame.sandbox = "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
+        // AdMax writes a blank child frame. Its document must share the ad's origin,
+        // while the site and its game storage must remain inaccessible to both.
+        // The outer URL must stay data: (unique opaque origin), never srcdoc or site HTML.
+        frame.sandbox = "allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
         window.addEventListener("message", function onFailure(event) {
-          if (event.source !== frame.contentWindow || event.data !== "lab-ad-error") return;
+          if (event.source !== frame.contentWindow || event.origin !== "null" || event.data !== "lab-ad-error") return;
           window.removeEventListener("message", onFailure);
           fits.removeEventListener("change", updateSize);
           window.removeEventListener("resize", updateSize);
           slot.remove();
         });
-        frame.srcdoc = `<!doctype html><meta charset="utf-8">
-          <style>body{margin:0;overflow:hidden;line-height:0}</style><body>
+        // srcdoc inside the isolated document keeps the HTTPS base for // URLs
+        // in the blank child created by the provider, including on WebKit.
+        const layout = '<style>body{margin:0;overflow:hidden;line-height:0}iframe{border:0}</style>';
+        const banner = document.createElement("iframe");
+        banner.title = frame.title;
+        banner.width = width;
+        banner.height = height;
+        banner.srcdoc = `<!doctype html><meta charset="utf-8">${layout}<body>
           <!-- admax -->
-          <script src="${src}" onerror="parent.postMessage('lab-ad-error', '*')"><\/script>
+          <script src="${src}" onerror="parent.reportFailure()"><\/script>
           <!-- admax -->`;
+        frame.src = "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
+          <meta charset="utf-8"><base href="${location.origin}/">${layout}
+          <script>function reportFailure(){parent.postMessage("lab-ad-error","*")}<\/script>
+          <body>${banner.outerHTML}`);
         slot.append(frame);
       }, { rootMargin: "240px 0px" });
       observer.observe(slot);
