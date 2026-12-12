@@ -49,7 +49,7 @@ export function renderGuide(template, index, rows) {
     const description = reviewed?.url === url.href && reviewed.previous === game.description
       ? reviewed.description : game.description;
     const coverUrl = {
-      porch_pirate: 'https://chameleonjp.com/porch_pirate/assets/art/share-frame.jpg',
+      porch_pirate: 'https://chameleonjp.com/porch_pirate/assets/art/share-frame.jpg?v=2',
       mojisu_mahou: '/mojisu_mahou/assets/share-mage.jpg',
       liquid_reversi: '/liquid_reversi/assets/liquid-reversi-share.jpg?v=2',
       rotation_reversi: '/rotation_reversi/assets/images/rotation-reversi-share-v1.jpg',

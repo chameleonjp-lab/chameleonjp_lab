@@ -48,7 +48,7 @@ languages.forEach((l, i) => { [l.match, l.different, l.unverified, l.omitted] = 
 
 // Titles in the same order as the lab locale table.
 export const titles = [
-  ['置き配トラップ', ...languages.slice(1).map(() => 'Porch Pirate')],
+  ['置き配トラップ', ...languages.slice(1).map(() => 'Porch Pirate Trap')],
   ["カコマレ","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare","Kakomare"],
   ["回転リバーシ","Rotation Reversi","Reversi giratorio","Reversi giratório","旋转黑白棋","Reversi rotatif","Rotations-Reversi","회전 리버시","Вращающийся реверси","Reversi rotante","旋轉黑白棋","Reversi Putar","Dönen Reversi","Reversi xoay","รีเวอร์ซีหมุน"],
   ["あなたの1秒って","Your One Second","Tu segundo","Seu segundo","你的一秒钟","Ta seconde","Deine Sekunde","당신의 1초","Твоя секунда","Il tuo secondo","你的一秒鐘","Satu detikmu","Senin bir saniyen","Một giây của bạn","หนึ่งวินาทีของคุณ"],
