@@ -137,6 +137,7 @@ async function verify(engine) {
     await page.getByText(/件の復元/).waitFor();
     assert((await page.locator('#message').textContent()).includes(records.length - 2 + '件の復元'));
     const saved = await read(page);
+    assert.equal(saved['porch-paint-trap:v1'], '[4,18,2400,7000,17215,580]');
     assert.equal(saved.iroAteBestTime, between.iroAteBestTime);
     assert.equal(saved.maron_hikou_best_score, '999');
     assert.equal(saved.unrelated, 'keep');
@@ -177,13 +178,14 @@ async function verify(engine) {
       assert.equal(await page.locator('html').getAttribute('lang'), code);
       await inputs.first().waitFor();
       assert.equal(await inputs.count(), records.length);
+      await page.locator('#items').getByText(code === 'ja' ? '置き配トラップ' : 'Porch Pirate').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await page.selectOption('#lang', 'ja');
     // The read-only check works before the move and never restores anything.
     await page.locator('#check').click();
     await page.locator('#copy').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: file });
-    await page.locator('#report').getByText(/✓ 32/).waitFor();
+    await page.locator('#report').getByText(`✓ ${records.length}`).waitFor();
     assert.deepEqual(await read(page), seed);
     assert(await action.isDisabled());
     await page.locator('#copy').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: returning });
