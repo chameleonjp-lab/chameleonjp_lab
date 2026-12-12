@@ -151,8 +151,10 @@ async function browserCase(browser, mode, helpers) {
     assert.equal(await page.getByRole('link', { name: 'ゲームで遊ぶ', exact: true }).getAttribute('href'), IROATE_URL);
     await checkShare('#shareButton');
     if (mode === 'catalog') {
-      await page.waitForFunction(() => document.querySelectorAll('#playsRanking .detail-row').length === 3);
-      for (const panel of ['firstRanking', 'bestRanking', 'playsRanking']) {
+      for (const tab of ['first', 'best', 'plays']) {
+        await page.locator('#' + tab + 'Tab').click();
+        const panel = tab + 'Ranking';
+        await page.waitForFunction(id => document.querySelectorAll('#' + id + ' .detail-row').length === 3, panel);
         assert.deepEqual(await rowTexts(`#${panel} .rank-no`), ranks.map(rank => `${rank}位`));
         assert.deepEqual(await rowTexts(`#${panel} .player-name`), names);
       }
@@ -166,13 +168,14 @@ async function browserCase(browser, mode, helpers) {
       await page.locator('#playsTab').click();
       assert.equal(await page.locator('#playsPanel').isVisible(), true);
       const calls = await page.evaluate(() => window.__fixtureCalls);
-      assert.ok(calls.some(call => call.operation === 'select' && call.filters.some(([key, value]) => key === 'game_slug' && value === 'iroate')));
+      assert.equal(calls.filter(call => call.operation === 'select' && call.filters.some(([key, value]) => key === 'game_slug' && value === 'iroate')).length, 1, 'reuse the score metadata already read for this game');
       for (const tab of ['first', 'best', 'plays']) {
         assert.ok(calls.some(call => call.name === 'lab_ranking_page_v1' &&
           call.args.p_game_slug === 'iroate' && call.args.p_tab === tab &&
           call.args.p_offset === 0 && call.args.p_limit === 501), tab);
       }
     } else {
+      await page.locator('#firstTab').click();
       await page.locator('#firstPanel [data-rank-retry]').waitFor({ state: 'attached' });
       await page.waitForFunction(() => !document.querySelector('#firstPanel [data-rank-retry]').hidden);
       assert.equal(await page.locator('.detail-row').count(), 0);

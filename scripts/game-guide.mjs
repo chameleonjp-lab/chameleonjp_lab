@@ -38,23 +38,28 @@ export function renderGuide(template, index, rows) {
   for (const game of games) {
     const url = playUrl(game.url);
     if (!url) continue;
+    // Use root paths only for single repository names on our two sites.
+    // Never turn a double slash into a network-path reference.
+    const localGame = ['https://chameleonjp-lab.github.io', 'https://chameleonjp.com'].includes(url.origin)
+      && /^\/[a-z0-9_-]+\/$/i.test(url.pathname);
+    const link = localGame ? url.pathname + url.search + url.hash : url.href;
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
     const reviewed = reviewedGuideCopy.get(game.slug);
     const description = reviewed?.url === url.href && reviewed.previous === game.description
       ? reviewed.description : game.description;
-    const coverUrl = { mojisu_mahou: 'https://chameleonjp-lab.github.io/mojisu_mahou/assets/share-mage.jpg',
-      liquid_reversi: 'https://chameleonjp-lab.github.io/liquid_reversi/assets/liquid-reversi-share.jpg?v=2',
-      rotation_reversi: 'https://chameleonjp-lab.github.io/rotation_reversi/assets/images/rotation-reversi-share-v1.jpg',
-      otoshidama_chinchiro: 'https://chameleonjp-lab.github.io/otoshidama_chinchiro/assets/otoshidama-chinchiro-share.jpg',
-      haken_no_santaclaus: 'https://chameleonjp-lab.github.io/haken_no_santaclaus/og-image.jpg?v=b8827dde3cc4',
-      tsunawataru: 'https://chameleonjp-lab.github.io/tsunawataru/social/tsunawataru-home.jpg',
-      elevator_jump: 'https://chameleonjp-lab.github.io/elevator_jump/images/share.jpg' }[game.slug];
+    const coverUrl = { mojisu_mahou: '/mojisu_mahou/assets/share-mage.jpg',
+      liquid_reversi: '/liquid_reversi/assets/liquid-reversi-share.jpg?v=2',
+      rotation_reversi: '/rotation_reversi/assets/images/rotation-reversi-share-v1.jpg',
+      otoshidama_chinchiro: '/otoshidama_chinchiro/assets/otoshidama-chinchiro-share.jpg',
+      haken_no_santaclaus: '/haken_no_santaclaus/og-image.jpg?v=b8827dde3cc4',
+      tsunawataru: '/tsunawataru/social/tsunawataru-home.jpg',
+      elevator_jump: '/elevator_jump/images/share.jpg' }[game.slug];
     const cover = coverUrl
       ? `<img class="guide-cover" itemprop="image" src="${coverUrl}" width="1200" height="${['tsunawataru', 'haken_no_santaclaus'].includes(game.slug) ? 600 : 630}" alt="" loading="lazy" decoding="async" />`
       : '';
     group.cards.push(`        <li itemprop="mentions" itemscope itemtype="https://schema.org/VideoGame">
-          <h3 id="title-${slug}"><a itemprop="url" href="${escape(url.href)}">${cover}<span itemprop="name">${escape(game.title)}</span></a></h3>
+          <h3 id="title-${slug}"><a itemprop="url" href="${escape(link)}">${cover}<span itemprop="name">${escape(game.title)}</span></a></h3>
           <p itemprop="description">${escape(description)}</p>${game.playOnly || game.slug === 'liquid_reversi' ? '' : `
           <a id="rank-${slug}" class="ranking-link" aria-labelledby="rank-${slug} title-${slug}" href="${escape(detailUrlFor(game))}">詳細ランキングを見る</a>`}
         </li>`);

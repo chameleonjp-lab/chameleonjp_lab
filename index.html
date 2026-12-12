@@ -125,7 +125,7 @@
       <h2 class="section-title">協賛者</h2>
       <section id="supporterList" class="game-list">
         <article class="diagnosis-banner-card" id="diagnosis-banner-card">
-          <a class="diagnosis-banner-link link-callout" href="https://chameleonjp-lab.github.io/chameleon-type-pages/" aria-label="カメレオン診断を開く">
+          <a class="diagnosis-banner-link link-callout" href="/chameleon-type-pages/" aria-label="カメレオン診断を開く">
             <img
               class="diagnosis-banner-img"
               id="diagnosisBannerImage"
@@ -143,7 +143,7 @@
         <article class="supporter-card" id="supporter-static-aruku">
           <h2 class="supporter-title">λアルク教λ</h2>
           <div class="actions">
-            <a class="button" href="https://chameleonjp-lab.github.io/aruku_kyou/">一歩を踏み出してみる</a>
+            <a class="button" href="/aruku_kyou/">一歩を踏み出してみる</a>
           </div>
         </article>
       </section>
@@ -1361,6 +1361,16 @@
     const singleStatsCache = new Map();
     // Verified share images, keyed by the game path on GitHub Pages so modes share an image.
     const GAME_THUMBNAIL_BASE = "https://chameleonjp-lab.github.io/";
+    const CUSTOM_GAME_BASE = "https://chameleonjp.com/";
+    // Resolve navigation and artwork at display time. Share text and catalog keys
+    // continue to identify the currently published game until cutover.
+    function onThisSite(url) {
+      if (location.origin === "https://chameleonjp.com" && url.startsWith(GAME_THUMBNAIL_BASE)) {
+        return CUSTOM_GAME_BASE + url.slice(GAME_THUMBNAIL_BASE.length);
+      }
+      return url;
+    }
+
     const GAME_THUMBNAILS = new Map([
       ["rotation_reversi/", "assets/images/rotation-reversi-share-v1.jpg"],
       ["toraniyasashiku/", "social-card-677e9d04.jpg"],
@@ -1435,9 +1445,8 @@
 
     function thumbnailPathFor(gameUrl) {
       if (typeof gameUrl !== "string") return undefined;
-      if (gameUrl.startsWith(GAME_THUMBNAIL_BASE)) {
-        return GAME_THUMBNAILS.get(gameUrl.slice(GAME_THUMBNAIL_BASE.length));
-      }
+      const base = [GAME_THUMBNAIL_BASE, CUSTOM_GAME_BASE].find(prefix => gameUrl.startsWith(prefix));
+      if (base) return GAME_THUMBNAILS.get(gameUrl.slice(base.length));
       if (gameUrl.startsWith(CODEBERG_THUMBNAIL_BASE)) {
         return CODEBERG_GAME_THUMBNAILS.get(gameUrl.slice(CODEBERG_THUMBNAIL_BASE.length));
       }
@@ -2116,7 +2125,7 @@
       if (!item.url) {
         return `<button class="button disabled" type="button" disabled>URL確認中</button>`;
       }
-      return `<a class="button" href="${escapeHtml(item.url)}">遊ぶ</a>`;
+      return `<a class="button" href="${escapeHtml(onThisSite(item.url))}">遊ぶ</a>`;
     }
 
     function detailButtonHtml(game) {
@@ -2133,7 +2142,7 @@
 
       const link = document.createElement("a");
       link.className = "game-thumbnail";
-      link.href = game.url;
+      link.href = onThisSite(game.url);
       link.hidden = true;
 
       const image = document.createElement("img");
@@ -2143,7 +2152,7 @@
       image.addEventListener("error", () => link.remove(), { once: true });
       link.append(image);
       content.prepend(link);
-      image.src = new URL(thumbnailPath, game.url).href;
+      image.src = onThisSite(new URL(thumbnailPath, game.url).href);
     }
 
     function statsHtml(game) {
@@ -2320,12 +2329,12 @@
     function artworkFor(game) {
       const path = thumbnailPathFor(game.url);
       if (!path) {
-        const firstParty = [GAME_THUMBNAIL_BASE, CODEBERG_THUMBNAIL_BASE].find(base => game.url?.startsWith(base));
+        const firstParty = [GAME_THUMBNAIL_BASE, CUSTOM_GAME_BASE, CODEBERG_THUMBNAIL_BASE].find(base => game.url?.startsWith(base));
         return { key: firstParty ? game.url.slice(firstParty.length).split("/")[0] : "", url: "", index: -1 };
       }
       const url = new URL(path, game.url).href;
-      const name = url.slice(GAME_THUMBNAIL_BASE.length);
-      return { key: name.split("/")[0], url, index: printedPosters.indexOf(name) };
+      const name = url.slice(url.startsWith(CUSTOM_GAME_BASE) ? CUSTOM_GAME_BASE.length : GAME_THUMBNAIL_BASE.length);
+      return { key: name.split("/")[0], url: onThisSite(url), index: printedPosters.indexOf(name) };
     }
 
     function posterHtml(game, art) {

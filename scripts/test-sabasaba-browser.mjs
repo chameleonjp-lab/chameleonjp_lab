@@ -17,6 +17,7 @@ for (const engine of [chromium, webkit]) {
   try {
     const page = await browser.newPage({ viewport: { width: 402, height: 700 }, hasTouch: true });
     const errors = [];
+    const rankingReads = [];
     let catalogUnavailable = false;
     let activeModes = [...modes].reverse();
     page.on('pageerror', error => errors.push(error.message));
@@ -55,6 +56,7 @@ for (const engine of [chromium, webkit]) {
         if (name === 'get_game_play_stats') {
           return route.fulfill({ json: [{ total_play_count: plays[slug], player_count: 1 }] });
         }
+        if (name === 'lab_ranking_page_v1') rankingReads.push(tab);
         if (name === 'lab_ranking_page_v1' && tab === 'best') {
           return route.fulfill({ json: [{ display_name: players[slug], rank_no: 1, best_score: 42, play_count: 1 }] });
         }
@@ -94,6 +96,14 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await dialog.getByRole('link', { name: '遊ぶ', exact: true }).getAttribute('href'), modes[0].game_url);
     await dialog.getByRole('link', { name: '詳細ランキングを見る' }).tap();
     await checkMode(normal, 'normal');
+    assert.deepEqual(rankingReads, ['best']);
+    await page.locator('#playsTab').tap();
+    await page.waitForFunction(() => document.querySelector('#playsRanking .empty'));
+    await page.locator('#firstTab').tap();
+    await page.waitForFunction(() => document.querySelector('#firstRanking .empty'));
+    await page.locator('#playsTab').tap();
+    await page.locator('#bestTab').tap();
+    assert.deepEqual(rankingReads, ['best', 'plays', 'first']);
     assert.deepEqual(await modeTabs().allTextContents(), ['ノーマル', 'エンドレス']);
     await page.setViewportSize({ width: 874, height: 402 });
     await page.getByRole('tab', { name: 'エンドレス', exact: true }).tap();
