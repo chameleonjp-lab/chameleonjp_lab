@@ -12,10 +12,11 @@ declare
     -- Do not guess a daily split or charge all of it to the report date.
     select b.game_slug, b.quantity
     from private.lab_reported_play_baselines_v1 b
-    join public.games g using (game_slug)
+    join modes m on m.slug = b.game_slug
     where b.game_slug = 'rotation_reversi' and b.meaning = 'reported_total'
-      and g.is_active and g.release_date <= b.reported_on
-      and p_from <= (g.release_date::timestamp at time zone 'Asia/Tokyo')
+      -- Pin the original public release to this report even if the catalog is re-dated.
+      and b.reported_on = date '2026-12-12'
+      and p_from <= timestamptz '2026-12-10 00:00:00+09'
       and p_until >= b.created_at
       and (p_until at time zone 'Asia/Tokyo')::date >= b.reported_on
     union all$period$;
@@ -26,6 +27,10 @@ begin
   end if;
   if pg_catalog.strpos(body, addition) = 0 then
     execute pg_catalog.replace(pg_catalog.pg_get_functiondef(reader), anchor, anchor || addition);
+    if (select prosrc from pg_catalog.pg_proc where oid = reader)
+       is distinct from pg_catalog.replace(body, anchor, anchor || addition) then
+      raise exception 'Unexpected play-period reader after applying the rotation report';
+    end if;
   end if;
 end
 $patch$;
