@@ -179,7 +179,7 @@ async function verify(engine) {
       assert.equal(await page.locator('html').getAttribute('lang'), code);
       await inputs.first().waitFor();
       assert.equal(await inputs.count(), records.length);
-      await page.locator('#items').getByText(code === 'ja' ? '置き配トラップ' : 'Porch Pirate').waitFor();
+      await page.locator('#items').getByText(code === 'ja' ? '置き配トラップ' : 'Porch Pirate Trap').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await page.selectOption('#lang', 'ja');
