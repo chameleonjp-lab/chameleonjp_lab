@@ -8,9 +8,9 @@ const { games } = JSON.parse(await readFile(new URL('../catalog/games.json', imp
 const liveRows = games.filter(game => ['iroate', 'liquid_reversi'].includes(game.game_slug));
 const mediaTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg' };
 
-async function verifySponsor(browser, serve, phone) {
+async function verifySponsor(browser, serve, phone, phoneHeight = 100) {
   const [width, height, tag] = phone
-    ? [320, 50, 'f3e893bb219433ff7fdc3ae990f66694']
+    ? [320, phoneHeight, 'f3e893bb219433ff7fdc3ae990f66694']
     : [728, 90, '3ee6e57e9d86ee3109e3ea3a273e69b0'];
   const page = await browser.newPage({
     viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
@@ -22,8 +22,15 @@ async function verifySponsor(browser, serve, phone) {
     if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
     if (url.hostname !== 'adm.shinobi.jp') return serve(route);
     requests.push(url.href);
-    return route.fulfill({ contentType: 'application/javascript',
-      body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+    // AdMax writes the creative into a newly appended, blank child document.
+    return route.fulfill({ contentType: 'application/javascript', body: `
+      const child = document.createElement('iframe');
+      child.width = ${width}; child.height = ${height}; child.style.border = '0';
+      document.body.append(child);
+      const doc = child.contentWindow.document;
+      doc.open();
+      doc.write('<body style="margin:0"><div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>');
+      doc.close();` });
   });
   await page.goto(base.href + '?lang=en');
   const slot = page.locator('#supporterList > #supporterAd:first-child');
@@ -31,9 +38,17 @@ async function verifySponsor(browser, serve, phone) {
   assert.deepEqual(requests, []);
   assert.equal(await frame.count(), 0);
   await slot.scrollIntoViewIfNeeded();
-  const banner = frame.contentFrame().locator('#test-banner');
+  const banner = frame.contentFrame().frameLocator('iframe').locator('#test-banner');
   await banner.waitFor({ timeout: 5000 });
   await slot.locator('iframe[title="Advertisement"]').waitFor({ timeout: 3000 });
+  assert.match(await frame.getAttribute('src'), /^data:text\/html;charset=utf-8,/);
+  assert.equal(await frame.getAttribute('srcdoc'), null);
+  assert.ok(await banner.evaluate(() => {
+    try { void top.document; return false; } catch {}
+    try { void localStorage.length; return false; } catch {}
+    return origin === 'null';
+  }));
+  await page.waitForFunction(h => document.querySelector('#supporterAd iframe').height === String(h), height);
   for (const [w, h] of (phone ? [[402,874], [320,568], [390,844], [430,932], [874,402]] : [[1280,800], [728,600]])) {
     await page.setViewportSize({ width: w, height: h });
     await frame.scrollIntoViewIfNeeded();
@@ -58,7 +73,8 @@ async function verifySponsor(browser, serve, phone) {
 }
 
 for (const engine of [chromium, webkit]) {
-  const browser = await engine.launch();
+  const browser = await engine.launch(engine === chromium && process.env.CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {});
   try {
     const mobile = { viewport: { width: 402, height: 700 }, hasTouch: true };
     const page = await browser.newPage(mobile);
@@ -181,9 +197,10 @@ for (const engine of [chromium, webkit]) {
     await fallback.tap();
     await brokenPage.waitForURL(base.href + 'games.html');
     assert.deepEqual(errors, []);
+    await verifySponsor(browser, serve, true, 50);
     await verifySponsor(browser, serve, true);
     await verifySponsor(browser, serve, false);
-    console.log(engine.name(), 'verified isolated 320×50 and 728×90 sponsor banners');
+    console.log(engine.name(), 'verified isolated nested 320×50, 320×100 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
   } finally {
     await browser.close();
