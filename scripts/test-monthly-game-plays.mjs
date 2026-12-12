@@ -138,6 +138,20 @@ try {
     summary:{...prior,last_7_plays:1,last_30_plays:6},
     play_periods:[{game_slug:'chameleol',last_7_plays:1,last_30_plays:5}],
   });
+  // A withdrawn title must disappear from both the periods and the summary, even if replies are retained.
+  await db.exec("update public.games set is_active=false where game_slug='chameleol'");
+  const [retired] = (await db.query(`
+    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
+  `, [anchor, JSON.stringify(prior)])).rows;
+  assert.deepEqual(retired.document, {
+    summary:{...prior,last_7_plays:1,last_30_plays:1},
+    play_periods:[{game_slug:'liquid_reversi',last_7_plays:1,last_30_plays:1}],
+  });
+  await db.exec("update public.games set is_active=false where game_slug='liquid_reversi'");
+  const [empty] = (await db.query(`
+    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
+  `, [anchor, JSON.stringify(prior)])).rows;
+  assert.deepEqual(empty.document, {summary:{...prior,last_7_plays:0,last_30_plays:0},play_periods:[]});
   await db.exec('set local role anon');
   assert.equal((await db.query(`
     select has_function_privilege(current_user,
