@@ -22,6 +22,7 @@ function reset() {
   revision++;
   lastCheck = undefined;
   el('queues').hidden = true;
+  el('reminder').hidden = true;
   el('games').replaceChildren();
   available = [];
   el('items').replaceChildren();
@@ -76,6 +77,8 @@ function showQueues(report) {
   const warning = !!report.games.length || report.incomplete;
   const panel = el('queues');
   panel.hidden = false;
+  el('reminder').textContent = '⚠ ' + language.reminder;
+  el('reminder').hidden = !warning;
   panel.classList.toggle('warning', warning);
   el('summary').textContent = [
     report.games.length ? language.pending : '',
@@ -263,7 +266,7 @@ function init() {
     }
     for (const node of fields) if (node !== action && node.isConnected) node.disabled = false;
     update();
-    const warning = exporting && el('queues').classList.contains('warning');
+    const warning = exporting && !el('reminder').hidden && action.disabled;
     (warning ? el('queues') : message).scrollIntoView({ block: warning ? 'start' : 'center' });
   };
   window.addEventListener('pagehide', reset);

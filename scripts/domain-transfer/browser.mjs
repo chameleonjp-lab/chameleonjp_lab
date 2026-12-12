@@ -54,7 +54,7 @@ async function verify(engine) {
         ![source, target, lookalike].includes(url.origin) ||
         !url.pathname.startsWith(path) ||
         !files.has(name) ||
-        url.search
+        (url.search && !(name === 'index.html' && url.search === '?lang=ja'))
       ) {
         others.push(request.method() + ' ' + url.pathname);
         return route.abort();
@@ -238,86 +238,133 @@ async function verify(engine) {
       return (await lookup()).entries;
     }), seedDb);
     assert.deepEqual(await read(page), saved);
-    // New browser profile, no record to copy. An unresolved receipt should
+    // A profile without transferable records. An unresolved receipt should
     // still be visible. Open only fixed same-site links, never send anything.
     await page.goto(source + path);
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(async () => {
+      localStorage.clear();
+      for (const name of ['kamereoru', 'kamereoru-time-attack']) {
+        await new Promise((resolve, reject) => {
+          const request = indexedDB.deleteDatabase(name);
+          request.onsuccess = resolve;
+          request.onerror = request.onblocked = reject;
+        });
+      }
+      localStorage.setItem('chameleonjp_lab_language', 'en');
+    });
+    await page.goto(source + path + '?lang=ja');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
+    await page.evaluate(() => localStorage.removeItem('chameleonjp_lab_language'));
+    await page.locator('#scan').click();
+    await page.getByText(/確認できた範囲で/).waitFor();
+    assert(await page.locator('#reminder').isHidden());
     const pending = {
       'sandoicchi:play-start-handoff:v1:private-run': 'private-value',
-      'johba_score_receipt_v1:private-id': JSON.stringify({status:'sent'}),
-      'koroshine:score-pending:v1:private-id': JSON.stringify({state:'pending', name:'private-user'}),
+      'johba_score_receipt_v1:private-id': JSON.stringify({ status: 'sent' }),
+      'koroshine:score-pending:v1:private-id': JSON.stringify({ state: 'pending', name: 'private-user' }),
     };
     await fill(page, pending);
     const dbRows = [
-      ['chameleonjp-lab-play-start-batch-v2', {
-        buckets: [{slug:'uchikaeru',total:3,ack:2}, {slug:'kanijan',total:1,ack:1}],
-      }],
-      ['chameleonjp-lab-play-start-fallback-v1', {
-        receipts:[{id:'legacy-retry'}, {id:'batch-used'}, {slug:'uchikaeru',id:'private-id'}],
-      }],
-      ['tsunawataru-guest-start-v2', {state:{current:{last:1,ack:1}}, receipts:[{seq:1}]}],
-      ['mojisu-counted-starts:v2', {meta:{s:{last:2,ack:1}}, entries:[{seq:1},{seq:2}]}],
-      ['elevator-jump-start-receipts:v2', {meta:{s:{last:2,ack:2}}, entries:[{seq:1},{seq:2}]}],
-      ['otoshidama-start-receipts:v2', {meta:{s:{last:2,ack:2},r:{ack:1}},entries:[{seq:1},{seq:2}]}],
-      ['haken-no-santaclaus-start-batch-v1', {ledger:[{streams:{a:{rows:[]}}}]}],
-      ['tomatooku.completed-results.v1', {results:[{state:'accepted',token:'private-key'}]}],
-      ['chameleonjp-lab:pre-client-start-backup:v1:binkarabin',{receipts:['private-key']}],
-      ['unrelated', {seats:['private-key']}],
+      [
+        'chameleonjp-lab-play-start-batch-v2',
+        {
+          buckets: [
+            { slug: 'uchikaeru', total: 3, ack: 2 },
+            { slug: 'kanijan', total: 1, ack: 1 },
+          ],
+        },
+      ],
+      [
+        'chameleonjp-lab-play-start-fallback-v1',
+        {
+          receipts: [{ id: 'legacy-retry' }, { id: 'batch-used' }, { slug: 'uchikaeru', id: 'private-id' }],
+        },
+      ],
+      ['tsunawataru-guest-start-v2', { state: { current: { last: 1, ack: 1 } }, receipts: [{ seq: 1 }] }],
+      ['mojisu-counted-starts:v2', { meta: { s: { last: 2, ack: 1 } }, entries: [{ seq: 1 }, { seq: 2 }] }],
+      [
+        'elevator-jump-start-receipts:v2',
+        { meta: { s: { last: 2, ack: 2 } }, entries: [{ seq: 1 }, { seq: 2 }] },
+      ],
+      [
+        'otoshidama-start-receipts:v2',
+        { meta: { s: { last: 2, ack: 2 }, r: { ack: 1 } }, entries: [{ seq: 1 }, { seq: 2 }] },
+      ],
+      ['haken-no-santaclaus-start-batch-v1', { ledger: [{ streams: { a: { rows: [] } } }] }],
+      ['tomatooku.completed-results.v1', { results: [{ state: 'accepted', token: 'private-key' }] }],
+      ['chameleonjp-lab:pre-client-start-backup:v1:binkarabin', { receipts: ['private-key'] }],
+      ['unrelated', { seats: ['private-key'] }],
     ];
-    const snapshot = async (create) => page.evaluate(async ({dbRows,create}) => {
-      const ask = request => new Promise((resolve,reject)=>{
-        request.onsuccess=()=>resolve(request.result);
-        request.onerror=()=>reject(request.error);
-      });
-      const result = {};
-      for (const [name,stores] of dbRows) {
-        const request = indexedDB.open(name);
-        request.onupgradeneeded = () => {
-          if (!create) return request.transaction.abort();
-          for (const [key,rows] of Object.entries(stores)) {
-            const store=request.result.createObjectStore(key);
-            if (Array.isArray(rows)) rows.forEach((r,i)=>store.add(r,i+1));
-            else for (const [id,value] of Object.entries(rows)) store.add(value,id);
+    const snapshot = async (create) =>
+      page.evaluate(
+        async ({ dbRows, create }) => {
+          const ask = (request) =>
+            new Promise((resolve, reject) => {
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+          const result = {};
+          for (const [name, stores] of dbRows) {
+            const request = indexedDB.open(name);
+            request.onupgradeneeded = () => {
+              if (!create) return request.transaction.abort();
+              for (const [key, rows] of Object.entries(stores)) {
+                const store = request.result.createObjectStore(key);
+                if (Array.isArray(rows)) rows.forEach((r, i) => store.add(r, i + 1));
+                else for (const [id, value] of Object.entries(rows)) store.add(value, id);
+              }
+            };
+            const db = await ask(request);
+            result[name] = {};
+            for (const key of Object.keys(stores)) {
+              result[name][key] = await ask(db.transaction(key).objectStore(key).getAll());
+            }
+            db.close();
           }
-        };
-        const db=await ask(request);
-        result[name]={};
-        for(const key of Object.keys(stores)){
-          result[name][key]=await ask(db.transaction(key).objectStore(key).getAll());
-        }
-        db.close();
-      }
-      return result;
-    }, {dbRows,create});
-    const before=await snapshot(true);
+          return result;
+        },
+        { dbRows, create },
+      );
+    const before = await snapshot(true);
     await page.locator('#scan').click();
     await page.locator('#queues.warning').waitFor();
-    const flagged=page.locator('#games a');
-    assert.deepEqual(await flagged.evaluateAll(nodes=>nodes.map(a=>a.pathname)),[
-      '/mojisu_mahou/','/koroshine/','/uchikaeru/','/binkarabin/','/sandoicchi/','/otoshidama_chinchiro/',
+    assert(await page.locator('#preview').isHidden());
+    const flagged = page.locator('#games a');
+    assert.deepEqual(await flagged.evaluateAll((nodes) => nodes.map((a) => a.pathname)), [
+      '/mojisu_mahou/',
+      '/koroshine/',
+      '/uchikaeru/',
+      '/binkarabin/',
+      '/sandoicchi/',
+      '/otoshidama_chinchiro/',
     ]);
-    assert(await flagged.evaluateAll(nodes=>nodes.every(a=>a.origin===location.origin && a.rel.includes('noopener'))));
+    assert(
+      await flagged.evaluateAll((nodes) =>
+        nodes.every((a) => a.origin === location.origin && a.rel.includes('noopener')),
+      ),
+    );
     assert(!(await page.locator('#summary').textContent()).includes('一部の送信状況'));
     assert(!(await page.locator('body').textContent()).includes('private-'));
     assert.deepEqual(await read(page), pending);
-    assert.deepEqual(await snapshot(false),before);
-    await fill(page, {'tsunawataru.v1.bestCm':'124'});
+    assert.deepEqual(await snapshot(false), before);
+    await fill(page, { 'tsunawataru.v1.bestCm': '124' });
     await page.locator('#again').click();
     await inputs.first().check();
-    const late={'inubo:v2:guestStart:private':'private-token'};
-    await fill(page,late);
+    const late = { 'inubo:v2:guestStart:private': 'private-token' };
+    await fill(page, late);
     await action.click();
     await page.getByText(/記録が変わりました/).waitFor();
     assert(await action.isDisabled());
-    assert.equal(await flagged.count(),7);
+    assert.equal(await flagged.count(), 7);
     await inputs.first().check();
-    const safe=await download();
-    assert.deepEqual(decode(safe.toString()),[{id:'tsuna-distance',data:124}]);
+    assert(await page.locator('#reminder').isVisible());
+    const safe = await download();
+    assert.deepEqual(decode(safe.toString()), [{ id: 'tsuna-distance', data: 124 }]);
     assert(await page.locator('#queues.warning').isVisible());
-    assert.deepEqual(await read(page),{...pending,...late,'tsunawataru.v1.bestCm':'124'});
-    assert.deepEqual(await snapshot(false),before);
+    assert.deepEqual(await read(page), { ...pending, ...late, 'tsunawataru.v1.bestCm': '124' });
+    assert.deepEqual(await snapshot(false), before);
     await page.evaluate(() => {
-      Object.defineProperty(indexedDB,'databases',{value:undefined,configurable:true});
+      Object.defineProperty(indexedDB, 'databases', { value: undefined, configurable: true });
     });
     await page.locator('#again').click();
     await page.getByText(/一部の送信状況/).waitFor();

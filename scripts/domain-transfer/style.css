@@ -162,3 +162,12 @@ summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
 }
 #again { margin-bottom: 0; }
 summary { overflow-wrap: anywhere; }
+#reminder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  color: #783400;
+  font-size: 14px;
+  font-weight: 600;
+}

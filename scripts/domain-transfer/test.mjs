@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { source, target, availability, collect, describe, decode, encode, records, restore, limit } from './records.mjs';
+import { source, target, availability, collect, describe, decode, encode, records, indexedRecords, restore, limit } from './records.mjs';
 import { sample, seed } from './fixtures.mjs';
+import { readFileSync } from 'node:fs';
+import { inspectQueues, games } from './pending.mjs';
+import { titles, languages } from './languages.mjs';
 
 function store(rows = {}) {
   const data = new Map(Object.entries(rows));
@@ -212,8 +215,8 @@ test('new game slots are usable without names, settings, network tickets or repl
   const rows = collect(store(seed)).entries;
   assert.equal(rows.length, 58);
   assert(!encode(rows).includes('private-'));
-  assert(restore(next, rows).every(r => r.saved));
-  const read = id => JSON.parse(next.getItem(key(id)));
+  assert(restore(next, rows).every((r) => r.saved));
+  const read = (id) => JSON.parse(next.getItem(key(id)));
   assert.deepEqual(read('mojisu-best'), { best: 425 });
   assert.deepEqual(read('takkeu-best'), { version: 1, bestScore: 80 });
   assert.equal(next.getItem('tsunawataru.v1.bestCm'), '12345');
@@ -224,100 +227,211 @@ test('new game slots are usable without names, settings, network tickets or repl
   assert.deepEqual(read('santa-best').result.receipts, []);
   assert(!JSON.stringify([...next.data]).includes('private-'));
   assert.deepEqual(collect(next).entries, rows);
-  assert.equal(restore(next, rows).filter(r => r.saved).length, 0);
+  assert.equal(restore(next, rows).filter((r) => r.saved).length, 0);
 });
 
 test('mixed settings without a record do not invent a best or overwrite preferences', () => {
-  const existing = store({'mojisu-settings-v1':'{"mute":true}', 'takkeu.preferences.v1':'{"version":1,"bestScore":0}'});
+  const existing = store({
+    'mojisu-settings-v1': '{"mute":true}',
+    'takkeu.preferences.v1': '{"version":1,"bestScore":0}',
+  });
   const report = collect(existing);
-  assert.deepEqual(report, {entries: [{id:'takkeu-best',data:0}], skipped: []});
-  assert(!restore(existing, [{id:'mojisu-best',data:54}])[0].saved);
-  for (const [id,data] of [
-    ['elevator-hard',6301], ['elevator-intro',1], ['tsuna-distance',-1], ['tsuna-lesson',true],
-    ['mojisu-best',{best:25,name:'private-name'}], ['mojisu-lesson',['complete','other']],
-    ['inubo-stamps',{shiba:{park:'bad'}}], ['inubo-stamps', JSON.parse('{"__proto__":{"park":true}}')],
-    ['inubo-time-2',sample['inubo-score-2']], ['bekutoru-last','stage_012'],
-    ['bekutoru-bag',['stage_008','stage_008']], ['santa-best',sample['santa-best']],
-  ]) assert.throws(() => encode([{id,data}]), id);
+  assert.deepEqual(report, { entries: [{ id: 'takkeu-best', data: 0 }], skipped: [] });
+  assert(!restore(existing, [{ id: 'mojisu-best', data: 54 }])[0].saved);
+  for (const [id, data] of [
+    ['elevator-hard', 6301],
+    ['elevator-intro', 1],
+    ['tsuna-distance', -1],
+    ['tsuna-lesson', true],
+    ['mojisu-best', { best: 25, name: 'private-name' }],
+    ['mojisu-lesson', ['complete', 'other']],
+    ['inubo-stamps', { shiba: { park: 'bad' } }],
+    ['inubo-stamps', JSON.parse('{"__proto__":{"park":true}}')],
+    ['inubo-time-2', sample['inubo-score-2']],
+    ['bekutoru-last', 'stage_012'],
+    ['bekutoru-bag', ['stage_008', 'stage_008']],
+    ['santa-best', sample['santa-best']],
+  ])
+    assert.throws(() => encode([{ id, data }]), id);
 });
-
-import { readFileSync } from 'node:fs';
-import { inspectQueues, games } from './pending.mjs';
-import { indexedRecords } from './records.mjs';
-import { titles, languages } from './languages.mjs';
 
 function receiptStore(rows) {
   const keys = Object.keys(rows);
   return {
     length: keys.length,
-    key: i => keys[i],
+    key: (i) => keys[i],
     getItem(k) {
       assert(!k.startsWith('secret-'));
-      return JSON.stringify(rows[k]);
+      return JSON.stringify(rows[k]) ?? null;
     },
   };
 }
 
-const noDbs = {databases: async () => []};
+const noDbs = { databases: async () => [] };
 test('fixed game names and transfer coverage match the published list', () => {
   const catalog = JSON.parse(readFileSync(new URL('games.json', import.meta.url)));
-  assert.deepEqual([...games], catalog.map(([slug, name]) => [slug, name]));
-  const covered = new Set([...records, ...indexedRecords].map(r => r.title.split('　')[0]));
+  assert.deepEqual(
+    [...games],
+    catalog.map(([slug, name]) => [slug, name]),
+  );
+  const covered = new Set([...records, ...indexedRecords].map((r) => r.title.split('　')[0]));
   assert.equal(covered.size, 38);
   for (const name of covered) assert([...games.values()].includes(name), name);
   for (const name of games.values()) {
-    const row = titles.find(t => t[0] === name);
+    const row = titles.find((t) => t[0] === name);
     assert.equal(row?.length, 15, name);
     assert(row.every(Boolean), name);
   }
-  assert(languages.every(l => l.pending && l.unknown && l.clear && l.scope));
+  assert(languages.every((l) => l.pending && l.unknown && l.clear && l.scope && l.reminder));
 });
 test('flag a game once, never reveal a receipt or read unrelated values', async () => {
   const storage = receiptStore({
     'secret-room': 'private-secret',
-    'chameleonjp-lab:play-start:v1:private-1': {slug:'koroshine'},
-    'chameleonjp-lab:play-start-retained:v2:private-1': {slug:'koroshine'},
-    'chameleonjp-lab:play-start-batch-ingress:v2:private-2': {slug:'suiteki_catch'},
-    'koroshine:score-pending:v1:private-1': {state:'sending'},
-    'inubo:v1:rankingOutbox': {private: {startAcked:true, finish:{}, finishAcked:false}},
-    'takkeu.ranking.pending.v1.entry.v2.private-3': {score:22},
-    'songen_score_receipts_v1': {private:{status:'failed'}},
-    'johba_score_receipt_v1:private-1': {status:'failed'},
+    'chameleonjp-lab:play-start:v1:private-1': { slug: 'koroshine' },
+    'chameleonjp-lab:play-start-retained:v2:private-1': { slug: 'koroshine' },
+    'chameleonjp-lab:play-start-batch-ingress:v2:private-2': { slug: 'suiteki_catch' },
+    'koroshine:score-pending:v1:private-1': { state: 'sending' },
+    'inubo:v1:rankingOutbox': { private: { startAcked: true, finish: {}, finishAcked: false } },
+    'takkeu.ranking.pending.v1.entry.v2.private-3': { score: 22 },
+    songen_score_receipts_v1: { private: { status: 'failed' } },
+    'johba_score_receipt_v1:private-1': { status: 'failed' },
     'liquid-reversi:pending-start:private-1': {},
-    'elevator-jump:lab:1:finish:private': {status:'pending'},
-    'haken-no-santaclaus:v1:outbox/result/private': {name:'private-user'},
+    'elevator-jump:lab:1:finish:private': { status: 'pending' },
+    'haken-no-santaclaus:v1:outbox/result/private': { name: 'private-user' },
     'hima-start-handoff:v1:private': {},
   });
   const report = await inspectQueues(storage, noDbs);
-  assert.deepEqual(report, {games: [...games.keys()].filter(slug => [
-    'koroshine','suitekicatch','inubo','takkeu','songen_wo_kakeyouka','johba',
-    'liquid_reversi','elevator_jump','haken_no_santaclaus','himatubushi',
-  ].includes(slug)), incomplete:false});
+  assert.deepEqual(report, {
+    games: [...games.keys()].filter((slug) =>
+      [
+        'koroshine',
+        'suitekicatch',
+        'inubo',
+        'takkeu',
+        'songen_wo_kakeyouka',
+        'johba',
+        'liquid_reversi',
+        'elevator_jump',
+        'haken_no_santaclaus',
+        'himatubushi',
+      ].includes(slug),
+    ),
+    incomplete: false,
+  });
   assert(!JSON.stringify(report).includes('private'));
 });
 test('completed receipts, empty queues and retry clocks do not prompt a resend', async () => {
-  assert.deepEqual(await inspectQueues(receiptStore({
-    'koroshine:score-pending:v1:1': {state:'submitted'},
-    'inubo:v1:rankingOutbox': {a:{startAcked:true}, b:{startAcked:true,finish:{},finishAcked:true}},
-    'songen_wo_kakeyouka2_receipts_v2': [{status:'sent'}],
-    'songen_score_receipts_v1': {a:{status:'sent'}},
-    'kanijan:pending-result:v1:1': {status:'sent'},
-    'toremeshi:receipts:v1:1': {eligible:false},
-    'saisupi.pending-submissions.v1:1': {acknowledged:true},
-    'tomatooku:anonymous-start-batch:v1:1': {status:'confirmed'},
-    'takkeu.ranking.pending.v1.index.v2':['old'],
-    'tomatooku:anonymous-start-batch:v1:last-accepted-at': 5555,
-    'liquid-reversi:pending-start-retry:v2': 4444,
-    'faitofuraito.ranking-pending.v1': [],
-    'takkeu.guest-starts.v1': [],
-    'tsunawataru.v2.guest-used': true,
-    'secret-seat': {},
-  }), noDbs), {games:[], incomplete:false});
+  assert.deepEqual(
+    await inspectQueues(
+      receiptStore({
+        'koroshine:score-pending:v1:1': { state: 'submitted' },
+        'inubo:v1:rankingOutbox': {
+          a: { startAcked: true },
+          b: { startAcked: true, finish: {}, finishAcked: true },
+        },
+        songen_wo_kakeyouka2_receipts_v2: [{ status: 'sent' }],
+        songen_score_receipts_v1: { a: { status: 'sent' } },
+        'kanijan:pending-result:v1:1': { status: 'sent' },
+        'kanijan:pending-result:v1:2': { status: 'excluded' },
+        'toremeshi:receipts:v1:1': { eligible: false },
+        'saisupi.pending-submissions.v1:1': { acknowledged: true },
+        'tomatooku:anonymous-start-batch:v1:1': { status: 'confirmed' },
+        'takkeu.ranking.pending.v1.index.v2': ['old'],
+        'tomatooku:anonymous-start-batch:v1:last-accepted-at': 5555,
+        'liquid-reversi:pending-start-retry:v2': 4444,
+        'faitofuraito.ranking-pending.v1': [],
+        'takkeu.guest-starts.v1': [],
+        'tsunawataru.v2.guest-used': true,
+        'secret-seat': {},
+      }),
+      noDbs,
+    ),
+    { games: [], incomplete: false },
+  );
 });
 test('uncertain sources are never reported as clear, even for an unknown slug', async () => {
-  const rows = receiptStore({'chameleonjp-lab:play-start:v1:id': {slug:'../../private'}});
-  assert.deepEqual(await inspectQueues(rows,noDbs), {games:[],incomplete:true});
+  const rows = receiptStore({ 'chameleonjp-lab:play-start:v1:id': { slug: '../../private' } });
+  assert.deepEqual(await inspectQueues(rows, noDbs), { games: [], incomplete: true });
   assert((await inspectQueues(receiptStore({}), {})).incomplete);
-  assert((await inspectQueues({get length(){throw Error();}},noDbs)).incomplete);
-  assert((await inspectQueues(receiptStore({}), {databases:async()=>{throw Error();}})).incomplete);
+  assert(
+    (
+      await inspectQueues(
+        {
+          get length() {
+            throw Error();
+          },
+        },
+        noDbs,
+      )
+    ).incomplete,
+  );
+  assert(
+    (
+      await inspectQueues(receiptStore({}), {
+        databases: async () => {
+          throw Error();
+        },
+      })
+    ).incomplete,
+  );
+});
+
+test('each of the 26 reviewed games can surface an outstanding action on the original site', async () => {
+  const examples = {
+    haken_no_santaclaus: ['haken-no-santaclaus:v1:outbox/start/id'],
+    tsunawataru: ['tsunawataru.v1.queue.result.id'],
+    mojisu_mahou: ['mojisu-lab:v1:result:id'],
+    galaxy_shark: ['gs_ranking_result_v1:id'],
+    songen_wo_kakeyouka3: ['songen3_pending_room_exits', [{}]],
+    inubo: ['inubo:v1:rankingOutbox', { play: { startAcked: false } }],
+    takkeu: ['takkeu.ranking.pending.v1.awaiting-start.v1.entry.v2.id'],
+    faitofuraito: ['faitofuraito.ranking-pending.v1', [{}]],
+    songen_wo_kakeyouka2: ['songen_wo_kakeyouka2_receipts_v2', [{ status: 'pending' }]],
+    koroshine: ['koroshine:score-pending:v1:id'],
+    uchikaeru: ['uchikaeru:score-pending:v1:id'],
+    kanijan: ['kanijan:pending-result:v1:id'],
+    johba: ['johba_score_receipt_v1:id'],
+    hito_wo_yurusuna: ['hito_wo_yurusuna:receipts:v1:id'],
+    songen_wo_kakeyouka: ['songen_score_receipts_v1', { play: { status: 'pending' } }],
+    bekutoru: ['bekutoru:score-pending:v1:id'],
+    liquid_reversi: ['liquid-reversi:batch-start:v2:id'],
+    tomatooku: ['tomatooku:anonymous-start-batch:v1:id'],
+    ironarabe: ['ironarabe.guestPlay.v1.id'],
+    binkarabin: ['binkarabin:score-pending:v1:id'],
+    toremeshi: ['toremeshi:receipts:v1:id'],
+    sandoicchi: ['chameleonjp-lab:pre-client-start:v2:sandoicchi:id'],
+    kuma_no_fpsagashi: ['kuma_no_fpsagashi:result-receipt:v1:id'],
+    elevator_jump: ['elevator-jump:lab:batch:1:pending:finish:id'],
+    saisupi: ['saisupi.pending-submissions.v1:id'],
+    otoshidama_chinchiro: ['otoshidama.pending.receipts.v2.result.id'],
+  };
+  assert.equal(Object.keys(examples).length, 26);
+  for (const [slug, [key, value = { status: 'pending' }]] of Object.entries(examples)) {
+    const storage = receiptStore({ [key]: value });
+    assert.deepEqual(await inspectQueues(storage, noDbs), { games: [slug], incomplete: false }, slug);
+    assert.deepEqual(collect(storage).entries, [], slug);
+  }
+});
+test('a saved score alongside a matching acknowledgement stays quiet; missing receipts require review', async () => {
+  const run = { displayName: 'private-name', submissionId: 'id' };
+  const result = { 'saisupi.pending-result.v1': { run } };
+  const receipt = { 'saisupi.pending-submissions.v1:id': { run, acknowledged: true } };
+  assert.deepEqual(await inspectQueues(receiptStore({ ...result, ...receipt }), noDbs), {
+    games: [],
+    incomplete: false,
+  });
+  assert.deepEqual(await inspectQueues(receiptStore(result), noDbs), {
+    games: ['saisupi'],
+    incomplete: false,
+  });
+  assert.deepEqual(
+    await inspectQueues(
+      receiptStore({
+        'chameleonjp-lab:play-start:v1:id': { slug: 'elevator_jump_hard_ej6_lift5' },
+        'chameleonjp-lab:play-start-retained:v2:id2': { slug: 'elevator_jump_normal_ej6_lift5' },
+      }),
+      noDbs,
+    ),
+    { games: ['elevator_jump'], incomplete: false },
+  );
 });
