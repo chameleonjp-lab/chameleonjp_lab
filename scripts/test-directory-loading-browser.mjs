@@ -9,10 +9,86 @@ const { games } = JSON.parse(await readFile(new URL('../catalog/games.json', imp
 const liveRows = games.filter(game => ['iroate', 'liquid_reversi'].includes(game.game_slug));
 const mediaTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg' };
 
+async function verifyAdContent(browser, serve, scenario) {
+  const phone = scenario !== 'empty';
+  const page = await browser.newPage({
+    viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
+    isMobile: phone, hasTouch: phone
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let requests = 0;
+  await page.clock.install();
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
+    if (url.href === 'https://fixture.invalid/external') {
+      return route.fulfill({contentType: 'text/html', body: '<div id="external">Ad</div>'});
+    }
+    if (url.hostname !== 'adm.shinobi.jp') return serve(route);
+    requests++;
+    if (scenario === 'external') {
+      return route.fulfill({contentType: 'application/javascript',
+        body: `document.write('<iframe width="320" height="100" src="https://fixture.invalid/external"></iframe>')`});
+    }
+    // A successful response may be empty, or leave only nested frames and beacons.
+    const body = scenario === 'empty' ? '' : `
+      const child = document.createElement('iframe');
+      child.width = 320; child.height = 100;
+      document.body.append(child);
+      const doc = child.contentDocument;
+      doc.body.innerHTML = '<iframe width="320" height="100" style="border:0"></iframe>';
+      const target = doc.querySelector('iframe').contentDocument;
+      target.body.innerHTML = '<img width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">';
+      if (${scenario === 'pending'}) setTimeout(() => {
+        target.open();
+        target.write('<body>');
+        setTimeout(() => target.close(), 6000);
+      }, 6000);
+      if (${scenario === 'late'}) setTimeout(() => {
+        target.body.innerHTML = '<div id="late" style="width:320px;height:100px;background:teal">Ad</div>';
+      }, 6000);`;
+    return route.fulfill({contentType: 'application/javascript', body});
+  });
+  await page.goto(base.href);
+  const slot = page.locator('#supporterAd');
+  await slot.scrollIntoViewIfNeeded();
+  const outer = slot.locator('iframe').contentFrame();
+  await outer.frameLocator('iframe').locator('body').waitFor({state:'attached'});
+  await outer.locator('body').evaluate(async () => {
+    if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+  });
+  await page.clock.fastForward(7000);
+  assert.ok(await slot.isVisible());
+  await page.clock.fastForward(5000);
+  if (scenario === 'pending') {
+    assert.ok(await slot.isVisible());
+    await page.clock.fastForward(3000);
+    await outer.frameLocator('iframe').frameLocator('iframe').frameLocator('iframe').locator('body').evaluate(async () => {
+      if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+    });
+    await page.clock.fastForward(11000);
+  }
+  if (scenario === 'external') {
+    const ad = outer.frameLocator('iframe').frameLocator('iframe').locator('#external');
+    await ad.waitFor({ timeout: 3000 });
+  } else if (scenario === 'late') {
+    const ad = outer.frameLocator('iframe').frameLocator('iframe').frameLocator('iframe').locator('#late');
+    await ad.waitFor({ timeout: 3000 });
+  } else {
+    await slot.waitFor({state:'detached', timeout:3000});
+    await page.setViewportSize({width:874,height:402});
+  }
+  assert.equal(await page.locator('#supporterList a:visible').count(), 3);
+  assert.equal(requests, 1);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 async function verifySponsor(browser, serve, phone) {
   const [width, height, tag] = phone
-    ? [320, 100, 'f3e893bb219433ff7fdc3ae990f66694']
-    : [728, 90, '3ee6e57e9d86ee3109e3ea3a273e69b0'];
+    ? [320, 100, '2478af3c29f73284c44952d795f0af96']
+    : [728, 90, 'f0a4153772da8b08fd8afc796356afd5'];
   const page = await browser.newPage({
     viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
     isMobile: phone, hasTouch: phone
@@ -25,7 +101,11 @@ async function verifySponsor(browser, serve, phone) {
     if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
     if (url.href === 'https://fixture.invalid/creative.js') {
       return route.fulfill({ contentType: 'application/javascript',
-        body: `document.write('<div id="test-banner" style="width:${width}px;height:${height}px;background:teal"></div>')` });
+        body: `document.write('<img id="test-banner" src="https://fixture.invalid/banner.svg" alt="Test">')` });
+    }
+    if (url.href === 'https://fixture.invalid/banner.svg') {
+      return route.fulfill({contentType: 'image/svg+xml',
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`});
     }
     if (url.hostname !== 'adm.shinobi.jp') return serve(route);
     requests.push(url.href);
@@ -50,6 +130,10 @@ async function verifySponsor(browser, serve, phone) {
   const tagFrame = frame.contentFrame().frameLocator('iframe');
   const banner = tagFrame.frameLocator('iframe').locator('#test-banner');
   await banner.waitFor({ timeout: 5000 });
+  assert.deepEqual(await banner.evaluate(async img => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  }), [width, height]);
   assert.ok(await frame.evaluate(el => el.src.startsWith('data:text/html') && !el.hasAttribute('srcdoc')));
   assert.ok(await tagFrame.locator('body').evaluate(() => {
     const blocked = read => {
@@ -221,6 +305,8 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(errors, []);
     await verifySponsor(browser, serve, true);
     await verifySponsor(browser, serve, false);
+    await Promise.all(['empty', 'beacon', 'late', 'pending', 'external'].map(scenario => verifyAdContent(browser, serve, scenario)));
+    console.log(engine.name(), 'verified empty responses, nested empty frames, delayed and cross-origin sponsorship');
     console.log(engine.name(), 'verified isolated 320×100 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
   } finally {
