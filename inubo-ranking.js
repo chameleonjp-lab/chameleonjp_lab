@@ -25,6 +25,7 @@ const rows = element('rows');
 const retry = element('retry');
 document.documentElement.lang = language;
 document.title = t('イヌボー') + '｜' + t('詳細ランキング');
+if (globalThis.location?.origin === 'https://chameleonjp.com') game.href = '/inubo/';
 game.href += '?lang=' + language;
 document.getElementById('lab').href += '?lang=' + language;
 game.textContent = element('title').textContent = t('イヌボー');

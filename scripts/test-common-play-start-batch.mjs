@@ -13,12 +13,12 @@ const retry='chameleonjp-lab:play-start-legacy-retry:v2';
 const uuid=n=>'00000000-1111-4000-8000-'+String(n).padStart(12,'0');
 const startTime=Date.parse('2026-12-06T14:59:59Z');
 const yieldToBrowser=()=>new Promise(r=>setImmediate(r));
-function make({disk=new Map(),activation=false,clock={now:startTime},network=[],batch=[],online=true,lock={held:false},random=()=>0}={}) {
+function make({origin='https://chameleonjp-lab.github.io',disk=new Map(),activation=false,clock={now:startTime},network=[],batch=[],online=true,lock={held:false},random=()=>0}={}) {
   let n=500,jobs=0,mockTime=0,response=true,failImport=false,httpStatus=200,retryAfter="",storageFailed=false;
   class LocalDate extends Date{static now(){return clock.now;}}
   const listeners={};
   const storage={getItem:k=>disk.has(k)?disk.get(k):null,setItem:(k,v)=>{if(storageFailed)throw Error("storage unavailable");disk.set(k,String(v));},removeItem:k=>disk.delete(k),get length(){return disk.size;},key:n=>[...disk.keys()][n]??null};
-  const window={location:{origin:'https://chameleonjp-lab.github.io'},addEventListener:(t,h)=>listeners[t]=h,dispatchEvent(){}};
+  const window={location:{origin},addEventListener:(t,h)=>listeners[t]=h,dispatchEvent(){}};
   const state={window,document:{visibilityState:'visible',addEventListener:(t,h)=>listeners[t]=h},location:window.location,
     crypto:{randomUUID:()=>uuid(n++)}, Date:LocalDate, localStorage:storage, Math:Object.create(Math),
     clearTimeout(){},setTimeout(){return ++jobs;}, navigator:{onLine:online,locks:{request:async(_name,_o,cb)=>{
@@ -272,3 +272,16 @@ console.log('PASS: legacy 522 logged twice; 60s then 120s retry, no reopen/close
     "seconds and HTTP date headers should spread, without extending the existing one-hour bound");
   console.log('PASS: legacy Retry-After floors, bounded spread and same-ID recovery, no external network.');
 }
+
+for (const origin of ['https://chameleonjp-lab.github.io','https://chameleonjp.com',
+    'https://chameleonjp.com.invalid','https://www.chameleonjp.com','http://chameleonjp.com','https://chameleonjp.com:8443']){
+  const {start,disk,network,fire}=make({origin});
+  const id=uuid(986);
+  const allowed=origin==='https://chameleonjp-lab.github.io' || origin==='https://chameleonjp.com';
+  assert.equal(start('game',{id,startedAt:startTime}),allowed,origin);
+  if(allowed) fire('pagehide');
+  await yieldToBrowser();
+  assert.deepEqual(network,allowed?[{p_play_id:id,p_game_slug:'game'}]:[],origin);
+  if(!allowed) assert.equal(disk.size,0);
+}
+console.log('PASS: both public origins, no receipts or requests on other origins.');
