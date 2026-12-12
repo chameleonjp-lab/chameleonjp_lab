@@ -94,10 +94,16 @@ try {
    const p=await open();
    assert.equal(await p.evaluate(({slug,uuid,clock0})=>window.fixture.recordPlayStart.durable(slug,{id:uuid,startedAt:clock0,legacyOwned:true}),{slug,uuid,clock0}),true);
    await goOnline(p,clock0+60_000);
-   await p.waitForFunction(async()=>((await (await import('/play-start-backup.mjs')).readLegacyRetry())?.attempts??0)>0,{},{timeout:9000});
+   // Reservation and final failure can both expose attempts=1. Advance only
+   // after the aborted fetch is settled and the seeded backoff is committed.
+   const finalDue=clock0+60_000+65_000;
+   await p.waitForFunction(async due=>{
+    const retry=await (await import('/play-start-backup.mjs')).readLegacyRetry();
+    return retry?.attempts===1 && retry.due===due;
+   },finalDue,{timeout:9000});
    const {due}=await p.evaluate(async()=>(await import('/play-start-backup.mjs')).readLegacyRetry());
    assert.equal(calls.length,1);
-   assert.ok(due>clock0+60_000);
+   assert.equal(due,finalDue);
    const effectiveDue=stronger?due+20_000:due;
    if(stronger){
     const writer=await c.newPage();
