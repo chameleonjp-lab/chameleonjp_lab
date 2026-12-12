@@ -47,7 +47,9 @@ async function load(next) {
   retry.hidden = true;
   const timeout = setTimeout(() => request.abort(), 8000);
   try {
-    const data = await inuboBoard(next, 100, request.signal);
+    const data = document.querySelector('meta[name="lab-public-statistics"]')
+      ? (await (await import('./ranking-files.mjs?v=1')).special('inubo'))[next]
+      : await inuboBoard(next, 100, request.signal);
     if (pending !== request) return;
     const number = new Intl.NumberFormat(language);
     const seconds = new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

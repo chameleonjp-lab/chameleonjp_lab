@@ -1,3 +1,4 @@
+import {verifyDetail} from "./verify-detail-browser.mjs";
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -37,4 +38,5 @@ try{
   }
   assert.equal(requests,1);assert.equal(db,0);
   console.log('Both supplemented totals and two cards read one public file, without a database request.');
+  await verifyDetail(browser);
 }finally{await browser.close();}

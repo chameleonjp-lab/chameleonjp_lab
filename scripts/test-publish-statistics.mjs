@@ -18,63 +18,156 @@ test('publishes the public fields and fails before marking an incomplete build',
     const dir=await mkdtemp(join(tmpdir(),'published-lab-'));
     await writeFile(join(dir,'index.html'),'<head><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>const SUPABASE_URL = "https://mlpnjgezrnhdxsxolyzj.supabase.co"; const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fixture";');
     await writeFile(join(dir,'ranking.html'),'<head></head>');
+    await writeFile(join(dir,'inubo-ranking.html'),'<head></head>');
     return dir;
   }
   let reads=0;
-  const request=async url=>({ok:true,json:async()=>{reads++;return url.pathname.endsWith('lab_public_stats_v1') ? data : {game:{generated_at,tabs}};}});
+  const request=async url=>({ok:true,json:async()=>{reads++;if(url.pathname==='/rest/v1/games')return data.games;return url.pathname.endsWith('lab_public_stats_v1') ? data : {game:{generated_at,tabs}};}});
   const dir=await fixture();
   await publishStatistics(dir,request);
-  assert.equal(reads,2);
-  for(const file of ['boards/game.json','public-stats.json']) assert.doesNotMatch(await readFile(join(dir,file),'utf8'),/internal|private_field/);
+  assert.equal(reads,3);
+  for(const file of ['boards/game.json','public-stats.json','ranking-index.json']) assert.doesNotMatch(await readFile(join(dir,file),'utf8'),/internal|private_field/);
   assert.match(await readFile(join(dir,'ranking.html'),'utf8'),/lab-public-statistics/);
   assert.doesNotMatch(await readFile(join(dir,'index.html'),'utf8'),/cdn.jsdelivr.net/);
+  const incomplete=await fixture();
+  data.games.push({...data.games[0],game_slug:'missing'});
+  stats.missing=stats.game;
+  await assert.rejects(publishStatistics(incomplete,request),/Missing ranking for missing/);
+  assert.doesNotMatch(await readFile(join(incomplete,'ranking.html'),'utf8'),/lab-public-statistics/);
+  data.games.pop();
+  await assert.rejects(publishStatistics(await fixture(),async url=>url.pathname.endsWith('lab_common_board_exports_v1')
+    ? Response.json({game:{generated_at,tabs},missing:{generated_at,tabs}}) : request(url)),/Inactive ranking/);
   const bad=await fixture();
   tabs.best.more=true;
   await assert.rejects(publishStatistics(bad,request),/Invalid ranking size/);
   assert.doesNotMatch(await readFile(join(bad,'ranking.html'),'utf8'),/lab-public-statistics/);
 });
 
-test('recovers a public board from its first 503 without reloading or multiplying fallbacks', async () => {
-  const html = await readFile(new URL('../ranking.html', import.meta.url), 'utf8');
-  const start = html.indexOf('    const boardRequests = new Map();');
-  const stop = html.indexOf('    async function loadRankings(',start);
-  assert.ok(start >= 0 && stop > start);
-  let now = 0, staticReads = 0, rpcReads = 0;
-  const board = {generated_at:'2026-12-12T00:00:00Z',tabs:Object.fromEntries(['first','best','plays']
-    .map(tab=>[tab,{rows:[{origin:'static-'+tab}],more:false}]))};
-  const fetchBoard = async () => {
-    staticReads++;
-    return staticReads === 1 ? {ok:false,status:503} : {ok:true,json:async()=>board};
-  };
-  const client = {rpc:async (_name, options)=>{
-    rpcReads++;
-    return {data:[{origin:'fallback-'+options.p_tab}]};
-  }};
-  const loadPanel = new Function('fetch','Date','AbortSignal','publishedBoards','DETAIL_PAGE_SIZE','currentLoadToken',
-    'waitForSupabaseSetup','supabaseClient','isKeyUnset','readDetailRankingPage','window',
-    html.slice(start,stop)+'\nreturn loadRankingPanel;')(fetchBoard,{now:()=>now,parse:Date.parse},
-      {timeout(){}},true,500,1,async()=>client,client,false,async run=>run(),{setInterval(){}});
-  function fixture() {
-    const children=new Map();
-    function element(selector) {
-      if(!children.has(selector))children.set(selector,{hidden:true,disabled:false,textContent:'',addEventListener(){}});
-      return children.get(selector);
-    }
-    element('[data-ranking-pager]').querySelector=element;
-    return {parentElement:{querySelector:element},innerHTML:'',replaceChildren(){this.innerHTML='';}};
+import {firstPages,digest} from '../ranking-files.mjs';
+import {publicRows} from './publish-detail.mjs';
+import {logWindow} from './log-window.mjs';
+
+test('log investigations reject a missing time bound, a broad scan and unrecognized sources',()=>{
+  const source='edge_logs', start='2026-01-01T09:00:00+09:00',end='2026-01-01T09:05:00+09:00';
+  const q=logWindow(source,start,end);
+  assert.equal(q.iso_timestamp_start,'2026-01-01T00:00:00.000Z');
+  assert.equal(q.iso_timestamp_end,'2026-01-01T00:05:00.000Z');
+  for(const args of [[source,start],[source,end,start],[source,start,'2026-01-01T09:15:01+09:00'],
+    ['*',start,end],[source,start,end,Date.parse(start)],[source,start.slice(0,19),end]]) {
+    assert.throws(()=>logWindow(...args));
   }
-  const a=fixture(), b=fixture(), c=fixture();
-  const load = (el, tab) => loadPanel(el, {slug:'fixture'}, tab,rows=>rows[0].origin,{},1);
-  await load(a,'first');
-  assert.equal(a.innerHTML,'fallback-first');
-  now=4999;
-  await load(b,'best');
-  assert.equal(b.innerHTML,'fallback-best');
-  assert.equal(staticReads,1);
-  now=5000;
-  await Promise.all([load(a,'first'),load(c,'plays')]);
-  assert.equal(a.innerHTML,'static-first');
-  assert.equal(c.innerHTML,'static-plays');
-  assert.equal(staticReads,2);
-  assert.equal(rpcReads,2);
+});
+
+test('dedicated first pages exclude private fields and reject bad ranks, waves and cursors',()=>{
+  for (const spec of firstPages) {
+    const row=Object.fromEntries(spec.fields.map(k=>[k,1]));
+    Object.assign(row,{display_name:'public',has_more:false,losses:0,draws:0,length_meters:50,secret:'private'});
+    assert.equal(publicRows(spec,[row])[0].secret,undefined);
+    assert.throws(()=>publicRows(spec,[{...row,rank_no:0,rank:0}]));
+    if(spec.slug==='ikagetto') assert.throws(()=>publicRows(spec,[{...row,has_more:true}]));
+    if(spec.slug==='medjedshin_ha_mamotteru') assert.throws(()=>publicRows(spec,[{...row,wave:0}]));
+  }
+});
+
+test('one first-page read for concurrent tabs, retained on 503, invalid bytes or older release, recovered after retry',async t=>{
+  const path='boards/fixture.json', storage=new Map();
+  let now=Date.now(),calls=0,status=503;
+  const revision=async ms=>{
+    const generated_at=new Date(ms).toISOString();
+    const tabs={best:{rows:[{rank_no:1}],more:false}};
+    return {path,generated_at,tabs,sha256:await digest([path,generated_at,{generated_at,tabs}])};
+  };
+  let doc=await revision(now);
+  const original=doc.generated_at;
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(url,'./'+path);
+    calls++;
+    return Response.json(doc,{status});
+  });
+  globalThis.document={getElementById:()=>null};
+  globalThis.sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  t.after(()=>{delete globalThis.document; delete globalThis.sessionStorage;});
+  const {board}=await import('../ranking-files.mjs?cache-test');
+  await assert.rejects(board('fixture'));
+  status=200;
+  await Promise.all([board('fixture'),board('fixture'),board('fixture')]);
+  assert.equal(calls,2);
+  now+=120000;
+  status=503;
+  const reload=(await import('../ranking-files.mjs?reload-test')).board;
+  assert.equal((await reload('fixture')).generated_at,original);
+  status=200;
+  now+=5001;
+  doc={...doc,tabs:{}};
+  assert.ok((await reload('fixture')).tabs.best);
+  now+=5001;
+  doc=await revision(now-200000);
+  assert.equal((await reload('fixture')).generated_at,original);
+  now+=5001;
+  doc=await revision(now);
+  assert.equal((await reload('fixture')).generated_at,doc.generated_at);
+  now+=7*3600000;
+  status=503;
+  await assert.rejects(reload('fixture'));
+  status=200;
+  doc=await revision(now);
+  await reload('fixture');
+  now+=120000;
+  status=429;
+  assert.equal((await reload('fixture')).generated_at,doc.generated_at);
+  now+=5001;
+  status=404;
+  await assert.rejects(reload('fixture'),{withdrawn:true});
+  assert.equal(storage.size,0);
+  status=503;
+  await assert.rejects(reload('fixture'));
+});
+
+test('an older successful Pages response is labeled without the short retry interval', async () => {
+  const source=await readFile(new URL('../ranking-files.mjs',import.meta.url),'utf8');
+  const base=Date.parse('2026-12-12T00:00:00Z'), hour=3600000;
+  let now=base, calls=0, status=200;
+  let generated_at=new Date(base-8*hour).toISOString();
+  const banner={hidden:true,textContent:''};
+  const document={documentElement:{lang:'en'},getElementById:()=>banner};
+  const saved=new Map();
+  const store={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
+  class Clock extends Date { static now(){return now;} }
+  const fetch=async()=>{
+    calls++;
+    const path='ranking-index.json', data={stats:{}};
+    return {ok:status===200,status,json:async()=>({path,data,generated_at,sha256:await digest([path,generated_at,data])})};
+  };
+  const read=new Function('document','sessionStorage','Date','fetch',
+    source.replaceAll(/^export /gm,'')+'\nreturn directory;')(document,store,Clock,fetch);
+  await read();
+  assert.equal(banner.hidden,false,'an old 200 in a fresh tab must be labeled');
+  assert.ok(banner.textContent.includes(new Date(generated_at).toLocaleString('en')));
+  now+=5000;
+  await read();
+  assert.equal(calls,1,'old 200 retains the normal interval');
+  now+=110000;
+  generated_at=new Date(now).toISOString();
+  await read();
+  assert.equal(banner.hidden,true);
+  now+=8*hour;
+  await read();
+  assert.equal(banner.hidden,false,'an open tab must label its published snapshot once aged');
+  now+=110000;
+  generated_at=new Date(now-5*hour).toISOString();
+  await read();
+  status=503;
+  now+=110000;
+  await read();
+  assert.equal(banner.hidden,false,'a 503 still allows a saved copy within six hours');
+  const retries=calls;
+  status=404;
+  now+=5000;
+  await assert.rejects(()=>read(),/no longer available/);
+  assert.equal(calls,retries+1,'503 still uses the short interval');
+  assert.equal(banner.hidden,true);
+  assert.equal(saved.size,0);
+  status=503;
+  await assert.rejects(()=>read(),/unavailable/,'a withdrawn snapshot must not be restored');
 });
