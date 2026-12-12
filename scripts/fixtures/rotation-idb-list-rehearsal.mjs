@@ -31,7 +31,9 @@ export async function reserveRotationGroup(transaction,{candidates,now,token}) {
       expected.push({id:row.id,slug:row.slug,mode:row.mode,time:row.time,batch:false});
     }
     if(!expected.length||now-expected[0].time<60_000)return {status:'empty'};
-    const lease={id:leaseKey,token,startedAt:now,due:now+60_000,expected,attempts:previous?.attempts??0};
+    const retryAttempts=previous?.attempts;
+    const attempts=Number.isInteger(retryAttempts)&&retryAttempts>=0&&retryAttempts<=8?retryAttempts:0;
+    const lease={id:leaseKey,token,startedAt:now,due:now+60_000,expected,attempts};
     await store.put(lease);
     return {status:'reserved',lease,ids:expected.map(x=>x.id)};
   });

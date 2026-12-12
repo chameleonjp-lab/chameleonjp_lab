@@ -87,6 +87,26 @@ test('keep retry history when an acknowledgement names a replaced receipt',async
  assert.deepEqual(db.get(original.id),replacement);
 });
 
+test('malformed or excessive legacy retry counters cannot shorten or jam later scheduling',async()=>{
+ for(const attempts of ['4',-1,Infinity,9,3.5]){
+  const original=row(1), db=journal([original,{id:'legacy-retry',due:now,startedAt:now-60_000,attempts}]);
+  const c=await reserveRotationGroup(db.transaction,options([original],'group'));
+  assert.equal(c.lease.attempts,0);
+  assert.equal((await settleRotationGroup(db.transaction,{lease:c.lease,acknowledged:[],due:now+90_000})).status,'settled');
+  assert.equal(db.get('legacy-retry').attempts,0);
+  assert.equal(db.get('legacy-retry').due,now+90_000);
+  assert.deepEqual(db.get(original.id),original);
+ }
+});
+
+test('retry history resets on real partial progress, but not for the remaining record',async()=>{
+ const all=[row(1),row(2)],db=journal([...all,{id:'legacy-retry',due:now,startedAt:now-60_000,attempts:4}]);
+ const c=await reserveRotationGroup(db.transaction,options(all,'group'));
+ assert.deepEqual((await settleRotationGroup(db.transaction,{lease:c.lease,acknowledged:[all[0].id],due:now+60_000})).deleted,[all[0].id]);
+ assert.equal(db.get('legacy-retry').attempts,0);
+ assert.deepEqual(db.get(all[1].id),all[1]);
+});
+
 test('maximum batch size is sixteen and early page close cannot send',async()=>{
  const items=Array.from({length:20},(_,n)=>row(n+1)),db=journal(items);
  assert.equal((await reserveRotationGroup(db.transaction,options(items,'early',older+50_000))).status,'empty');
