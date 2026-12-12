@@ -1,0 +1,143 @@
+// Use in-memory origins only. No external requests or real player data.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium, webkit } from 'playwright';
+import { source, target, records, decode, limit } from './records.mjs';
+import { seed } from './fixtures.mjs';
+
+const path = '/chameleonjp_lab/records/';
+const files = new Map([
+  ['index.html', 'text/html'],
+  ['records.mjs', 'text/javascript'],
+  ['page.mjs', 'text/javascript'],
+  ['style.css', 'text/css'],
+]);
+const narrow = { width: 402, height: 700 };
+const wide = { width: 874, height: 402 };
+const read = (page) => page.evaluate(() => ({ ...localStorage }));
+const fill = (page, data) =>
+  page.evaluate((rows) => {
+    for (const [k, v] of Object.entries(rows)) localStorage.setItem(k, v);
+  }, data);
+async function fit(page) {
+  for (const viewport of [wide, narrow]) {
+    await page.setViewportSize(viewport);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert(await page.locator('#action').evaluate((b) => b.getBoundingClientRect().height >= 44));
+  }
+}
+
+async function verify(engine) {
+  const browser = await engine.launch(
+    engine === chromium && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+  );
+  try {
+    const context = await browser.newContext({
+      viewport: narrow,
+      hasTouch: true,
+      locale: 'ja-JP',
+      acceptDownloads: true,
+      serviceWorkers: 'block',
+    });
+    const errors = [],
+      others = [];
+    const lookalike = target + '.example';
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const name = url.pathname.slice(path.length) || 'index.html';
+      if (
+        request.method() !== 'GET' ||
+        ![source, target, lookalike].includes(url.origin) ||
+        !url.pathname.startsWith(path) ||
+        !files.has(name) ||
+        url.search
+      ) {
+        others.push(request.method() + ' ' + url.pathname);
+        return route.abort();
+      }
+      return route.fulfill({
+        body: await readFile(new URL(name, import.meta.url)),
+        contentType: files.get(name) + ';charset=utf-8',
+      });
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.setDefaultTimeout(6000);
+    await page.goto(lookalike + path);
+    assert(await page.locator('#panel').isHidden());
+    await page.goto(source + path);
+    await fill(page, seed);
+    assert(await page.locator('#upload').isHidden());
+    await page.locator('#scan').tap();
+    const inputs = page.locator('#items input');
+    const action = page.locator('#action');
+    assert.equal(await inputs.count(), records.length);
+    assert(await action.isDisabled());
+    await fit(page);
+    const download = async () => {
+      const result = page.waitForEvent('download');
+      await action.tap();
+      return readFile(await (await result).path());
+    };
+    await inputs.first().check();
+    assert.equal(decode((await download()).toString()).length, 1);
+    await inputs.evaluateAll((nodes) => nodes.filter((n) => !n.checked).forEach((n) => n.click()));
+    const file = await download();
+    assert.equal(decode(file.toString()).length, records.length);
+    assert(!file.toString().includes('private-'));
+    assert.deepEqual(await read(page), seed);
+    await page.goto(target + path);
+    assert(await page.locator('#scan').isHidden());
+    assert.deepEqual(await read(page), {});
+    const upload = (buffer) =>
+      page.locator('#file').setInputFiles({ name: 'test.json', mimeType: 'application/json', buffer });
+    for (const bad of [Buffer.from('{"format":"unknown"}'), Buffer.alloc(limit + 1), Buffer.from([0xff])]) {
+      await upload(bad);
+      await page.getByText(/読み込めません/).waitFor();
+      assert(await action.isDisabled());
+      assert.deepEqual(await read(page), {});
+    }
+    await upload(file);
+    await inputs.first().waitFor();
+    await inputs.first().check();
+    await upload(Buffer.from('bad'));
+    await page.getByText(/読み込めません/).waitFor();
+    assert(await action.isDisabled());
+    const existing = { maron_hikou_best_score: '999', unrelated: 'keep' };
+    await fill(page, existing);
+    await upload(file);
+    await inputs.first().waitFor();
+    assert.deepEqual(await read(page), existing);
+    assert.equal(await page.locator('#items input:disabled').count(), 1);
+    await fit(page);
+    await inputs.evaluateAll((nodes) => nodes.forEach((n) => n.click()));
+    const between = { iroAteBestTime: 'recent' };
+    await fill(page, between);
+    await action.tap();
+    assert((await page.locator('#message').textContent()).includes(records.length - 2 + '件の復元'));
+    const saved = await read(page);
+    assert.equal(saved.iroAteBestTime, between.iroAteBestTime);
+    assert.equal(saved.maron_hikou_best_score, '999');
+    assert.equal(saved.unrelated, 'keep');
+    assert.equal(Object.keys(saved).length, records.length + 1);
+    assert(!JSON.stringify(saved).includes('private-'));
+    await page.reload();
+    await upload(file);
+    await inputs.first().waitFor();
+    assert.equal(await page.locator('#items input:enabled').count(), 0);
+    assert(await action.isDisabled());
+    assert.deepEqual(await read(page), saved);
+    await page.goto(source + path);
+    assert.deepEqual(await read(page), seed);
+    assert.deepEqual(others, []);
+    assert.deepEqual(errors, []);
+    console.log(
+      engine.name(),
+      'file export, import, existing records, stale preview and both viewports passed',
+    );
+  } finally {
+    await browser.close();
+  }
+}
+for (const engine of [chromium, webkit]) await verify(engine);

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>記録の引き継ぎ｜カメレオンJPの実験場</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./page.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header><strong>カメレオンJPの実験場</strong><span>動作確認用</span></header>
+      <h1>記録の引き継ぎ</h1>
+      <p id="guide">このページではまだ記録を扱えません。</p>
+      <div id="panel" hidden>
+        <p class="notice">
+          対象は一部のゲームの進み具合と自己ベストです。名前、途中のプレイ、未送信の記録、対戦やログインの情報は含みません。
+        </p>
+        <button id="scan" hidden>この端末の記録を確認</button>
+        <label id="upload" hidden
+          >自分で保存したファイルを選択
+          <input type="file" id="file" accept=".json,application/json" />
+        </label>
+        <p id="message" role="status"></p>
+        <section id="preview" hidden>
+          <h2>引き継ぐ記録を選択</h2>
+          <p id="note"></p>
+          <div id="items"></div>
+          <footer>
+            <button id="action" disabled>選択してください</button>
+          </footer>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
