@@ -218,7 +218,7 @@ test('static directory follows active modes, moved URLs and escaped catalog text
   assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 3);
   assert.match(html, /A &amp; B/);
   assert.match(html, /&lt;example&gt;/);
-  assert.match(html, /href="https:\/\/chameleonjp-lab.github.io\/toraniyasashiku\/"/);
+  assert.match(html, /href="\/toraniyasashiku\/"/);
   assert.match(html, /href="\/chameleonjp_lab\/ranking.html\?game=sabasaba"/);
   assert.doesNotMatch(html, /hidden_game|songen_wo_kakeyouka3|missing_url/);
   assert.equal(html, renderGuide(html, index, rows));
@@ -236,8 +236,8 @@ test('Spellweaver keeps its linked artwork when the published directory is regen
   const entry = html => html.match(/<h3 id="title-mojisu_mahou">[^]*?<\/li>/)?.[0];
   const card = entry(renderGuide(guide, index, [game]));
   assert.equal(card, entry(guide));
-  assert.ok(card.includes(`href="${game.game_url}"`));
-  assert.ok(card.includes(`src="${game.game_url}assets/share-mage.jpg"`));
+  assert.ok(card.includes(`href="${new URL(game.game_url).pathname}"`));
+  assert.ok(card.includes(`src="${new URL(game.game_url).pathname}assets/share-mage.jpg"`));
   assert.ok(card.includes('ranking.html?game=mojisu_mahou'));
   assert.equal(entry(renderGuide(guide, index, [{ ...game, is_active: false }])), undefined);
 });
@@ -283,8 +283,8 @@ test('published Santa links to the game and ranking and shows its SNS cover in b
   assert.ok(index.includes(`["${slug}/", "${cover}"]`));
   for (const html of [guide, renderGuide(guide, index, [row])]) {
     const card = html.match(/<h3 id="title-haken_no_santaclaus">[^]*?<\/li>/)[0];
-    assert.ok(card.includes(`href="${row.game_url}"`));
-    assert.ok(card.includes(`src="${row.game_url}${cover}"`));
+    assert.ok(card.includes(`href="${new URL(row.game_url).pathname}"`));
+    assert.ok(card.includes(`src="${new URL(row.game_url).pathname}${cover}"`));
     assert.ok(card.includes('ranking.html?game=' + slug));
   }
 });
@@ -313,8 +313,8 @@ test('Liquid Reversi lists one game with its share image and play count', async 
   assert.ok(index.includes('["' + slug + '/", "' + image + '"]'));
   for (const html of [guide, renderGuide(guide, index, games), renderGuide(guide, index, legacyRows)]) {
     const card = html.match(/<h3 id="title-liquid_reversi">[^]*?<\/li>/)[0];
-    assert.ok(card.includes('href="' + row.game_url + '"'));
-    assert.ok(card.includes('src="' + row.game_url + image + '"'));
+    assert.ok(card.includes('href="' + new URL(row.game_url).pathname + '"'));
+    assert.ok(card.includes('src="' + new URL(row.game_url).pathname + image + '"'));
     assert.ok(card.includes('>リキッドリバーシ</span>'));
     assert.ok(!card.includes('ranking.html'));
   }
@@ -349,6 +349,21 @@ test('curated guide descriptions cover published cards outside the git catalog s
   for (const row of rows) {
     assert.notEqual(description(guide,row.game_slug),row.description,row.game_slug);
     assert.equal(description(result,row.game_slug),description(guide,row.game_slug),row.game_slug);
-    assert.ok(result.includes('href="'+row.game_url+'"'));
+    assert.ok(result.includes('href="'+new URL(row.game_url).pathname+'"'));
+  }
+});
+
+test('the static directory keeps local paths and never recasts other hosts as local games', async () => {
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = name => readFile(new URL('../' + name, import.meta.url), 'utf8');
+  const [guide, index] = await Promise.all(['games.html', 'index.html'].map(source));
+  for (const [input, expected] of [
+    ['https://chameleonjp.com/sample/?mode=1#go', '/sample/?mode=1#go'],
+    ['https://chameleonjp-lab.github.io/sample/', '/sample/'],
+    ['https://chameleonjp.com.invalid/sample/', 'https://chameleonjp.com.invalid/sample/'],
+    ['https://chameleonjp.com//other.invalid/', 'https://chameleonjp.com//other.invalid/']
+  ]) {
+    const html = renderGuide(guide, index, [{game_url: input, game_slug: 'sample', is_active: true, title: 'Test'}]);
+    assert.equal(html.match(/id="title-sample"><a itemprop="url" href="([^"]+)"/)?.[1], expected);
   }
 });

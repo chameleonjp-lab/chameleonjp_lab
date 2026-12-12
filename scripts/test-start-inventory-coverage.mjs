@@ -10,7 +10,8 @@ test('every public catalog title maps to a repository and each archived counting
   read('games.html'),read('catalog/games.json'),
   read('docs/chameleonjp-lab/27_start_batch_title_inventory.md')
  ]);
- const visible=[...html.matchAll(/<h3 id="title-([^"]+)"><a[^>]+href="https:\/\/chameleonjp-lab\.github\.io\/([^"/]+)\/"/g)];
+ const visible=[...html.matchAll(/<h3 id="title-([^"]+)"><a[^>]+href="\/([a-zA-Z0-9_-]+)\/"/g)];
+ assert.equal(visible.length,(html.match(/<h3 id="title-/g)||[]).length,'every game heading has a local path');
  assert.ok(visible.length>0,'catalog headings and repository URLs must remain parseable');
  assert.equal(new Set(visible.map(m=>m[1])).size,visible.length);
  const list=inventory.split('\n').flatMap(line=>{
@@ -122,7 +123,7 @@ function verifyFollowup(data, catalog, visible){
  });
  assert.deepEqual(visibleEvidence,wantRows,'visible evidence mismatch');
 }
-const scopeFrom=html=>new Set([...html.matchAll(/<h3 id="title-[^"]+"><a[^>]+href="https:\/\/chameleonjp-lab\.github\.io\/([^"/]+)\/"/g)].map(m=>m[1]));
+const scopeFrom=html=>new Set([...html.matchAll(/<h3 id="title-[^"]+"><a[^>]+href="\/([a-zA-Z0-9_-]+)\/"/g)].map(m=>m[1]));
 test('followup pins open PR checks to the correct source without certifying deployment',async()=>{
  const [raw,html,visible]=await Promise.all([read(followup),read('games.html'),read(followup.replace(/\.json$/,'.md'))]);
  verifyFollowup(JSON.parse(raw),scopeFrom(html),visible);
