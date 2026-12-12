@@ -44,7 +44,7 @@ try{
    const openTab=async(dbName='isolated-rotation-rehearsal')=>{
     const page=await c.newPage();await page.goto(root);
     await page.evaluate(async dbName=>{
-     const {reserveRotationGroup,settleRotationGroup}=await import('/fixture.mjs');
+     const {reserveRotationGroup,settleRotationGroup,promoteUnleasedRotationRow}=await import('/fixture.mjs');
      const ask=request=>new Promise((resolve,reject)=>{
       request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
      });
@@ -60,7 +60,13 @@ try{
       });
       return (await Promise.all([r,done]))[0];
      };
-     window.queue={reserve:x=>reserveRotationGroup(tx,x),settle:x=>settleRotationGroup(tx,x),
+     window.queue={promote:(row,now,mode)=>promoteUnleasedRotationRow(tx,{row,now,copyAndVerify:saved=>{
+       if(mode==='quota')return false;
+       const key='fixture-primary:'+saved.id;
+       localStorage.setItem(key,JSON.stringify(saved));
+       return localStorage.getItem(key)===JSON.stringify(saved);
+      }}),
+      reserve:x=>reserveRotationGroup(tx,x),settle:x=>settleRotationGroup(tx,x),
       settleWithWriteFailure:(input,failOn)=>settleRotationGroup(work=>tx(s=>work({...s,delete:async id=>{
        if(id===failOn)throw Error('fixture rejects the second deletion');
        return s.delete(id);
@@ -123,6 +129,24 @@ try{
    assert.equal((await claim(now+59_999)).status,'cooldown');
    const handover=await claim(now+60_000), due=now+180_000;
    assert.deepEqual(handover.ids,seventeen.slice(0,16).map(row=>row.id));
+   // Restored LocalStorage must not divert an ID out of an active group.
+   const promoted=newTab.evaluate(async({rows,now})=>{
+    const outcomes=[];
+    outcomes.push(await queue.promote(rows[1],now,'ok'));
+    outcomes.push(await queue.promote(rows[16],now,'quota'));
+    outcomes.push(await queue.promote(rows[16],now,'ok'));
+    const persisted=JSON.parse(localStorage.getItem('fixture-primary:'+rows[16].id));
+    const owned=localStorage.getItem('fixture-primary:'+rows[1].id);
+    const after=await queue.read([rows[1].id,rows[16].id]);
+    return {outcomes,persisted,owned,after};
+   },{rows:seventeen,now:now+60_001});
+   assert.deepEqual(await promoted,{outcomes:['leased','retained','promoted'],
+     persisted:seventeen[16],owned:null,after:[seventeen[1],null]});
+   // Restore the unreserved test row to retain the existing old/new retry scenario.
+   await newTab.evaluate(async row=>{
+    await queue.put([row]);localStorage.removeItem('fixture-primary:'+row.id);
+   },seventeen[16]);
+   console.log(engine.name()+': restoring LocalStorage preserves ownership of leased IDs; quota refusal retains unleased IDs.');
    await oldTab.evaluate(now=>legacy.finishLegacyRetry(inFlight,now+80_000,0),now);
    const refused=await newTab.evaluate(x=>queue.settle(x),{lease:handover.lease,acknowledged:[],due});
    assert.deepEqual(refused,{status:'settled',deleted:[],unremoved:16});
