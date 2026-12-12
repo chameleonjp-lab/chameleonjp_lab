@@ -10,6 +10,21 @@ const server=createServer((request,response)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const root='http://127.0.0.1:'+server.address().port+'/';
+const retryServer=createServer((request,response)=>{
+ const exposed=request.url==='/exposed';
+ if(!exposed&&request.url!=='/hidden')return response.writeHead(404).end();
+ const headers={'access-control-allow-origin':new URL(root).origin,'access-control-allow-methods':'POST, OPTIONS',
+  'access-control-allow-headers':'apikey, content-type'};
+ if(request.method==='OPTIONS')return response.writeHead(204,headers).end();
+ if(request.method!=='POST')return response.writeHead(405).end();
+ if(exposed)headers['access-control-expose-headers']='retry-after';
+ request.resume();response.writeHead(429,{...headers,'retry-after':'120','content-type':'application/json'}).end('{}');
+});
+const source=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
+const backoff=source.slice(source.indexOf('function backoff('),source.indexOf('function canSendLegacy('));
+assert.ok(backoff.includes('function legacyRetryDelay('));
+await new Promise(resolve=>retryServer.listen(0,'127.0.0.1',resolve));
+const retryRoot='http://127.0.0.1:'+retryServer.address().port+'/';
 const start=Date.parse('2026-12-09T14:59:59Z'),now=start+60_100;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const rows=[1,2,3].map(n=>({id:id(n),slug:'rotation_reversi',mode:'default',time:start+n,batch:false}));
@@ -21,7 +36,7 @@ try{
    const requests=[];
    await c.route('**/*',route=>{
     const url=route.request().url();
-    if(url===root||url===root+'fixture.mjs')return route.continue();
+    if(url===root||url===root+'fixture.mjs'||url===retryRoot+'hidden'||url===retryRoot+'exposed')return route.continue();
     requests.push(url);return route.abort();
    });
    const openTab=async()=>{
@@ -63,8 +78,20 @@ try{
    const reopened=await openTab();
    assert.deepEqual(await reopened.evaluate(ids=>queue.read(ids),[id(1),id(2),id(3),id(4)]),[null,null,rows[2],arrived]);
    assert.equal((await reopened.evaluate(x=>queue.settle(x),payload)).status,'stale');
+   const retry=await reopened.evaluate(async({retryRoot,backoff})=>{
+    const delayFor=new Function('minute','Math',backoff+';return legacyRetryDelay;')(60_000,{...Math,min:Math.min, floor:Math.floor,random:()=>0.5});
+    const results=[];
+    for(const route of ['hidden','exposed']){
+     const response=await fetch(retryRoot+route,{method:'POST',headers:{'content-type':'application/json',apikey:'fixture'},body:'{}'});
+     const value=response.headers.get('retry-after');
+     results.push({status:response.status,value,ms:delayFor(1,Number(value??0))});
+    }
+    return results;
+   },{retryRoot,backoff});
+   assert.deepEqual(retry,[{status:429,value:null,ms:65_000},{status:429,value:'120',ms:125_000}]);
    assert.deepEqual(requests,[]);
+   console.log(engine.name()+': loopback cross-origin Retry-After exposed vs hidden: 125000/65000 ms.');
    console.log(engine.name()+': two tabs share a single native IndexedDB reservation; partial ACK and reopen preserve the other IDs.');
   } finally {await browser.close();}
  }
-}finally{await new Promise(resolve=>server.close(resolve));}
+}finally{await Promise.all([server,retryServer].map(s=>new Promise(resolve=>s.close(resolve))));}
