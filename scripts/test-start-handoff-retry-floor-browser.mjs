@@ -63,7 +63,7 @@ try {
     if(u.origin!==origin){unexpected.push(u.origin);return r.abort();}
     if(u.pathname==='/fixture.html')return r.fulfill({contentType:'text/html',body:
       u.searchParams.has('writer')?'<title>Isolated retry writer</title>':
-       '<script type="module">import {recordPlayStart,fixtureRecover} from "/play-start.js";window.fixture={recordPlayStart,fixtureRecover};</script>'});
+       '<script type="module">import {recordPlayStart,fixtureRecover,fixtureIdle} from "/play-start.js";window.fixture={recordPlayStart,fixtureRecover,fixtureIdle};</script>'});
     if(u.pathname==='/play-start.js'){
      let src=guarded?source.replace(retryRestore,candidateRestore).replace(marker,guard+'\n'+marker):source;
      if(emptyJournal&&guarded){
@@ -71,8 +71,11 @@ try {
       assert.equal(src.split(candidateBlock).length,2);
       src=src.replace(candidateBlock,'').replace(emptyReturn,candidateBlock+'\n'+emptyReturn);
      }
-     if(stronger)src=src.replace(readAnchor,readAnchor+'\n    await window.floorWriteBarrier?.();');
-     return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\n'});
+     if(stronger)src=src.replace(readAnchor,readAnchor+`
+    if(window.pauseRetryRestore){
+      await new Promise(resolve=>{window.releaseRetryRestore=resolve;});
+    }`);
+     return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\nexport const fixtureIdle=()=>!legacyBusy&&!shadowBusy;\n'});
     }
     if(u.pathname==='/play-start-backup.mjs')return r.fulfill({contentType:'text/javascript',body:journal});
     if(u.pathname==='/fixture/lab_record_play_start_list_v1'&&req.method()==='POST'){
@@ -152,29 +155,48 @@ try {
     const retry=await (await import('/play-start-backup.mjs')).readLegacyRetry();
     return retry?.attempts===1 && retry.due===due;
    },finalDue),'IndexedDB must commit the final retry deadline');
+   // The transaction may commit before the sender has finished updating its
+   // cached deadline and unwound. No older response handler may still write.
+   await p.evaluate(()=>{window.network=false;});
+   await until(()=>p.evaluate(()=>window.fixture.fixtureIdle()),'sender and background recovery must settle');
    const {due}=await p.evaluate(async()=>(await import('/play-start-backup.mjs')).readLegacyRetry());
    assert.equal(calls.length,1);
    assert.equal(due,finalDue);
    const effectiveDue=stronger?due+20_000:due;
    if(stronger){
     const writer=await c.newPage();
-     await writer.goto(origin+'/fixture.html?reopen=1&writer=1');
-    let written=false;
-    await p.exposeFunction('floorWriteBarrier',async()=>{
-     if(written)return;
-     written=true;
-     await writer.evaluate(({retryKey,effectiveDue})=>{
-      localStorage.setItem(retryKey,JSON.stringify({due:effectiveDue,attempts:4}));
-     },{retryKey,effectiveDue});
+    await writer.goto(origin+'/fixture.html?reopen=1&writer=1');
+    // Drive the two tabs with separate evaluations. The recovering tab pauses
+    // after reading IndexedDB and resumes only when its own storage view
+    // observes the competing write (not merely when the writer returns).
+    await p.evaluate(()=>{
+     window.network=false;window.denyAll=false;
+     window.pauseRetryRestore=true;
+     window.fixtureTransfer=window.fixture.fixtureRecover();
+    });
+    await until(()=>p.evaluate(()=>typeof window.releaseRetryRestore==='function'),'release barrier must be reached');
+    await writer.evaluate(({retryKey,effectiveDue})=>{
+     localStorage.setItem(retryKey,JSON.stringify({due:effectiveDue,attempts:4}));
+    },{retryKey,effectiveDue});
+    await until(()=>p.evaluate(({retryKey,effectiveDue})=>{
+     const state=JSON.parse(localStorage.getItem(retryKey)||'null');
+     return state?.due===effectiveDue&&state.attempts===4;
+    },{retryKey,effectiveDue}),'recovering tab must observe the competing write');
+    await p.evaluate(async()=>{
+     window.pauseRetryRestore=false;
+     window.releaseRetryRestore();
+     await window.fixtureTransfer;
     });
    }
-   const transfer=await p.evaluate(async({retained,retryKey})=>{
-    window.network=false;window.denyAll=false;
-    await window.fixture.fixtureRecover();
+   const transfer=await p.evaluate(async({retained,retryKey,stronger})=>{
+    if(!stronger){
+      window.network=false;window.denyAll=false;
+      await window.fixture.fixtureRecover();
+    }
     const retry=JSON.parse(localStorage.getItem(retryKey)||'null');
      return {floor:retry?.due??null,attempts:retry?.attempts??null,
      primary:!!localStorage.getItem(retained),rows:(await (await import('/play-start-backup.mjs')).listFallback()).length};
-   },{retained,retryKey});
+   },{retained,retryKey,stronger});
    assert.deepEqual(transfer,{floor:guarded&&!denyRetry?effectiveDue:null,attempts:guarded&&!denyRetry?(stronger?4:1):null,primary:!(guarded&&denyRetry),rows:guarded&&denyRetry?1:0});
    await p.close();
    const reopened=await open(true);
