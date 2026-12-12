@@ -6,10 +6,12 @@ const source=await readFile(new URL('../play-start-backup.mjs',import.meta.url),
 const name='reserveLegacyRetry(row, now, due)';
 const guard='if(!matches(entry,row))return {gone:true};';
 const parked='Number.isSafeInteger(entry.retryNotBefore)';
-for(const anchor of [name,guard,parked])assert.equal(source.split(anchor).length,2);
-const candidate=source.replace(name,'reserveLegacyRetry(row, now, due, verifiedPrimary=false)')
- .replace(guard,'if(!matches(entry,row)&&(!verifiedPrimary||entry))return {gone:true};')
- .replace(parked,'Number.isSafeInteger(entry?.retryNotBefore)');
+const claimLine='  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};';
+for(const anchor of [name,guard,parked,claimLine])assert.equal(source.split(anchor).length,2);
+const candidate=source.replace(name,'reserveLegacyRetry(row, now, due, verifyPrimary=null)')
+ .replace(guard,'if(!matches(entry,row)&&(!verifyPrimary||entry))return {gone:true};')
+ .replace(parked,'Number.isSafeInteger(entry?.retryNotBefore)')
+ .replace(claimLine,'  if(!entry&&!verifyPrimary())return {gone:true};\n'+claimLine);
 // All routes are local Playwright fulfillments, no production request.
 const origin='http://localhost:32093',slug='rotation_reversi',mode='default';
 const retained='chameleonjp-lab:play-start-retained:v2:';
@@ -46,10 +48,12 @@ try{
  assert.equal(baseline.gone,true,'current journal gate must stay strict without explicit primary evidence');
  const book=(page,now,due,verify=true)=>page.evaluate(async ({retained,row,now,due,verify})=>{
   const m=await import('/candidate.mjs');
-  const primary=JSON.parse(localStorage.getItem(retained+row.id)||'null');
-  const matches=verify&&primary?.id===row.id&&primary?.slug===row.slug&&
+  const stillExact=()=>{
+   const primary=JSON.parse(localStorage.getItem(retained+row.id)||'null');
+   return primary?.id===row.id&&primary?.slug===row.slug&&
     primary?.mode===row.mode&&primary?.time===row.time&&primary?.batch===false;
-  return m.reserveLegacyRetry(row,now,due,matches);
+  };
+  return m.reserveLegacyRetry(row,now,due,verify?stillExact:null);
  },{retained,row,now,due,verify});
  assert.equal((await book(a,first,until,false)).gone,true);
  const concurrent=await Promise.all([book(a,first,until),book(b,first,until)]);
@@ -77,6 +81,21 @@ try{
  },row);
  const mismatch=await book(b,retryAt+60000,retryAt+120000);
  assert.equal(mismatch.gone,true,'different journal identity must not be overwritten or reserved');
+ const stale=await b.evaluate(async ({retained,row,other,now})=>{
+  const m=await import('/candidate.mjs');
+  const key=retained+other;
+  const verified=JSON.parse(localStorage.getItem(key));
+  const delayedClaim=m.reserveLegacyRetry(verified,now,now+60000,()=>{
+   const current=JSON.parse(localStorage.getItem(key)||'null');
+   return current?.id===verified.id&&current?.time===verified.time&&
+    current?.slug===verified.slug&&current?.mode===verified.mode&&current?.batch===false;
+  });
+  localStorage.setItem(key,JSON.stringify({...verified,time:row.time+1}));
+  return {claim:await delayedClaim,stored:JSON.parse(localStorage.getItem(key)),retry:await m.readLegacyRetry()};
+ },{retained,row,other,now:retryAt+60001});
+ assert.equal(stale.claim.gone,true,'a verified snapshot is not permission to send after the identity changes');
+ assert.equal(stale.stored.time,row.time+1);
+ assert.equal(stale.retry.due,retryAt+60000,'stale claim must not advance cooldown');
  assert.deepEqual(unexpected,[]);
  console.log(engine.name()+': primary-only reservation races, lost response cooldown, and retained original UUID/time verified');
 }finally{
