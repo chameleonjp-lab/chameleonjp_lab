@@ -1,6 +1,6 @@
 // カメレオるの殿堂入りだけに適用する、装飾と操作の小さな部品。
 // 通信、順位付け、保存、ページ送りの状態は既存の実装を利用する。
-export const HOF_DETAIL_URL = 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=chameleol';
+export const HOF_DETAIL_URL = (globalThis.location?.origin === "https://chameleonjp.com" ? 'https://chameleonjp.com/chameleonjp_lab/ranking.html?game=chameleol' : 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=chameleol');
 
 const COLORS = ['#fff3b0', '#e5b84b', '#dff6ff', '#e0315a', '#2fd17a', '#3b9eff'];
 const TINTS = [

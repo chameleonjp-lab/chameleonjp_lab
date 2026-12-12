@@ -31,6 +31,8 @@ jobs:
         run: npm ci
       - name: Run complete Node regression suite including receipt privilege boundaries
         run: npm test
+      - name: Verify Drive retention and public statistics
+        run: node --test scripts/test-drive-archive-purge.mjs scripts/test-lab-counted-totals.mjs scripts/test-publish-statistics.mjs scripts/test-rotation-list-window.mjs
       - name: Verify the counted-game inventory and synthetic overflow recovery
         run: node --test scripts/test-start-inventory-coverage.mjs scripts/test-start-batch-minute-recovery.mjs
       - name: Verify cumulative play-start deadline in WebKit
@@ -41,6 +43,8 @@ jobs:
         run: npm run build
       - name: Verify catalog and ranking links with mocked requests
         run: |
+          node scripts/test-public-statistics-browser.mjs
+          node scripts/test-public-statistics-browser.mjs --webkit
           npm run test:browser
           node scripts/test-play-start-mobile-webkit.mjs
           node scripts/test-play-start-confirmation-browser.mjs --webkit
@@ -51,6 +55,9 @@ jobs:
         run: |
           node scripts/test-play-start-idle-batch-browser.mjs --webkit
           node scripts/test-play-start-bfcache-browser.mjs --webkit --allow-cold-control
+      - name: Add verified public statistics to the production artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node scripts/attach-public-statistics.mjs dist
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
@@ -60,6 +67,9 @@ jobs:
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
+    concurrency:
+      group: lab-pages-production
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

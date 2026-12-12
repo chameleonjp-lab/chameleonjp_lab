@@ -8,8 +8,8 @@ const pageSize = 500;
 const fetchTimeout = 8000;
 const catchLabel = '全長 {length} m ／ 重さ {weight} kg ／ 時間 {time}秒';
 
-function parseBoard(data, offset, modeKey) {
-  if (!Array.isArray(data) || data.length > pageSize) throw new Error('Invalid Ikagetto board');
+function parseBoard(data, offset, modeKey, size = pageSize) {
+  if (!Array.isArray(data) || data.length > size) throw new Error('Invalid Ikagetto board');
   const hall = modeKey === 'hall';
   const maxScore = modeKey === 'fishing' || hall ? 80000 : 50000;
   const hasMore = data[0]?.has_more ?? false;
@@ -26,7 +26,7 @@ function parseBoard(data, offset, modeKey) {
     }
     previousRank = row.rank;
   }
-  if (hasMore && data.length !== pageSize) throw new Error('Incomplete Ikagetto page');
+  if (hasMore && data.length !== size) throw new Error('Incomplete Ikagetto page');
   return { offset, rows: data, hasMore };
 }
 
@@ -37,7 +37,8 @@ function element(tag, className, text = '') {
   return node;
 }
 
-export function mountIkagettoRanking(root, { gameUrl, apiUrl, apiKey, share }) {
+export function mountIkagettoRanking(root, { gameUrl, apiUrl, apiKey, share, publicRequest }) {
+  const firstSize = publicRequest ? 100 : pageSize;
   const i18n = window.LabI18n;
   const requestedMode = new URLSearchParams(location.search).get('mode');
   let mode = modes.find(option => option.key === requestedMode) ?? modes[0];
@@ -91,6 +92,7 @@ export function mountIkagettoRanking(root, { gameUrl, apiUrl, apiKey, share }) {
   const retryStats = get('retry-stats');
 
   async function request(name, args, signal = AbortSignal.timeout(fetchTimeout)) {
+    if (publicRequest && !args.p_offset) return publicRequest(name,args);
     const response = await fetch(`${apiUrl}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: { apikey: apiKey, 'content-type': 'application/json' },
@@ -134,7 +136,7 @@ export function mountIkagettoRanking(root, { gameUrl, apiUrl, apiKey, share }) {
       fragment.append(item);
     }
     list.replaceChildren(fragment);
-    const pageNumber = i18n.t('{page}ページ').replace('{page}', number.format(shown.offset / pageSize + 1));
+    const pageNumber = i18n.t('{page}ページ').replace('{page}', number.format(shown.offset ? 2 + (shown.offset-firstSize)/pageSize : 1));
     for (const control of pageControls) control.number.textContent = pageNumber;
   }
 
@@ -182,12 +184,12 @@ export function mountIkagettoRanking(root, { gameUrl, apiUrl, apiKey, share }) {
     list.setAttribute('aria-busy', 'true');
     renderNavigation();
     try {
-      const args = { p_offset: offset, p_limit: pageSize };
+      const args = { p_offset: offset, p_limit: offset ? pageSize : firstSize };
       const data = modeKey === 'hall'
         ? await request('ikagetto_hall_of_fame_v1', args, controller.signal)
         : await request('ikagetto_board_page_v3', { ...args, p_mode: modeKey }, controller.signal);
       if (pending !== controller) return;
-      shown = parseBoard(data, offset, modeKey);
+      shown = parseBoard(data, offset, modeKey, args.p_limit);
       renderRows();
       status.hidden = Boolean(shown.rows.length);
       status.textContent = shown.rows.length ? '' : 'まだ記録がありません';
@@ -253,8 +255,8 @@ export function mountIkagettoRanking(root, { gameUrl, apiUrl, apiKey, share }) {
     });
   }
   for (const { previous, next } of pageControls) {
-    previous.addEventListener('click', () => void loadPage(shown.offset - pageSize, true));
-    next.addEventListener('click', () => void loadPage(shown.offset + pageSize, true));
+    previous.addEventListener('click', () => void loadPage(shown.offset <= firstSize ? 0 : shown.offset - pageSize, true));
+    next.addEventListener('click', () => void loadPage(shown.offset ? shown.offset + pageSize : firstSize, true));
   }
   retryStats.addEventListener('click', () => void loadStats());
   get('share').addEventListener('click', share);
