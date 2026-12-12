@@ -72,14 +72,8 @@ try {
       src=src.replace(candidateBlock,'').replace(emptyReturn,candidateBlock+'\n'+emptyReturn);
      }
      if(stronger)src=src.replace(readAnchor,readAnchor+`
-    if(window.floorWriteBarrier){
-      const due=await window.floorWriteBarrier();
-      for(let poll=0;poll<100;poll++){
-        const v=JSON.parse(localStorage.getItem(retryKey)||'null');
-        if(v?.due===due&&v.attempts===4)break;
-        if(poll===99)throw Error('recovering tab did not observe the writer');
-        await new Promise(resolve=>setTimeout(resolve,10));
-      }
+    if(window.pauseRetryRestore){
+      await new Promise(resolve=>{window.releaseRetryRestore=resolve;});
     }`);
      return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\nexport const fixtureIdle=()=>!legacyBusy&&!shadowBusy;\n'});
     }
@@ -171,23 +165,38 @@ try {
    const effectiveDue=stronger?due+20_000:due;
    if(stronger){
     const writer=await c.newPage();
-     await writer.goto(origin+'/fixture.html?reopen=1&writer=1');
-    let written=false;
-    await p.exposeFunction('floorWriteBarrier',async()=>{
-     if(written)return effectiveDue;
-     written=true;
-     await writer.evaluate(({retryKey,effectiveDue})=>{
-      localStorage.setItem(retryKey,JSON.stringify({due:effectiveDue,attempts:4}));
-     },{retryKey,effectiveDue});
+    await writer.goto(origin+'/fixture.html?reopen=1&writer=1');
+    // Drive the two tabs with separate evaluations. The recovering tab pauses
+    // after reading IndexedDB and resumes only when its own storage view
+    // observes the competing write (not merely when the writer returns).
+    await p.evaluate(()=>{
+     window.network=false;window.denyAll=false;
+     window.pauseRetryRestore=true;
+     window.fixtureTransfer=window.fixture.fixtureRecover();
+    });
+    await until(()=>p.evaluate(()=>typeof window.releaseRetryRestore==='function'),'release barrier must be reached');
+    await writer.evaluate(({retryKey,effectiveDue})=>{
+     localStorage.setItem(retryKey,JSON.stringify({due:effectiveDue,attempts:4}));
+    },{retryKey,effectiveDue});
+    await until(()=>p.evaluate(({retryKey,effectiveDue})=>{
+     const state=JSON.parse(localStorage.getItem(retryKey)||'null');
+     return state?.due===effectiveDue&&state.attempts===4;
+    },{retryKey,effectiveDue}),'recovering tab must observe the competing write');
+    await p.evaluate(async()=>{
+     window.pauseRetryRestore=false;
+     window.releaseRetryRestore();
+     await window.fixtureTransfer;
     });
    }
-   const transfer=await p.evaluate(async({retained,retryKey})=>{
-    window.network=false;window.denyAll=false;
-    await window.fixture.fixtureRecover();
+   const transfer=await p.evaluate(async({retained,retryKey,stronger})=>{
+    if(!stronger){
+      window.network=false;window.denyAll=false;
+      await window.fixture.fixtureRecover();
+    }
     const retry=JSON.parse(localStorage.getItem(retryKey)||'null');
      return {floor:retry?.due??null,attempts:retry?.attempts??null,
      primary:!!localStorage.getItem(retained),rows:(await (await import('/play-start-backup.mjs')).listFallback()).length};
-   },{retained,retryKey});
+   },{retained,retryKey,stronger});
    assert.deepEqual(transfer,{floor:guarded&&!denyRetry?effectiveDue:null,attempts:guarded&&!denyRetry?(stronger?4:1):null,primary:!(guarded&&denyRetry),rows:guarded&&denyRetry?1:0});
    await p.close();
    const reopened=await open(true);
