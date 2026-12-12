@@ -68,6 +68,17 @@ function preview(entries, skipped = []) {
 }
 
 function download(entries) {
+  // A game may have saved another round after the player selected the records.
+  const current = collect(localStorage);
+  const chosen = new Set(entries.map((item) => item.id));
+  const latest = current.entries.filter((item) => chosen.has(item.id));
+  if (JSON.stringify(latest) !== JSON.stringify(entries)) {
+    reset();
+    preview(current.entries, current.skipped);
+    message.textContent =
+      '記録が変わりました。内容を確認して、もう一度選んでください。' + message.textContent;
+    return;
+  }
   const url = URL.createObjectURL(new Blob([encode(entries)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
