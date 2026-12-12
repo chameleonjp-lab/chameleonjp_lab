@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
+import { publishedOrigin, otherOrigin } from './expected-public-origin.mjs';
 import { chromium, webkit } from 'playwright';
 
 const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
-// Browsing origin and published share URL may differ during cutover and rollback.
-const custom = 'https://chameleonjp.com';
-const publishedOrigin = process.env.LAB_PUBLIC_ORIGIN ?? base.origin;
-assert.ok([base.origin, custom].includes(publishedOrigin), 'Invalid LAB_PUBLIC_ORIGIN');
-const otherOrigin = publishedOrigin === custom ? base.origin : custom;
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 async function verifyDirectoryOrigin(browser, site) {
