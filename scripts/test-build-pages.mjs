@@ -32,7 +32,7 @@ async function oldOutput(root) {
 }
 async function verify(root, commit = sha) {
   assert.deepEqual((await readdir(join(root, 'dist', 'records'))).sort(),
-    ['index.html', 'languages.mjs', 'page.mjs', 'records.mjs', 'style.css']);
+    ['index.html', 'indexed.mjs', 'languages.mjs', 'page.mjs', 'records.mjs', 'style.css']);
   assert.deepEqual((await readdir(join(root, 'dist'))).sort(), [...rootFiles, 'i18n', 'records', '.nojekyll', 'release.json'].sort());
   // Operator tools remain outside the released ranking artifact.
   assert.ok(!(await readdir(join(root, 'dist'))).some(name => name.startsWith('ranking-archive')));

@@ -349,7 +349,22 @@ export const records = [
     },
   ),
 ];
-const byId = new Map(records.map((r) => [r.id, r]));
+export const indexedRecords = [
+  record('chameleon', 'カメレオる　∞', 'localBest',
+    shape({ buildings: (n) => count(n) && n > 0 && n <= 50, rankAverage: (n) => count(n) && n <= 10000 }),
+    (v) => '名前なし ' + v.buildings + '棟、' + (v.rankAverage / 100).toFixed(2) + '%',
+    {
+      extract: (v) => v?.[''] ? { buildings: v[''].buildings, rankAverage: v[''].rankAverage } : undefined,
+      restore: (v) => ({ '': { buildings: v.buildings, rankAverage: v.rankAverage } }),
+    }),
+  record('brightness', 'カメレオる　☀', 'flags', unlocked, () => '明るさ練習を解放済み',
+    { extract: (v) => v?.brightnessPractice === true ? 1 : undefined, restore: () => ({ brightnessPractice: true }) }),
+  ...['timeAttackLocalBest', 'timeAttackLocalBest20'].map((key, i) =>
+    record('time-attack-' + i, 'カメレオる　' + (i ? 'TA 20' : 'TA v1'), key,
+      (n) => count(n) && n > 0, (n) => seconds(n / 100),
+      { extract: (v) => v?.id === key ? v.elapsedCs : null, restore: (elapsedCs) => ({ id: key, elapsedCs }) })),
+];
+const byId = new Map([...records, ...indexedRecords].map((r) => [r.id, r]));
 export function collect(storage) {
   const entries = [],
     skipped = [];
@@ -402,7 +417,7 @@ export function decode(text, from = source) {
     JSON.stringify(packet) === text &&
       shape({ format: (x) => x === format, source: (x) => x === from, entries: Array.isArray })(packet),
   );
-  valid(packet.entries.length > 0 && packet.entries.length <= records.length);
+  valid(packet.entries.length > 0 && packet.entries.length <= byId.size);
   const seen = new Set();
   for (const entry of packet.entries) {
     valid(shape({ id: (id) => byId.has(id) && !seen.has(id), data: () => true })(entry));
@@ -427,6 +442,7 @@ export function availability(storage, entry) {
 export function restore(storage, entries) {
   // Validate all selected rows before touching any key. Recheck even after preview.
   const checked = decode(encode(entries));
+  valid(checked.every((entry) => records.includes(byId.get(entry.id))));
   return checked.map((entry) => {
     const r = byId.get(entry.id);
     const skipped = availability(storage, entry);

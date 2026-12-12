@@ -47,7 +47,7 @@ await mkdir(join(stage, 'i18n'));
 const transfer = new URL('./domain-transfer/', import.meta.url);
 if (!(await lstat(transfer)).isDirectory()) throw new Error('Unsafe transfer directory');
 await mkdir(join(stage, 'records'));
-const recordFiles = ['index.html', 'records.mjs', 'page.mjs', 'languages.mjs', 'style.css'];
+const recordFiles = ['index.html', 'indexed.mjs', 'records.mjs', 'page.mjs', 'languages.mjs', 'style.css'];
 for (const name of recordFiles) {
   const file = new URL(name, transfer);
   if (!(await lstat(file)).isFile()) throw new Error('Unsafe transfer source: ' + name);

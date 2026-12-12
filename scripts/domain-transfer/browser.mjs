@@ -8,6 +8,7 @@ import { seed } from './fixtures.mjs';
 const path = '/chameleonjp_lab/records/';
 const files = new Map([
   ['index.html', 'text/html'],
+  ['indexed.mjs', 'text/javascript'],
   ['records.mjs', 'text/javascript'],
   ['languages.mjs', 'text/javascript'],
   ['page.mjs', 'text/javascript'],
@@ -73,6 +74,7 @@ async function verify(engine) {
     await page.locator('#scan').tap();
     const inputs = page.locator('#items input');
     const action = page.locator('#action');
+    await inputs.first().waitFor();
     assert.equal(await inputs.count(), records.length);
     assert(await action.isDisabled());
     await fit(page);
@@ -89,6 +91,7 @@ async function verify(engine) {
     changed.progress.parts++;
     await fill(other, { [first]: JSON.stringify(changed) });
     await action.tap();
+    await page.getByText(/記録が変わりました/).waitFor();
     assert.match(await page.locator('#message').textContent(), /記録が変わりました/);
     assert(await action.isDisabled());
     assert((await page.locator('#items').textContent()).includes('126個'));
@@ -131,6 +134,7 @@ async function verify(engine) {
     await fill(other, between);
     await other.close();
     await action.tap();
+    await page.getByText(/件の復元/).waitFor();
     assert((await page.locator('#message').textContent()).includes(records.length - 2 + '件の復元'));
     const saved = await read(page);
     assert.equal(saved.iroAteBestTime, between.iroAteBestTime);
@@ -171,9 +175,66 @@ async function verify(engine) {
       await page.selectOption('#lang', code);
       await page.locator('#scan').click();
       assert.equal(await page.locator('html').getAttribute('lang'), code);
+      await inputs.first().waitFor();
       assert.equal(await inputs.count(), records.length);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
+    await page.selectOption('#lang', 'ja');
+    // The read-only check works before the move and never restores anything.
+    await page.locator('#check').click();
+    await page.locator('#copy').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: file });
+    await page.locator('#report').getByText(/✓ 32/).waitFor();
+    assert.deepEqual(await read(page), seed);
+    assert(await action.isDisabled());
+    await page.locator('#copy').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: returning });
+    await page.locator('#report').getByText(/読み込めません/).waitFor();
+    // Use the two v1 database layouts with synthetic identities that must never leave the browser.
+    const seedDb = await page.evaluate(async () => {
+      const { addIndexed, lookup } = await import('./indexed.mjs');
+      const values = [
+        { id: 'chameleon', data: { buildings: 20, rankAverage: 9980 } },
+        { id: 'brightness', data: 1 },
+        { id: 'time-attack-0', data: 2400 },
+        { id: 'time-attack-1', data: 1289 },
+      ];
+      for (const row of values) if (!(await addIndexed(row)).saved) throw new Error(row.id);
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('kamereoru', 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = reject;
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put({
+          '': { ...values[0].data, playId: 'private-play' },
+          'private-name': { buildings: 50, rankAverage: 9990 },
+        }, 'localBest');
+        tx.oncomplete = resolve;
+        tx.onabort = reject;
+      });
+      db.close();
+      return (await lookup()).entries;
+    });
+    assert.equal(seedDb.length, 4);
+    await page.locator('#scan').click();
+    await inputs.nth(records.length + 3).waitFor();
+    await page.locator('#all').click();
+    const withDb = await download();
+    assert.equal(decode(withDb.toString()).length, records.length + 4);
+    assert(!withDb.toString().includes('private-'));
+    await page.goto(target + path);
+    await upload(withDb);
+    await inputs.first().waitFor();
+    assert.equal(await page.locator('#items input:enabled').count(), 4);
+    await page.locator('#all').click();
+    await action.click();
+    await page.getByText(/4件の復元/).waitFor();
+    assert.deepEqual(await page.evaluate(async () => {
+      const { lookup, addIndexed } = await import('./indexed.mjs');
+      if ((await addIndexed({ id: 'time-attack-1', data: 123 })).saved) throw new Error('overwrote best');
+      return (await lookup()).entries;
+    }), seedDb);
+    assert.deepEqual(await read(page), saved);
     assert.deepEqual(others, []);
     assert.deepEqual(errors, []);
     console.log(

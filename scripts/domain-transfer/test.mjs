@@ -150,3 +150,18 @@ test('separate progress from identity, decks, tickets, previous rules and pendin
     assert.throws(() => encode([{ id, data: { ...entry.data, ...patch } }]));
   }
 });
+
+test('IndexedDB data never enters localStorage and never contains player IDs or arbitrary flags', () => {
+  const next = store();
+  const anonymous = { id: 'chameleon', data: { buildings: 24, rankAverage: 9713 } };
+  assert.deepEqual(decode(encode([anonymous])), [anonymous]);
+  assert.throws(() => restore(next, [all[0], anonymous]));
+  assert.equal(next.data.size, 0);
+  for (const bad of [
+    { ...anonymous, data: { ...anonymous.data, playId: 'blocked' } },
+    { ...anonymous, data: { ...anonymous.data, buildings: 51 } },
+    { ...anonymous, data: { ...anonymous.data, rankAverage: 10001 } },
+    { id: 'time-attack-1', data: -2 },
+    { id: 'brightness', data: { arbitrary: true } },
+  ]) assert.throws(() => encode([bad]));
+});

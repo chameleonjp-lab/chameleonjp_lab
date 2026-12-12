@@ -56,3 +56,13 @@ export const titles = [
   ["イカゲット","Ikagetto","Ikagetto","Ikagetto","巨鱿捕手","Ikagetto","Ikagetto","이카겟토","Икагетто","Ikagetto","巨魷捕手","Ikagetto","Ikagetto","Ikagetto","อิคาเก็ตโตะ"],
   ["ハナビン","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin","Hanabin"],
 ];
+titles.push(["カメレオる","Chameleol","Camaleón fugitivo","Camaleão fugitivo","变色龙大逃亡","Caméléon en fuite","Chamäleon auf der Flucht","카멜레온 탈출","Хамелеон в бегах","Camaleonte in fuga","變色龍大逃亡","Bunglon pelarian","Kaçak bukalemun","Tắc kè tẩu thoát","กิ้งก่าพรางตัว"]);
+
+const checks = [
+  '保存したファイルを確認（書き込みなし）', 'Check saved file (read only)',
+  'Verificar archivo sin guardar', 'Verificar arquivo sem gravar', '检查已保存的文件（只读）',
+  'Vérifier le fichier en lecture seule', 'Datei prüfen (nur lesen)', '파일 확인 (읽기 전용)',
+  'Проверить файл без записи', 'Verifica file in sola lettura', '檢查已儲存的檔案（唯讀）',
+  'Periksa file tanpa menulis', 'Dosyayı denetle (salt okunur)', 'Kiểm tra tệp (chỉ đọc)', 'ตรวจไฟล์ (อ่านอย่างเดียว)',
+];
+languages.forEach((l, i) => { l.check = checks[i]; });
