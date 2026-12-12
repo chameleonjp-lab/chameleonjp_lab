@@ -2649,8 +2649,12 @@
       // This function runs inside the isolated document. A successful script
       // request, a tracking pixel, or an empty nested frame is not a banner.
       function checkPlacement() {
-        function hasContent(doc) {
-          // Leave inaccessible or still loading creatives alone.
+        function hasContent(frame) {
+          // Inspect only the provider's blank wrappers. Reading contentDocument
+          // on a third-party frame can itself raise a WebKit security error.
+          const src = frame.getAttribute("src")?.trim();
+          if ((src && src !== "about:blank") || frame.hasAttribute("sandbox")) return true;
+          const doc = frame.contentDocument;
           if (!doc) return true;
           if (doc.readyState !== "complete") {
             doc.defaultView.addEventListener("load", scheduleCheck, {once:true});
@@ -2664,7 +2668,7 @@
             const style = doc.defaultView.getComputedStyle(el);
             if (style.visibility === "hidden" || style.opacity === "0") continue;
             if (el.tagName === "IFRAME") {
-              if (hasContent(el.contentDocument)) return true;
+              if (hasContent(el)) return true;
             } else if (el.matches("canvas,video,svg,object,embed") ||
                        (el.tagName === "IMG" && (!el.complete || el.naturalWidth > 2)) ||
                        style.backgroundImage !== "none") {
@@ -2677,7 +2681,7 @@
           setTimeout(checkPlacement, 10000);
         }
         const banner = document.getElementById("placement");
-        if (banner && banner.getBoundingClientRect().width && !hasContent(banner.contentDocument)) {
+        if (banner && banner.getBoundingClientRect().width && !hasContent(banner)) {
           parent.postMessage("lab-ad-error", "*");
         }
       }

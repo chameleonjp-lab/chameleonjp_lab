@@ -9,7 +9,7 @@ const { games } = JSON.parse(await readFile(new URL('../catalog/games.json', imp
 const liveRows = games.filter(game => ['iroate', 'liquid_reversi'].includes(game.game_slug));
 const mediaTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg' };
 
-async function verifyNoFill(browser, serve, scenario) {
+async function verifyAdContent(browser, serve, scenario) {
   const phone = scenario !== 'empty';
   const page = await browser.newPage({
     viewport: phone ? { width: 402, height: 874 } : { width: 1280, height: 800 },
@@ -22,8 +22,15 @@ async function verifyNoFill(browser, serve, scenario) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/rest/v1/games') return route.fulfill({ status: 503 });
+    if (url.href === 'https://fixture.invalid/external') {
+      return route.fulfill({contentType: 'text/html', body: '<div id="external">Ad</div>'});
+    }
     if (url.hostname !== 'adm.shinobi.jp') return serve(route);
     requests++;
+    if (scenario === 'external') {
+      return route.fulfill({contentType: 'application/javascript',
+        body: `document.write('<iframe width="320" height="100" src="https://fixture.invalid/external"></iframe>')`});
+    }
     // A successful response may be empty, or leave only nested frames and beacons.
     const body = scenario === 'empty' ? '' : `
       const child = document.createElement('iframe');
@@ -62,7 +69,10 @@ async function verifyNoFill(browser, serve, scenario) {
     });
     await page.clock.fastForward(11000);
   }
-  if (scenario === 'late') {
+  if (scenario === 'external') {
+    const ad = outer.frameLocator('iframe').frameLocator('iframe').locator('#external');
+    await ad.waitFor({ timeout: 3000 });
+  } else if (scenario === 'late') {
     const ad = outer.frameLocator('iframe').frameLocator('iframe').frameLocator('iframe').locator('#late');
     await ad.waitFor({ timeout: 3000 });
   } else {
@@ -295,8 +305,8 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(errors, []);
     await verifySponsor(browser, serve, true);
     await verifySponsor(browser, serve, false);
-    await Promise.all(['empty', 'beacon', 'late', 'pending'].map(scenario => verifyNoFill(browser, serve, scenario)));
-    console.log(engine.name(), 'verified empty responses, nested empty frames, and delayed sponsorship');
+    await Promise.all(['empty', 'beacon', 'late', 'pending', 'external'].map(scenario => verifyAdContent(browser, serve, scenario)));
+    console.log(engine.name(), 'verified empty responses, nested empty frames, delayed and cross-origin sponsorship');
     console.log(engine.name(), 'verified isolated 320×100 and 728×90 sponsor banners');
     console.log(engine.name(), 'verified directory startup, delayed and failed catalog, open dialog, filtering, monthly rankings, and static fallback');
   } finally {
