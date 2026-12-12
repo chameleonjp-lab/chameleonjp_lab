@@ -123,3 +123,51 @@ test('one first-page read for concurrent tabs, retained on 503, invalid bytes or
   status=503;
   await assert.rejects(reload('fixture'));
 });
+
+test('an older successful Pages response is labeled without the short retry interval', async () => {
+  const source=await readFile(new URL('../ranking-files.mjs',import.meta.url),'utf8');
+  const base=Date.parse('2026-12-12T00:00:00Z'), hour=3600000;
+  let now=base, calls=0, status=200;
+  let generated_at=new Date(base-8*hour).toISOString();
+  const banner={hidden:true,textContent:''};
+  const document={documentElement:{lang:'en'},getElementById:()=>banner};
+  const saved=new Map();
+  const store={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
+  class Clock extends Date { static now(){return now;} }
+  const fetch=async()=>{
+    calls++;
+    const path='ranking-index.json', data={stats:{}};
+    return {ok:status===200,status,json:async()=>({path,data,generated_at,sha256:await digest([path,generated_at,data])})};
+  };
+  const read=new Function('document','sessionStorage','Date','fetch',
+    source.replaceAll(/^export /gm,'')+'\nreturn directory;')(document,store,Clock,fetch);
+  await read();
+  assert.equal(banner.hidden,false,'an old 200 in a fresh tab must be labeled');
+  assert.ok(banner.textContent.includes(new Date(generated_at).toLocaleString('en')));
+  now+=5000;
+  await read();
+  assert.equal(calls,1,'old 200 retains the normal interval');
+  now+=110000;
+  generated_at=new Date(now).toISOString();
+  await read();
+  assert.equal(banner.hidden,true);
+  now+=8*hour;
+  await read();
+  assert.equal(banner.hidden,false,'an open tab must label its published snapshot once aged');
+  now+=110000;
+  generated_at=new Date(now-5*hour).toISOString();
+  await read();
+  status=503;
+  now+=110000;
+  await read();
+  assert.equal(banner.hidden,false,'a 503 still allows a saved copy within six hours');
+  const retries=calls;
+  status=404;
+  now+=5000;
+  await assert.rejects(()=>read(),/no longer available/);
+  assert.equal(calls,retries+1,'503 still uses the short interval');
+  assert.equal(banner.hidden,true);
+  assert.equal(saved.size,0);
+  status=503;
+  await assert.rejects(()=>read(),/unavailable/,'a withdrawn snapshot must not be restored');
+});

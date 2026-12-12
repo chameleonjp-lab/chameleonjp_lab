@@ -37,19 +37,21 @@ export async function digest(value) {
 const files = new Map();
 const prefix = 'chameleonjp_lab:public-ranking:1:';
 const maxAge = 6 * 3600_000;
-const badFiles = new Map();
+const publishedFreshness = 3 * 3600_000;
+const savedDates = new Map();
+const retrySoon = new Set();
 function displayStatus() {
   const target = document.getElementById('ranking-saved');
   if (!target) return;
-  target.hidden = !badFiles.size;
+  target.hidden = !savedDates.size;
   const lang = document.documentElement.lang || 'ja';
   const labels = {ja:'前回の順位を表示中',en:'Showing saved rankings',es:'Clasificación guardada',
     'pt-BR':'Classificação salva','zh-Hans':'正在显示上次的排名',fr:'Classement enregistré',
     de:'Gespeicherte Rangliste',ko:'이전 순위 표시 중',ru:'Сохранённый рейтинг',it:'Classifica salvata',
     'zh-Hant':'正在顯示上次的排名',id:'Peringkat tersimpan',tr:'Kayıtlı sıralama',
     vi:'Bảng xếp hạng đã lưu',th:'กำลังแสดงอันดับที่บันทึกไว้'};
-  target.textContent = badFiles.size ? (labels[lang] || labels.en) + ' · ' +
-    new Date(Math.min(...badFiles.values())).toLocaleString(lang) : '';
+  target.textContent = savedDates.size ? (labels[lang] || labels.en) + ' · ' +
+    new Date(Math.min(...savedDates.values())).toLocaleString(lang) : '';
 }
 
 async function verify(path,doc) {
@@ -73,7 +75,8 @@ async function retrieve(path,entry) {
     if ([401,403,404,410].includes(response.status)) {
       saved = entry.current = undefined;
       try { sessionStorage.removeItem(key); } catch {}
-      badFiles.delete(path);
+      savedDates.delete(path);
+      retrySoon.delete(path);
       displayStatus();
       throw Object.assign(Error('Ranking no longer available'),{withdrawn:true});
     }
@@ -81,12 +84,16 @@ async function retrieve(path,entry) {
     const fresh = await verify(path,await response.json());
     if (saved && Date.parse(fresh.generated_at) < Date.parse(saved.generated_at)) throw Error('Older ranking file');
     try { sessionStorage.setItem(key,JSON.stringify(fresh)); } catch {}
-    badFiles.delete(path);
+    retrySoon.delete(path);
+    const publishedAt = Date.parse(fresh.generated_at);
+    if (Date.now()-publishedAt > publishedFreshness) savedDates.set(path,publishedAt);
+    else savedDates.delete(path);
     displayStatus();
     return fresh;
   } catch (error) {
     if (!saved || Date.now()-Date.parse(saved.generated_at) > maxAge) throw error;
-    badFiles.set(path,Date.parse(saved.generated_at));
+    retrySoon.add(path);
+    savedDates.set(path,Date.parse(saved.generated_at));
     displayStatus();
     return saved;
   }
@@ -99,7 +106,7 @@ export function file(path) {
   if (!entry.pending && (!entry.current || Date.now() >= entry.checkAt)) {
     entry.pending = retrieve(path,entry).then(doc=>{
       entry.current = doc;
-      entry.checkAt = Date.now()+(badFiles.has(path) ? 5000 : 110000);
+      entry.checkAt = Date.now()+(retrySoon.has(path) ? 5000 : 110000);
       return doc.data;
     }).finally(()=>{entry.pending = null;});
   }
