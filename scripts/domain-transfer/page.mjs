@@ -1,27 +1,23 @@
 import {
-  source,
-  target,
-  limit,
-  collect,
-  encode,
-  decode,
-  describe,
-  availability,
-  restore,
+  source, target, limit, collect, encode, decode, describe, availability, restore,
 } from './records.mjs';
+import { languages, resolve, titles } from './languages.mjs';
 
 const el = (id) => document.getElementById(id);
 const old = location.origin === source;
 const message = el('message');
 const action = el('action');
+let exporting = old;
 let available = [];
 let revision = 0;
+let language;
 
 function reset() {
   revision++;
   available = [];
   el('items').replaceChildren();
   el('preview').hidden = true;
+  el('file').value = '';
   message.textContent = '';
   action.disabled = true;
 }
@@ -31,63 +27,72 @@ function selected() {
 function update() {
   const n = selected().length;
   action.disabled = !n;
-  action.textContent = n ? n + (old ? '件をファイルに保存' : '件をこの端末に復元') : '記録を選んでください';
+  action.textContent = n ? (exporting ? language.save : language.restore) + ' (' + n + ')' : language.pick;
 }
 function element(tag, text) {
   const node = document.createElement(tag);
   node.textContent = text;
   return node;
 }
+function titleFor(title) {
+  if (language.code === 'ja') return title;
+  const [game, suffix] = title.split('　');
+  const name = titles.find((row) => row[0] === game)?.[languages.indexOf(language)] || game;
+  const labels = { 'ノーマル': 'I', 'ハード': 'II', '前の版': 'v2', '初期版': 'v1' };
+  return name + (suffix ? ' · ' + (labels[suffix] || suffix) : '');
+}
+function detailFor(entry) {
+  const detail = describe(entry).detail;
+  if (language.code === 'ja') return detail;
+  if (entry.id.startsWith('rotation-')) return '✓';
+  if (entry.id === 'sabasaba') return [entry.data.normal ?? '—', entry.data.endless ?? '—'].join(' / ');
+  return detail.match(/-?\d+(?:\.\d+)?%?|[SABC]/g)?.join(' · ') || '—';
+}
 function preview(entries, skipped = []) {
-  if (!entries.length) message.textContent = '引き継げる記録が見つかりません。';
-  if (skipped.length) message.textContent += '\n読み取れなかった項目は元のままです。\n' + skipped.join('、');
-  let blocked = 0;
+  const notices = [];
+  if (!entries.length) notices.push(language.empty);
+  if (skipped.length) notices.push(language.error, ...skipped.map(titleFor));
+  message.textContent = notices.join('\n');
+  let count = 0;
   for (const entry of entries) {
-    const { title, detail } = describe(entry);
-    const reason = old ? '' : availability(localStorage, entry);
+    const reason = exporting ? '' : availability(localStorage, entry);
     const row = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.disabled = !!reason;
-    if (reason) blocked++;
+    if (!reason) count++;
     input.addEventListener('change', update);
     const info = document.createElement('span');
-    info.append(element('strong', title), element('small', detail), element('em', reason));
+    info.append(element('strong', titleFor(describe(entry).title)), element('small', detailFor(entry)));
+    if (reason) info.append(element('em', reason.startsWith('保存済み') ? language.exists : language.error));
     row.append(input, info);
     el('items').append(row);
     available.push({ entry, input });
   }
-  el('note').textContent =
-    entries.length +
-    '件のうち' +
-    (entries.length - blocked) +
-    '件を選べます。' +
-    (old ? '元の記録は残ります。' : 'すでにある記録は上書きしません。');
+  el('note').textContent = language.pick + ' · ' + count + ' / ' + entries.length;
   el('preview').hidden = !entries.length;
+  el('all').disabled = !count;
   update();
 }
-
 function download(entries) {
-  // A game may have saved another round after the player selected the records.
   const current = collect(localStorage);
   const chosen = new Set(entries.map((item) => item.id));
   const latest = current.entries.filter((item) => chosen.has(item.id));
   if (JSON.stringify(latest) !== JSON.stringify(entries)) {
     reset();
     preview(current.entries, current.skipped);
-    message.textContent =
-      '記録が変わりました。内容を確認して、もう一度選んでください。' + message.textContent;
+    message.textContent = language.changed + '\n' + message.textContent;
     return;
   }
-  const url = URL.createObjectURL(new Blob([encode(entries)], { type: 'application/json' }));
+  const data = encode(entries, location.origin);
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'chameleonjp-records-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+  link.download = 'chameleonjp-' + (old ? 'old-' : 'new-') + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
   document.body.append(link);
   try {
     link.click();
-    message.textContent =
-      '「ファイル」に保存できたか確認してください。元のサイトのデータは消さずに残してください。';
+    message.textContent = language.downloaded;
   } finally {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -97,62 +102,75 @@ function apply(entries) {
   const results = restore(localStorage, entries);
   reset();
   const count = results.filter((row) => row.saved).length;
-  message.textContent =
-    count +
-    '件の復元を確認しました。ゲームを開いて記録を確認してください。\n' +
-    results
-      .map((row) => describe(entries.find((e) => e.id === row.id)).title + '　' + row.message)
-      .join('\n');
+  const details = results.map((row, i) => {
+    const reason = row.message.startsWith('保存済み') ? language.exists : language.error;
+    return titleFor(describe(entries[i]).title) + '　' + (row.saved ? '✓' : reason);
+  });
+  message.textContent = [count + (language.code === 'ja' ? '' : ' ') + language.restored, ...details].join('\n');
 }
-
+function render() {
+  reset();
+  document.documentElement.lang = language.code;
+  document.title = language.title + ' | ChameleonJP';
+  el('lang').value = language.code;
+  for (const id of ['title', 'notice', 'scan', 'choose', 'all', 'back', 'pick']) el(id).textContent = language[id];
+  el('back').href = '../?lang=' + language.code;
+  el('switch').textContent = exporting ? language.restore : language.save;
+  el('guide').textContent = exporting ? language.before : language.after;
+  el('scan').hidden = !exporting;
+  el('upload').hidden = exporting;
+}
 function init() {
   if (window.top !== window.self || (!old && location.origin !== target)) return;
+  const lang = el('lang');
+  for (const l of languages) lang.add(new Option(l.name, l.code));
+  let saved;
+  try { saved = localStorage.getItem('chameleonjp_lab_language'); } catch { /* use browser */ }
+  language = resolve(new URLSearchParams(location.search).get('lang') || saved || navigator.language);
+  lang.onchange = () => { language = resolve(lang.value); render(); };
+  el('switch').onclick = () => { exporting = !exporting; render(); };
+  el('all').onclick = () => {
+    const check = available.some((r) => !r.input.disabled && !r.input.checked);
+    for (const {input} of available) input.checked = check && !input.disabled;
+    update();
+  };
+  render();
   el('panel').hidden = false;
-  if (old) {
-    el('guide').textContent =
-      '旧サイトで遊んだブラウザを使い、移したい記録を「ファイル」に保存します。保存したファイルは人に渡さないでください。';
-    el('scan').hidden = false;
-    el('scan').onclick = () => {
+  el('scan').onclick = () => {
+    reset();
+    if (!exporting) return;
+    try {
+      const { entries, skipped } = collect(localStorage);
+      preview(entries, skipped);
+    } catch {
       reset();
-      try {
-        const { entries, skipped } = collect(localStorage);
-        preview(entries, skipped);
-      } catch {
-        reset();
-        message.textContent = '端末の保存場所を確認できませんでした。';
-      }
-    };
-  } else {
-    el('guide').textContent =
-      'ゲームのタブをすべて閉じ、旧サイトで保存したファイルを選びます。選んだだけでは記録は変わりません。';
-    el('upload').hidden = false;
-    el('file').onchange = async (event) => {
+      message.textContent = language.error;
+    }
+  };
+  el('file').onchange = async (event) => {
+    const file = event.target.files[0];
+    reset();
+    const current = revision;
+    if (!file || exporting) return;
+    try {
+      if (!file.size || file.size > limit) throw new Error();
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      if (current === revision) preview(decode(text, old ? target : source));
+    } catch {
+      if (current !== revision) return;
       reset();
-      const current = revision;
-      const file = event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-      try {
-        if (!file.size || file.size > limit) throw new Error();
-        const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-        if (current === revision) preview(decode(text));
-      } catch {
-        if (current !== revision) return;
-        reset();
-        message.textContent =
-          '読み込めません。旧サイトで保存した64 KB以内のファイルと端末の保存設定を確認してください。';
-      }
-    };
-  }
+      message.textContent = language.error;
+    }
+  };
   action.onclick = () => {
     const entries = selected();
     if (!entries.length) return;
     try {
-      if (old) download(entries);
+      if (exporting) download(entries);
       else apply(entries);
     } catch {
       reset();
-      message.textContent = '処理を確認できません。元の記録とファイルはそのまま残してください。';
+      message.textContent = language.error;
     }
     message.scrollIntoView({ block: 'center' });
   };

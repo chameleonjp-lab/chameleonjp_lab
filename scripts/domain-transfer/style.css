@@ -124,3 +124,16 @@ footer {
   padding: 0.8rem 0 max(12px, env(safe-area-inset-bottom));
   background: #f5f6f1;
 }
+
+select, header a {
+  color: #005b4c;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font: inherit;
+  padding: 8px;
+}
+select { background: white; border: 1px solid #789a8e; border-radius: 8px; font-size: 16px; }
+.secondary { color: #005b4c; border: 1px solid #8bb1a5; background: transparent; margin: 12px auto; }
+#upload { display: block; padding: 14px; background: white; border-radius: 12px; }
+button, h1, a, input { max-width: 100%; overflow-wrap: anywhere; }

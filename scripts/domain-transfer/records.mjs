@@ -289,6 +289,65 @@ export const records = [
     (v) => subset(Object.keys(modes), modeTime)(v) && Object.keys(v).length > 0,
     (v) => modeList(v, modes, (x) => (x.retired ? 'リタイア' : seconds(x.finalSeconds))),
   ),
+  record('paripari', 'パリパリ', 'paripari.best', count, points),
+  record(
+    'masumen', 'マスメン', 'grid-signal-arena-records-v2',
+    shape({ highScore: count, bestWave: count }),
+    (v) => points(v.highScore) + '、第' + v.bestWave + '波',
+    {
+      aliases: ['grid-signal-arena-save-v1'],
+      read(storage, key) {
+        // The game itself takes the larger of the two copies for each field.
+        const raw = storage.getItem(key);
+        const other = storage.getItem('grid-signal-arena-save-v1');
+        if (raw === null && other === null) return null;
+        const rows = [];
+        if (raw !== null) {
+          valid(raw.length <= limit);
+          rows.push(JSON.parse(raw));
+        }
+        if (other !== null) {
+          valid(other.length <= limit);
+          const save = JSON.parse(other);
+          valid(save?.version === 1);
+          rows.push(save.records);
+        }
+        valid(rows.every(this.check));
+        return JSON.stringify({
+          highScore: Math.max(...rows.map((r) => r.highScore)),
+          bestWave: Math.max(...rows.map((r) => r.bestWave)),
+        });
+      },
+    },
+  ),
+  record(
+    'sabasaba', 'サバサバ', 'sabasaba-best-score-v2',
+    shape({ normal: (x) => x === null || signed(x), endless: (x) => x === null || signed(x) }),
+    (v) => '通常 ' + (v.normal ?? '—') + '、エンドレス ' + (v.endless ?? '—'),
+    { aliases: ['neon-siege-best-score-v1'], fallback: true },
+  ),
+  record(
+    'sainome', 'サイノメ', 'sainome.best-records.v1',
+    shape({ version: (n) => n === 1, records: shape({ '300-seconds': shape({ score: count }) }) }),
+    (v) => points(v.records['300-seconds'].score),
+  ),
+  record(
+    'ikagetto', 'イカゲット', 'ikagetto_colossal_pity_v1',
+    shape({ attemptCount: (n) => count(n) && n >= 1 && n <= 9 }),
+    (v) => '巨大イカの出現判定 ' + v.attemptCount + '回目',
+  ),
+  record(
+    'hanabin', 'ハナビン', 'hanabin:profile:v1',
+    shape({
+      bestRuleVersion: (v) => v === 'm4-gameplay-4',
+      bestScore: count, bestChain: count, practiceCompleted: flag, practiceSkipped: flag,
+    }),
+    (v) => points(v.bestScore) + '、' + v.bestChain + '連鎖' + (v.practiceCompleted ? '、練習済み' : ''),
+    {
+      extract: ({ bestRuleVersion, bestScore, bestChain, practiceCompleted, practiceSkipped }) =>
+        ({ bestRuleVersion, bestScore, bestChain, practiceCompleted, practiceSkipped }),
+    },
+  ),
 ];
 const byId = new Map(records.map((r) => [r.id, r]));
 export function collect(storage) {
@@ -296,7 +355,7 @@ export function collect(storage) {
     skipped = [];
   for (const r of records) {
     try {
-      const raw = storage.getItem(r.key);
+      const raw = r.read ? r.read(storage, r.key) : storage.getItem(r.key);
       const aliases = r.aliases
         .filter((key) => r.maximum || (raw === null && (r.fallback || /^kakomare-save-v[12]$/.test(key))))
         .map((key) => storage.getItem(key));
@@ -329,18 +388,19 @@ export function collect(storage) {
   return { entries, skipped };
 }
 
-export function encode(entries) {
-  const text = JSON.stringify({ format, source, entries });
-  decode(text);
+export function encode(entries, from = source) {
+  const text = JSON.stringify({ format, source: from, entries });
+  decode(text, from);
   return text;
 }
-export function decode(text) {
+export function decode(text, from = source) {
+  valid(from === source || from === target);
   valid(typeof text === 'string' && text.length <= limit && bytes(text) <= limit);
   const packet = JSON.parse(text);
   // Our own single-line JSON only, including a check for duplicate object keys.
   valid(
     JSON.stringify(packet) === text &&
-      shape({ format: (x) => x === format, source: (x) => x === source, entries: Array.isArray })(packet),
+      shape({ format: (x) => x === format, source: (x) => x === from, entries: Array.isArray })(packet),
   );
   valid(packet.entries.length > 0 && packet.entries.length <= records.length);
   const seen = new Set();

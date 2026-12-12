@@ -4,9 +4,68 @@ import { chromium, webkit } from 'playwright';
 const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
-for (const engine of [chromium, webkit]) {
-  const browser = await engine.launch();
+async function verifyDirectoryOrigin(browser, site) {
+  const root = site + '/chameleonjp_lab/';
+  const page = await browser.newPage({viewport:{width:402,height:700},locale:'ja-JP',serviceWorkers:'block'});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {value: async data => { window.shareText = data.text; }});
+  });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.href.startsWith(root)) {
+      const file = url.pathname.slice(base.pathname.length) || 'index.html';
+      if (/^(index\.html|games\.html|lab-[\w-]+\.js|play-start-retain\.js|i18n\/[\w-]+\.js)$/.test(file)) {
+        return route.fulfill({ path: new URL(file, dist).pathname, contentType: types[file.split('.').at(-1)] + ';charset=utf-8' });
+      }
+    }
+    if (route.request().resourceType() === 'image') {
+      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});
+    }
+    return route.abort();
+  });
   try {
+    await page.goto(root);
+    await page.locator('#game-rotation_reversi').waitFor({state:'attached'});
+    const list = await page.locator('#gameList article').evaluateAll(cards => cards.map(card => [
+      card.dataset.slug, card.querySelector('.actions > a').href, card.dataset.area,
+      card.querySelector('img.live-cover')?.src || ''
+    ]));
+    assert.ok(list.length > 1);
+    for (const [slug, play, , cover] of list) {
+      assert.equal(new URL(play).origin, site, slug + ' play ' + play);
+      if (cover) assert.equal(new URL(cover).origin, site, slug + ' poster ' + cover);
+    }
+    const game = page.locator('#game-liquid_reversi');
+    await game.locator('[data-accordion]').evaluate(button => button.click());
+    const cover = game.locator('a.game-thumbnail img');
+    await cover.waitFor({state:'attached'});
+    assert.equal(await cover.evaluate(image => image.src), site + '/liquid_reversi/assets/liquid-reversi-share.jpg?v=2');
+    assert.equal(await cover.evaluate(image => image.parentElement.href), site + '/liquid_reversi/');
+    await game.locator('[data-share]').evaluate(button => button.click());
+    const shared = await page.evaluate(() => window.shareText);
+    assert.ok(shared.endsWith(base.origin + '/liquid_reversi/'), 'sharing keeps the published URL until cutover');
+    assert.ok(!shared.includes('https://chameleonjp.com/'));
+    await page.goto(root + 'games.html');
+    const links = await page.locator('h3 a[itemprop="url"], .guide-cover, .ranking-link').evaluateAll(
+      nodes => nodes.map(node => node.href || node.src));
+    assert.ok(links.length > list.length);
+    for (const link of links) assert.equal(new URL(link).origin, site, link);
+    assert.deepEqual(errors, []);
+    return [list,links].map(rows => JSON.stringify(rows).replaceAll(site + '/', '/'));
+  } finally {
+    await page.close();
+  }
+}
+
+for (const engine of [chromium, webkit]) {
+  const browser = await engine.launch(engine === chromium && process.env.CHROMIUM_PATH
+    ? {executablePath:process.env.CHROMIUM_PATH} : {});
+  try {
+    const published = await verifyDirectoryOrigin(browser, base.origin);
+    assert.deepEqual(await verifyDirectoryOrigin(browser, 'https://chameleonjp.com'), published,
+      'home and static directory keep every game, cover, area and ranking path');
     for (const javaScriptEnabled of [false, true]) {
       const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 402, height: 700 }, hasTouch: true });
       await page.route('**/*', route => {

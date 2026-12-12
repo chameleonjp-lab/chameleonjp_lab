@@ -88,7 +88,11 @@ const LabCatalog = (() => {
 
   function withVerifiedPlayUrl(game) {
     const original = game.url;
-    const url = VERIFIED_PLAY_URL_MOVES.get(original);
+    // Keep lookup keys stable if a new catalog outlives a rollback.
+    const key = typeof original === "string"
+      ? original.replace(/^https:\/\/chameleonjp\.com(\/[a-z0-9_-]+\/)$/i, "https://chameleonjp-lab.github.io$1")
+      : original;
+    const url = VERIFIED_PLAY_URL_MOVES.get(key) || (key !== original ? key : null);
     if (!url) return game;
 
     // Match complete URL tokens, not an alias, an unrelated link, or a query variant.

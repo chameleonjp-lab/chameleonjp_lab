@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+import { currentOrigin, publicFiles, publicPage } from './public-origin.mjs';
 import { publishStatistics } from './publish-statistics.mjs';
 import { publishedRows, renderGuide } from './game-guide.mjs';
 
@@ -42,6 +43,16 @@ for (const file of files) {
 const stage = await mkdtemp(join(root, '.lab-pages-build-'));
 console.log(`Build staging retained on failure: ${stage}`);
 await mkdir(join(stage, 'i18n'));
+// Keep test data and operational scripts out of the Pages artifact.
+const transfer = new URL('./domain-transfer/', import.meta.url);
+if (!(await lstat(transfer)).isDirectory()) throw new Error('Unsafe transfer directory');
+await mkdir(join(stage, 'records'));
+const recordFiles = ['index.html', 'records.mjs', 'page.mjs', 'languages.mjs', 'style.css'];
+for (const name of recordFiles) {
+  const file = new URL(name, transfer);
+  if (!(await lstat(file)).isFile()) throw new Error('Unsafe transfer source: ' + name);
+  await copyFile(file, join(stage, 'records', name), constants.COPYFILE_EXCL);
+}
 for (const file of files) await copyFile(join(root, file), join(stage, file), constants.COPYFILE_EXCL);
 // Publication refreshes the guide from the same active records as the home page.
 if (process.env.LAB_REFRESH_GAME_GUIDE === '1') {
@@ -65,6 +76,14 @@ if (process.env.LAB_PUBLISH_STATISTICS === '1') {
   const index = await readFile(join(stage, 'index.html'), 'utf8');
   await writeFile(guidePath, renderGuide(guide, index, snapshot.games));
 }
+// Set both the manual release and hourly rebuild from the same default.
+const publicOrigin = process.env.LAB_PUBLIC_ORIGIN ?? currentOrigin;
+if (publicOrigin !== currentOrigin) {
+  for (const file of publicFiles) {
+    const path = join(stage, file);
+    await writeFile(path, publicPage(file, await readFile(path, 'utf8'), publicOrigin));
+  }
+}
 await writeFile(join(stage, '.nojekyll'), '', { flag: 'wx' });
 await writeFile(join(stage, 'release.json'), `${JSON.stringify({ commit })}\n`, { flag: 'wx' });
 const current = await outputState();
@@ -79,4 +98,4 @@ if (current) {
 }
 // If this fails, old output remains in its retained directory; no deletion/overwrite recovery.
 await rename(stage, destination);
-console.log(`Built ${files.length} runtime files for ${commit}`);
+console.log(`Built ${files.length + recordFiles.length} runtime files for ${commit}`);

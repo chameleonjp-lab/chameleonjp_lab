@@ -15,27 +15,32 @@
   </head>
   <body>
     <main>
-      <header><strong>カメレオンJPの実験場</strong><span>動作確認用</span></header>
-      <h1>記録の引き継ぎ</h1>
+      <header>
+        <select id="lang" aria-label="Language"></select>
+        <a id="back" href="../">作品一覧</a>
+      </header>
+      <h1 id="title">記録の引き継ぎ</h1>
       <p id="guide">このページではまだ記録を扱えません。</p>
       <div id="panel" hidden>
-        <p class="notice">
+        <p class="notice" id="notice">
           対象は一部のゲームの進み具合と自己ベストです。名前、途中のプレイ、未送信の記録、対戦やログインの情報は含みません。
         </p>
         <button id="scan" hidden>この端末の記録を確認</button>
         <label id="upload" hidden
-          >自分で保存したファイルを選択
+          ><span id="choose">ファイルを選択</span>
           <input type="file" id="file" accept=".json,application/json" />
         </label>
         <p id="message" role="status"></p>
         <section id="preview" hidden>
-          <h2>引き継ぐ記録を選択</h2>
+          <h2 id="pick">引き継ぐ記録を選択</h2>
           <p id="note"></p>
+          <button id="all" class="secondary"></button>
           <div id="items"></div>
           <footer>
             <button id="action" disabled>選択してください</button>
           </footer>
         </section>
+        <button id="switch" class="secondary"></button>
       </div>
     </main>
   </body>

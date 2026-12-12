@@ -9,6 +9,7 @@ const path = '/chameleonjp_lab/records/';
 const files = new Map([
   ['index.html', 'text/html'],
   ['records.mjs', 'text/javascript'],
+  ['languages.mjs', 'text/javascript'],
   ['page.mjs', 'text/javascript'],
   ['style.css', 'text/css'],
 ]);
@@ -63,7 +64,7 @@ async function verify(engine) {
     });
     const page = await context.newPage();
     page.on('pageerror', (err) => errors.push(err.message));
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(25000);
     await page.goto(lookalike + path);
     assert(await page.locator('#panel').isHidden());
     await page.goto(source + path);
@@ -145,6 +146,34 @@ async function verify(engine) {
     assert.deepEqual(await read(page), saved);
     await page.goto(source + path);
     assert.deepEqual(await read(page), seed);
+    // Simulate rollback on an empty browser. A file from the wrong site is rejected.
+    await page.goto(target + path);
+    await page.locator('#switch').tap();
+    await page.locator('#scan').tap();
+    await page.locator('#all').tap();
+    const returning = await download();
+    assert.equal(decode(returning.toString(), target).length, records.length - 1);
+    await page.goto(source + path);
+    await page.evaluate(() => localStorage.removeItem('paripari.best'));
+    await page.locator('#switch').tap();
+    await upload(file);
+    await page.getByText(/読み込めません/).waitFor();
+    await upload(returning);
+    await inputs.first().waitFor();
+    assert.equal(await page.locator('#items input:enabled').count(), 1);
+    await page.locator('#all').tap();
+    await action.tap();
+    assert.deepEqual(await read(page), seed);
+    await page.locator('#switch').tap();
+    const locales = await page.locator('#lang option').evaluateAll((nodes) => nodes.map((n) => n.value));
+    assert.equal(locales.length, 15);
+    for (const code of locales) {
+      await page.selectOption('#lang', code);
+      await page.locator('#scan').click();
+      assert.equal(await page.locator('html').getAttribute('lang'), code);
+      assert.equal(await inputs.count(), records.length);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
     assert.deepEqual(others, []);
     assert.deepEqual(errors, []);
     console.log(

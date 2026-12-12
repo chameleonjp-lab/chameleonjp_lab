@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availability, collect, describe, decode, encode, records, restore, limit } from './records.mjs';
+import { source, target, availability, collect, describe, decode, encode, records, restore, limit } from './records.mjs';
 import { sample, seed } from './fixtures.mjs';
 
 function store(rows = {}) {
@@ -20,9 +20,9 @@ test('only recognized slots, no private or pending reads, round trip and repeat'
     },
   });
   assert.deepEqual(skipped, []);
-  assert.equal(entries.length, 26);
+  assert.equal(entries.length, 32);
   assert.deepEqual(new Set(entries.map((r) => r.id)), new Set(Object.keys(sample)));
-  assert.deepEqual(new Set(records.map((r) => r.key)).size, 26);
+  assert.deepEqual(new Set(records.map((r) => r.key)).size, 32);
   for (const [k, v] of Object.entries(seed)) if (v.startsWith('private-')) assert(!read.has(k));
   const file = encode(entries);
   assert(!file.includes('private-'));
@@ -31,7 +31,7 @@ test('only recognized slots, no private or pending reads, round trip and repeat'
   assert(restore(next, entries).every((r) => !r.saved));
   assert.deepEqual(Object.fromEntries(old.data), seed);
   assert.equal(JSON.parse(next.getItem(key('kakomare'))).profile.name, '');
-  assert.equal(next.data.size, 26);
+  assert.equal(next.data.size, 32);
 });
 test('aliases and negative scores survive. Any existing bytes, including damaged saves, block replacement', () => {
   const old = store({
@@ -118,4 +118,35 @@ test('Maron shows the played wave and score separately, preserving its stored ra
   const next = store();
   restore(next, [record]);
   assert.equal(next.getItem(key('maron')), '120000412');
+});
+
+test('rollback copies only empty slots and enforces file origin', () => {
+  const file = encode(all, target);
+  assert.throws(() => decode(file, source));
+  assert.throws(() => decode(encode(all), target));
+  assert.throws(() => encode(all, 'https://chameleonjp.com.example'));
+  const old = store({ 'paripari.best': '1000' });
+  const result = restore(old, decode(file, target));
+  assert.equal(result.filter((r) => r.saved).length, 31);
+  assert.equal(old.getItem('paripari.best'), '1000');
+});
+test('separate progress from identity, decks, tickets, previous rules and pending submissions', () => {
+  const data = {
+    ...seed,
+    'grid-signal-arena-save-v1': JSON.stringify({
+      version: 1, folders: ['private-deck'], records: { highScore: 1234, bestWave: 2 },
+    }),
+  };
+  const { entries } = collect(store(data));
+  assert.deepEqual(entries.find((e) => e.id === 'masumen').data, { highScore: 1234, bestWave: 5 });
+  assert(!encode(entries).includes('private-'));
+  assert(availability(store({ 'grid-signal-arena-save-v1': '{}' }), { id: 'masumen' }));
+  for (const [id, patch] of [
+    ['ikagetto', { attemptCount: 10 }], ['sainome', { ticket: 'no' }],
+    ['hanabin', { bestRuleVersion: 'unknown' }], ['sabasaba', { normal: 'no' }],
+    ['masumen', { bestWave: -1 }],
+  ]) {
+    const entry = entries.find((e) => e.id === id);
+    assert.throws(() => encode([{ id, data: { ...entry.data, ...patch } }]));
+  }
 });
