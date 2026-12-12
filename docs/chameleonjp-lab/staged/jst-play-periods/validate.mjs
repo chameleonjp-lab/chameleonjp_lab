@@ -3,6 +3,7 @@ const slugPattern = /^[a-z0-9][a-z0-9_]{0,95}$/;
 const validCount = n => Number.isSafeInteger(n) && n >= 0;
 const dayMs = 86400000;
 const hourMs = 3600000;
+const tokyoDay = ms => Math.floor((ms + 9 * hourMs) / dayMs);
 const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function validateRecentPlayPeriods(snapshot, expectedEligibleSlugs, nowMs, minimumCaptureMs) {
@@ -19,7 +20,9 @@ export function validateRecentPlayPeriods(snapshot, expectedEligibleSlugs, nowMs
       block.generated_at !== snapshot.generated_at) {
     throw new Error('Missing, stale or mismatched period capture');
   }
-  const localMidnight = Math.floor((stamp + 9 * hourMs) / dayMs) * dayMs;
+  // A recent capture from yesterday cannot be today's period data after midnight.
+  if (tokyoDay(stamp) !== tokyoDay(nowMs)) throw new Error('Period capture is not from the current JST day');
+  const localMidnight = tokyoDay(stamp) * dayMs;
   const anchor = days => new Date(localMidnight - (days - 1) * dayMs).toISOString().slice(0,10);
   if (block.since_7_jst !== anchor(7) || block.since_30_jst !== anchor(30)) {
     throw new Error('Incorrect JST period anchors');
