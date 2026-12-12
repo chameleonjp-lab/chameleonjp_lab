@@ -153,11 +153,14 @@ try {
     select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb) as document
   `, [anchor, JSON.stringify(prior)])).rows;
   assert.deepEqual(empty.document, {summary:{...prior,last_7_plays:0,last_30_plays:0},play_periods:[]});
-  await db.exec('set local role anon');
   assert.equal((await db.query(`
-    select has_function_privilege(current_user,
-       'private.lab_recent_play_periods_rehearsal_v1(timestamptz,jsonb)', 'execute') as allowed
+    select has_function_privilege('anon',
+       'private.lab_recent_play_periods_rehearsal_v1(timestamptz,jsonb)'::regprocedure::oid, 'execute') as allowed
   `)).rows[0].allowed, false);
+  await db.exec('set local role anon');
+  await assert.rejects(db.query(`
+    select private.lab_recent_play_periods_rehearsal_v1($1::timestamptz, $2::jsonb)
+  `, [anchor, JSON.stringify(prior)]), {code:'42501'});
   await db.exec('rollback');
   console.log('Same-source 7/30 JST rehearsal passed: rolling divergence, cutoff, replay dedup, TA, and hidden/empty periods.');
   console.log('Play summary verified across all three Tokyo date boundaries, distinct ranked names, guest receipts and hidden games.');
