@@ -266,6 +266,14 @@ test('identity-first transition model separates covered, proven-new and unknown 
   // A distinct receipt for a genuinely new play on the other title still proceeds.
   await db.query("insert into migration_authority values ($1,'paripari','2026-12-12','new')",[C]);
   assert.deepEqual(await submit([row(C,'2026-12-12','paripari')]),[[C,'added']]);
+  // A previously conflicting receipt stays recoverable; only conclusive evidence is frozen.
+  await db.query("update migration_authority set disposition='waiting' where id=$1",[L]);
+  assert.deepEqual(await submit([row(L,'2026-12-11','ironarabe')]),[[L,'hold']]);
+  await db.query("update migration_authority set disposition='baseline' where id=$1",[L]);
+  assert.deepEqual(await submit([row(L,'2026-12-11','ironarabe')]),[[L,'already-covered']]);
+  await db.query("update migration_authority set disposition='new' where id=$1",[L]);
+  assert.deepEqual(await submit([row(L,'2026-12-11','ironarabe')]),[[L,'already-covered']]);
+  assert.deepEqual(await submit([row(L,'2026-12-12','paripari')]),[[L,'conflict']]);
   const counts=(await db.query("select slug,day::text,count(*)::int as n from migration_credits group by slug,day order by day")).rows;
   assert.deepEqual(counts,[{slug:'iroate',day:'2026-12-10',n:1},{slug:'iroate',day:'2026-12-11',n:1},{slug:'paripari',day:'2026-12-12',n:1}]);
   console.log('transition fixture: never add covered, unknown or conflicting receipts; accepted IDs and original days remain fixed on replay.');
