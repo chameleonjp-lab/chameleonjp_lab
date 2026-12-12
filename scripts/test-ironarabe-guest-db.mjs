@@ -654,3 +654,63 @@ test('a missing stats function aborts the fresh installation before creating gue
     [{ guest_table: null, guest_rpc: null, stats_rpc: null }]);
   } finally { await db.close(); }
 });
+
+test('a common Ironarabe receipt cannot settle a dedicated stage or named conflict', async () => {
+  const db = await setupIroateStats();
+  try {
+    await db.exec(migration);
+    const firstId=randomUUID(), newId=randomUUID(), unknownId=randomUUID();
+    const namedId='10000000-0000-4000-8000-000000000001';
+    const versionB=validVersion.replace('sunset','aurora');
+    const first=await asRole(db,'anon',()=>guest(db,firstId));
+    assert.equal(first.accepted,true);
+    const baseline=await stats(db,'ironarabe');
+    const shared=await load('../docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql');
+    await db.exec(shared);
+    const val=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0]??{})[0];
+    assert.equal(await val("select private.enable_lab_counted_starts_v1('ironarabe')"),true);
+    const common=id=>asRole(db,'anon',()=>val("select public.lab_record_play_start_v1($1,'ironarabe')",[id]));
+    const officialRejections=[await asRole(db,'anon',()=>guest(db,firstId,versionB)),
+      await asRole(db,'anon',()=>guest(db,namedId))];
+    assert.deepEqual(officialRejections,[{accepted:false,reason:'start_id_conflict'},
+      {accepted:false,reason:'start_id_conflict'}]);
+    assert.equal(await common(firstId),true);
+    assert.equal(await common(namedId),true);
+    assert.deepEqual(await stats(db,'ironarabe'),{...baseline,total_play_count:baseline.total_play_count+2},
+      'isolated public readers cannot detect the dedicated refusal from the common acknowledgement alone');
+
+    // Sandbox-only authority and preview. Retain the original guest ACK and
+    // never infer proof from a boolean returned by the stage-unaware endpoint.
+    const authority=new Map([[firstId,{version:validVersion,basis:'covered'}],
+      [newId,{version:versionB,basis:'new'}]]);
+    const preview=new Set();
+    async function reconcile(id,version) {
+      if (await val('select exists(select 1 from private.game_play_sessions where start_id=$1)',[id]))
+        return 'named-conflict';
+      const expected=authority.get(id);
+      if (!expected) return 'hold';
+      if (expected.version!==version) return 'stage-conflict';
+      if (expected.basis==='covered') return 'already-covered';
+      if (preview.has(id)) return 'already-credited';
+      const dedicatedVersion=await val('select client_version from private.ironarabe_guest_plays_v1 where start_id=$1',[id]);
+      if (dedicatedVersion && dedicatedVersion!==version) return 'stage-conflict';
+      const commonAccepted=await val("select exists(select 1 from private.lab_counted_starts_v1 where game_slug='ironarabe' and play_id=$1)",[id]);
+      if (!dedicatedVersion && !commonAccepted) return 'hold';
+      preview.add(id);
+      return 'added';
+    }
+    assert.equal(await reconcile(firstId,versionB),'stage-conflict');
+    assert.equal(await reconcile(firstId,validVersion),'already-covered');
+    assert.equal(await reconcile(namedId,validVersion),'named-conflict');
+    assert.equal(await common(unknownId),true);
+    assert.equal(await reconcile(unknownId,versionB),'hold');
+    assert.equal(await reconcile(newId,versionB),'hold');
+    assert.equal(await common(newId),true);
+    assert.equal(await reconcile(newId,versionB),'added');
+    assert.equal((await asRole(db,'anon',()=>guest(db,newId,versionB))).accepted,true);
+    assert.equal(await reconcile(newId,versionB),'already-credited');
+    assert.deepEqual([...preview],[newId]);
+    assert.equal((await asRole(db,'anon',()=>guest(db,firstId))).play_id,first.play_id);
+    assert.equal((await stats(db,'ironarabe')).player_count,baseline.player_count);
+  } finally { await db.close(); }
+});
