@@ -316,14 +316,17 @@ try{
   await poll(()=>page.evaluate(()=>window.clients?.some(c=>c.ready())),'normal owner for hard after OFF');
   await tick(due-1);assert.deepEqual(await attempts(batch),[]);
   await tick(due);
-  await poll(async()=>(await lookup(failed.key)).ack===2,'confirmed replay');
-  assert.equal((await lookup(later.key)).ack,0);
-  assert.deepEqual(await counts(),[2,1]);
+  // Once the per-mode Retry-After floor clears, the day bucket with an older
+  // due timestamp wins. The previously accepted/lost-ACK packet follows one slot later.
+  await poll(async()=>(await lookup(later.key)).ack===1,'today accepted at shared floor');
+  assert.equal((await lookup(failed.key)).ack,0);
+  assert.deepEqual(await counts(),[3,1]);
   await tick(due+59999);assert.deepEqual(await attempts(batch),[due]);
   await tick(due+60000);
-  await poll(async()=>(await lookup(later.key)).ack===1,'today accepted');
+  await poll(async()=>(await lookup(failed.key)).ack===2,'confirmed replay without increment');
+  assert.deepEqual(await counts(),[3,1]);
   assert.deepEqual(await attempts(batch),[due,due+60000]);
-  assert.deepEqual(of(batch).filter(e=>e.body.p_game_slug===hard).map(e=>e.body),[packet(failed),packet(failed),packet(later)]);
+  assert.deepEqual(of(batch).filter(e=>e.body.p_game_slug===hard).map(e=>e.body),[packet(failed),packet(later),packet(failed)]);
   const v1=await play('normal','retire',due+60000);
   assert.equal(new Set(ids).size,5);
   const shadow='chameleonjp-lab:play-start-retained:v2:'+v1;
