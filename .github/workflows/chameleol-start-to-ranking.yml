@@ -1,0 +1,49 @@
+name: Chameleol isolated original-day contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-chameleol-receiver-browser.mjs'
+      - '.github/workflows/chameleol-start-to-ranking.yml'
+      - 'docs/chameleonjp-lab/sql/kamereoru-lab-period-v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-chameleol:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/chameleol
+          ref: 9666ff0c288d32e9a2db0830e62057f5aa43f461
+          path: chameleol-isolated
+          persist-credentials: false
+          sparse-checkout: |
+            src/storage
+            src/guidance
+            src/presentation
+            src/rules
+            supabase/functions/_shared/kamereoru
+            docs/staged/anonymous-batch
+            tests/network/fixtures/anonymous-batch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise the fixed adapter against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C chameleol-isolated rev-parse HEAD)" = 9666ff0c288d32e9a2db0830e62057f5aa43f461
+          node scripts/test-chameleol-receiver-browser.mjs ./chameleol-isolated "$START_COUNT_ENGINE"
