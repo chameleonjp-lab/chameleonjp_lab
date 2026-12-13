@@ -24,6 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        variant: [baseline, corrected]
     container:
       image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
       options: --ipc=host
@@ -34,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: chameleonjp-lab/binkarabin
-          ref: e0250680724f8a3831a27a6cbe910eab6400939b
+          ref: ${{ matrix.variant == 'baseline' && 'e0250680724f8a3831a27a6cbe910eab6400939b' || '01ee35e66e419d1557ef571aa1a57bb25cc378dc' }}
           path: binkarabin-isolated
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -44,6 +45,8 @@ jobs:
       - name: Verify starts and ranking records in disposable SQL
         env:
           START_COUNT_ENGINE: ${{ matrix.engine }}
+          START_COUNT_VARIANT: ${{ matrix.variant }}
+          START_COUNT_GAME_SHA: ${{ matrix.variant == 'baseline' && 'e0250680724f8a3831a27a6cbe910eab6400939b' || '01ee35e66e419d1557ef571aa1a57bb25cc378dc' }}
         run: |
-          test "$(git -C binkarabin-isolated rev-parse HEAD)" = e0250680724f8a3831a27a6cbe910eab6400939b
-          node scripts/test-binkarabin-receiver-browser.mjs ./binkarabin-isolated "$START_COUNT_ENGINE"
+          test "$(git -C binkarabin-isolated rev-parse HEAD)" = "$START_COUNT_GAME_SHA"
+          node scripts/test-binkarabin-receiver-browser.mjs ./binkarabin-isolated "$START_COUNT_ENGINE" "$START_COUNT_VARIANT"

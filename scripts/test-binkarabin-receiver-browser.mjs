@@ -11,8 +11,10 @@ import {PGlite} from '@electric-sql/pglite';
 import {chromium,webkit} from 'playwright';
 const engine=process.argv[3];
 assert.ok(engine==='chromium'||engine==='webkit','unsupported test engine');
+const variant=process.argv[4]??'baseline';
+assert.ok(variant==='baseline'||variant==='corrected','unknown fixture variant');
 const pins={
-  "game/index.html": "d641f4e33a807fc8ba63b2b9d93ae49c36805a7b464e3241fa571a8bdfa57765",
+  "game/index.html": variant==='baseline'?'d641f4e33a807fc8ba63b2b9d93ae49c36805a7b464e3241fa571a8bdfa57765':'d491c2b092b1c0b885ed37a90976c613c4448fdfe32a36f3bf2ae68faa3ea5d6',
   "play-start.js": "09e071c3a4531414871286fc531e19e44263128d77d72ac1582c86e7a90f0eba",
   "play-start-backup.mjs": "68da1e20c8876856b939cdb010b097002be8e647f634bd0e343516c4392f3ef5",
   "play-start-batch.mjs": "fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa",
@@ -201,7 +203,8 @@ try{
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.state==='pending'&&state.countStatus==='countRecorded',queued+id);
   assert.equal(await total(),0,'neither an outcome ACK nor an ascending score can confirm a start');
   assert.equal(of(outcome)[0].reply.accepted,true);
-  console.log('Before any start reaches SQL, result telemetry alone shows:',await page.locator('#countStatus').textContent());
+  const stated=await page.locator('#countStatus').textContent();
+  assert.equal(stated,variant==='baseline'?'プレイ回数を記録しました。':'プレイ回数の記録は未確認です。');
   const payload={p_submission_id:id,p_display_name:'Bini',p_game_slug:slug,p_score:Math.round(result.elapsedMs),p_client_version:'binkarabin_common_20261031'};
   assert.ok(payload.p_score>0);
   assert.deepEqual(of(score).map(x=>x.body),[payload]);
