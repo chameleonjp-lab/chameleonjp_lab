@@ -341,6 +341,15 @@ try {
   `);
   await db.exec(activeTranslation.replace(marker,genericClause+marker)); // Disposable combined precondition; not a production migration.
   assert.deepEqual(await counts('2026-11-13 00:00+09'),beforeUpgrade);
+  await db.exec("insert into public.games(game_slug,is_active) values ('other_batch_fixture',true); insert into private.lab_play_batch_days_v1 values ('other_batch_fixture','2026-12-10',3)");
+  const combinedMonth=await counts('2026-11-13 00:00+09');
+  const combinedWeek=await counts('2026-12-06 00:00+09');
+  const combinedTotals=await readSummary();
+  const extra={game_slug:'other_batch_fixture',play_count:3};
+  assert.deepEqual(combinedMonth,[...beforeUpgrade,extra]);
+  assert.deepEqual(combinedWeek,[...beforeWeek,extra]);
+  assert.equal(combinedTotals.last_7_plays,beforeTotals.last_7_plays+3);
+  assert.equal(combinedTotals.last_30_plays,beforeTotals.last_30_plays+3);
   const combinedSaved=(await db.query("select pg_get_functiondef('lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure) as ddl")).rows[0].ddl;
   const difference='and s.started_at < m.hi group by 1';
   assert.equal(combinedSaved.split(difference).length,2);
@@ -349,14 +358,15 @@ try {
   await assert.rejects(db.exec(candidate),/Reconcile the changed play-period reader/);
   await db.exec('rollback');
   assert.equal((await db.query("select to_regclass('private.chinchiro_batch_policy_v1') is null as rolled_back")).rows[0].rolled_back,true);
-  assert.deepEqual(await counts('2026-11-13 00:00+09'),beforeUpgrade);
+  assert.deepEqual(await counts('2026-11-13 00:00+09'),combinedMonth);
   await db.exec(combinedSaved);
   await db.exec(candidate);
   const afterUpgrade=await counts('2026-11-13 00:00+09');
-  assert.deepEqual(afterUpgrade,beforeUpgrade);
-  assert.deepEqual(await counts('2026-12-06 00:00+09'),beforeWeek);
-  assert.deepEqual(await readSummary(),beforeTotals);
+  assert.deepEqual(afterUpgrade,combinedMonth);
+  assert.deepEqual(await counts('2026-12-06 00:00+09'),combinedWeek);
+  assert.deepEqual(await readSummary(),combinedTotals);
   assert.equal((await db.query('select not accepting as disabled from private.chinchiro_batch_policy_v1')).rows[0].disabled,true);
+  await db.exec("delete from private.lab_play_batch_days_v1 where game_slug='other_batch_fixture'; delete from public.games where game_slug='other_batch_fixture'");
   console.log('Chinchiro install preserves both reported game totals and rejects a changed reader without installing any objects.');
   await db.exec("update public.games set is_active=false where game_slug='liquid_reversi'");
   assert.deepEqual(await counts('2026-11-13 00:00+09'), rotation(66316));
