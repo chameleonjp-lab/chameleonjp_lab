@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname,resolve,sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const engine=process.env.START_COUNT_ENGINE||'chromium';
 const browsers=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -10,6 +11,63 @@ const game=process.env.PORCH_CHECKOUT;
 assert.ok(game,'a pinned Porch Pirate checkout is required');
 const fixture=new URL('../',import.meta.url);
 const common=new Map(await Promise.all(['play-start.js','play-start-backup.mjs'].map(async name=>[name,await readFile(new URL(name,fixture))])));
+const journalCheckout=process.env.JOURNAL_CHECKOUT;
+assert.ok(journalCheckout,'a pinned journal sender checkout is required');
+const journalRoot=pathToFileURL(resolve(journalCheckout)+sep);
+const exact=(input,pairs)=>pairs.reduce((acc,[from,to])=>{
+  assert.equal(acc.split(from).length,2,'candidate patch anchor: '+from);
+  return acc.replace(from,to);
+},input);
+const journal=new Map(await Promise.all([
+  ['play-start.js',[
+ [
+  "const ROTATION_REVERSI = 'rotation_reversi';",
+  "const ROTATION_REVERSI = 'rotation_reversi';\nconst PORCH_PIRATE = 'porch_pirate';\nconst journalListSlugs = new Set([ROTATION_REVERSI, PORCH_PIRATE]);"
+ ],
+ [
+  "'liquid_reversi', 'mojisu_mahou'",
+  "'liquid_reversi', PORCH_PIRATE, 'mojisu_mahou'"
+ ],
+ [
+  "row.slug===ROTATION_REVERSI&&row.mode==='default'&&guardedRotation",
+  "journalListSlugs.has(row.slug)&&row.mode==='default'&&guardedRotation"
+ ],
+ [
+  "play.slug === ROTATION_REVERSI && (play.mode??'default') === 'default'",
+  "journalListSlugs.has(first.slug) && play.slug === first.slug && (play.mode??'default') === 'default'"
+ ],
+ [
+  "p_game_slug:ROTATION_REVERSI,p_play_ids:claim.rows.map(r=>r.id)",
+  "p_game_slug:claim.rows[0].slug,p_play_ids:claim.rows.map(r=>r.id)"
+ ],
+ [
+  "play=>play.slug===ROTATION_REVERSI",
+  "play=>journalListSlugs.has(play.slug)"
+ ],
+ [
+  "if(list?.length>1)return sendRotationJournalList(module,list,now);",
+  "if(list?.length>1&&(next.slug===ROTATION_REVERSI||now>=listUnavailableUntil))return sendRotationJournalList(module,list,now);"
+ ],
+ [
+  "      const retry=response.headers?.get('retry-after')??'';",
+  "      if(response.status===404&&claim.rows[0].slug===PORCH_PIRATE)listUnavailableUntil=Date.now()+60*minute;\n      const retry=response.headers?.get('retry-after')??'';"
+ ]
+]],
+  ['play-start-backup.mjs',[
+ [
+  "const rotationListId = 'rotation_reversi';",
+  "const journalListIds = new Set(['rotation_reversi','porch_pirate']);"
+ ],
+ [
+  "row?.slug===rotationListId",
+  "journalListIds.has(row?.slug)"
+ ],
+ [
+  "if(!validRotationRow(row)||ids.has(row.id.toLowerCase())||row.time>now-60000)",
+  "if(!validRotationRow(row)||row.slug!==rows[0].slug||ids.has(row.id.toLowerCase())||row.time>now-60000)"
+ ]
+]]
+].map(async ([name,patch])=>[name,exact(await readFile(new URL(name,journalRoot),'utf8'),patch)])));
 const readSql=name=>readFile(new URL('docs/chameleonjp-lab/sql/'+name,fixture),'utf8');
 const browser=await browsers[engine].launch(engine==='chromium'
   ? {args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {});
@@ -83,7 +141,7 @@ try {
   const anchor="'liquid_reversi', 'mojisu_mahou'";
   assert.equal(source.split(anchor).length,2,'optional list allowlist anchor changed');
   const proposed=source.replace(anchor,"'liquid_reversi', 'porch_pirate', 'mojisu_mahou'");
-  for(const [candidate,denied,loseFirst] of [[false,false,false],[false,true,false],[true,false,false],[true,true,false],[true,false,true],[true,true,true]]) {
+  for(const [candidate,denied,loseFirst] of [[0,false,false],[0,true,false],[1,false,false],[1,true,false],[1,false,true],[1,true,true],[2,false,false],[2,true,false],[2,true,true]]) {
     const ctx=await browser.newContext({viewport:{width:402,height:700},hasTouch:true,locale:'ja-JP',serviceWorkers:'block'});
     const posted=[], errors=[];
     let drop=loseFirst;
@@ -121,8 +179,9 @@ try {
             return route.fulfill({json:reply,headers:cors});
           }
           if(u.origin===origin && u.pathname.startsWith('/chameleonjp_lab/')){
-            const bytes=common.get(u.pathname.split('/').at(-1));
-            if(bytes)return route.fulfill({contentType:'text/javascript',body:candidate&&u.pathname.endsWith('/play-start.js')?proposed:bytes});
+            const name=u.pathname.split('/').at(-1);
+            const bytes=candidate===2?journal.get(name):common.get(name);
+            if(bytes)return route.fulfill({contentType:'text/javascript',body:candidate===1&&name==='play-start.js'?proposed:bytes});
           }
           if(!u.href.startsWith(home)||req.method()!=='GET')return route.abort();
           const rel=decodeURIComponent(u.pathname.slice('/porch_pirate/'.length)||'index.html');
@@ -150,7 +209,7 @@ try {
       }
       const before=await until(()=>pending(page),x=>x.length===count,'real starts were not all persisted');
       assert.ok(before.some(([id])=>id===started[0][0]));
-      const expectedGroup=candidate&&!denied?16:1;
+      const expectedGroup=candidate===2||candidate===1&&!denied?16:1;
       assert.equal(new Set(before.map(([id])=>id)).size,count);
       assert.ok(before.every(([,time])=>time===t));
       assert.equal(posted.length,0,'offline starts must not POST');

@@ -33,6 +33,12 @@ jobs:
           ref: 9edba8651d778d8c3feae74e6b0010deeca03f91
           path: porch-isolated
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/chameleonjp_lab
+          ref: 5dd6ab106871dc38bd94a1e954d8bed93c4077cf
+          path: journal-isolated
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -40,7 +46,9 @@ jobs:
       - name: Play a fixed game build against versioned isolated Lab SQL
         env:
           START_COUNT_ENGINE: ${{ matrix.engine }}
+          JOURNAL_CHECKOUT: ${{ github.workspace }}/journal-isolated
           PORCH_CHECKOUT: ${{ github.workspace }}/porch-isolated
         run: |
           test "$(git -C porch-isolated rev-parse HEAD)" = 9edba8651d778d8c3feae74e6b0010deeca03f91
+          test "$(git -C journal-isolated rev-parse HEAD)" = 5dd6ab106871dc38bd94a1e954d8bed93c4077cf
           node scripts/test-porch-lab-start-game-browser.mjs
