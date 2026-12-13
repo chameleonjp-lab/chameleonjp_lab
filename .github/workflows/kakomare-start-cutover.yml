@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/kakomare-start-cutover.yml'
       - 'scripts/test-kakomare-start-cutover.mjs'
+      - 'scripts/test-kakomare-named-hold.mjs'
       - 'docs/chameleonjp-lab/kakomare-start-cutover.md'
 permissions:
   contents: read
@@ -25,6 +26,7 @@ jobs:
           sparse-checkout: |
             /ranking-manifest.json
             /src/app/AppController.ts
+            /src/app/start-handoff.mjs
             /src/services/RankingRunStore.ts
             /src/services/RankingClient.ts
             /src/data/competitiveRules.ts
@@ -37,3 +39,42 @@ jobs:
         run: |
           test "$(git -C kakomare-isolated rev-parse HEAD)" = 1467b5e83c06093dda0277a6a4418dd3da964e45
           node scripts/test-kakomare-start-cutover.mjs . ./kakomare-isolated
+      - name: Reopen a local store in 18 fresh Node processes
+        run: node scripts/test-kakomare-named-hold.mjs node ./kakomare-isolated
+  isolated-browser-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: chameleonjp-lab/kakomare
+          ref: 1467b5e83c06093dda0277a6a4418dd3da964e45
+          path: kakomare-isolated
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranking-manifest.json
+            /src/app/AppController.ts
+            /src/app/start-handoff.mjs
+            /src/services/RankingRunStore.ts
+            /src/services/RankingClient.ts
+            /src/data/competitiveRules.ts
+            /src/data/rankingConfig.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache"
+      - name: Reopen isolated local profiles with network requests blocked
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node scripts/test-kakomare-named-hold.mjs "$ENGINE" ./kakomare-isolated
