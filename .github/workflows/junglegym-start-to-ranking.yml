@@ -44,4 +44,4 @@ jobs:
           START_COUNT_ENGINE: ${{ matrix.engine }}
         run: |
           test "$(git -C jungle-isolated rev-parse HEAD)" = f15e17381dbce12952209cd50eaf7421b92d05bc
-          node scripts/test-junglegym-receiver-browser.mjs ./jungle-isolated
+          node scripts/test-junglegym-receiver-browser.mjs ./jungle-isolated "$START_COUNT_ENGINE"
