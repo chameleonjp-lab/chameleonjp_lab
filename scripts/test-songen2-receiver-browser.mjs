@@ -225,6 +225,10 @@ try{
   await page.click('#retryBtn');
   assert.deepEqual(await page.evaluate(()=>readAll('starts',true)),[guest]);
   const again=await go();
+  // The result button debounces for 250ms. The fake wall clock was still
+  // frozen at the fifth outcome even after the replay countdown completed.
+  // Advance after recording the start, preserving the original JST bucket.
+  await page.evaluate(()=>{window.at+=251});
   assert.equal((await retire()).receipt.id,again);
   await waitTotal(2);
   const ids=await page.evaluate(()=>readAll('starts',true));
