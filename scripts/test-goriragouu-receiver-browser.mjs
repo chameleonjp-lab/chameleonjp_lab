@@ -200,7 +200,21 @@ try{
     &&!Object.keys(localStorage).some(k=>k.startsWith('chameleonjp-lab:play-start-batch-ingress:v2:'))
     &&(await readAll('buckets'))[0]?.total===2);
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('goriragouu:play-start-handoff:v1:'))),false);
-  const ids=await page.evaluate(()=>readAll('starts',true));
+  const getIdentitySnapshot=async p=>p.evaluate(()=>new Promise((ok,fail)=>{
+    const request=indexedDB.open('chameleonjp-lab-play-start-batch-v2');
+    request.onupgradeneeded=()=>request.transaction.abort();request.onerror=()=>fail(request.error);
+    request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction(['starts','buckets'],'readonly'),starts=tx.objectStore('starts');
+      const keys=starts.getAllKeys(), count=starts.count(), buckets=tx.objectStore('buckets').getAll();
+      tx.oncomplete=()=>{db.close();ok({keys:keys.result,count:count.result,buckets:buckets.result});};
+      tx.onabort=()=>{db.close();fail(tx.error);};
+    };
+  }));
+  const snapshot=await getIdentitySnapshot(page),ids=snapshot.keys;
+  assert.equal(snapshot.count,2,JSON.stringify({
+    keys:ids.length,namedPresent:ids.includes(named),legacyIncluded:ids.includes(old.p_play_id),
+    buckets:snapshot.buckets.map(({slug,mode,day,total})=>({slug,mode,day,total}))
+  }));
   assert.equal(ids.length,2);assert.ok(ids.includes(named)&&!ids.includes(old.p_play_id));
   const payload=of(score)[0].body;
   assert.deepEqual(payload,{p_submission_id:named,p_game_slug:slug,p_display_name:'Gori',p_score:500,p_client_version:'goriragouu_v20260729_01'});
