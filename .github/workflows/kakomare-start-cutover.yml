@@ -1,0 +1,39 @@
+name: Kakomare start cutover (known overlap and omission)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/kakomare-start-cutover.yml'
+      - 'scripts/test-kakomare-start-cutover.mjs'
+      - 'docs/chameleonjp-lab/kakomare-start-cutover.md'
+permissions:
+  contents: read
+jobs:
+  reproduce-known-risks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: chameleonjp-lab/kakomare
+          ref: 1467b5e83c06093dda0277a6a4418dd3da964e45
+          path: kakomare-isolated
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranking-manifest.json
+            /src/app/AppController.ts
+            /src/services/RankingRunStore.ts
+            /src/services/RankingClient.ts
+            /src/data/competitiveRules.ts
+            /src/data/rankingConfig.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache"
+      - name: Reproduce conditions, not a release gate
+        run: |
+          test "$(git -C kakomare-isolated rev-parse HEAD)" = 1467b5e83c06093dda0277a6a4418dd3da964e45
+          node scripts/test-kakomare-start-cutover.mjs . ./kakomare-isolated
