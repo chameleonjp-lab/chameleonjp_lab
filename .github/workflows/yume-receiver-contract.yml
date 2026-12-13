@@ -1,0 +1,51 @@
+name: Yume isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-yume-receiver-browser.mjs'
+      - '.github/workflows/yume-receiver-contract.yml'
+      - 'play-start*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'scripts/fixtures/common-score-receipt.sql'
+      - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-yume-receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        game:
+          - { variant: before, ref: 71599a27ebca7bdee58e7072ce0dd2082bc21389 }
+          - { variant: after, ref: 48eff7cd2e8ae78d403f339adff69a23e413ec64 }
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/yume_wo_mitandakedosa
+          ref: ${{ matrix.game.ref }}
+          path: yume-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify starts and ranking records in disposable SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C yume-isolated rev-parse HEAD)" = ${{ matrix.game.ref }}
+          node scripts/test-yume-receiver-browser.mjs ./yume-isolated "$START_COUNT_ENGINE" "${{ matrix.game.variant }}"
