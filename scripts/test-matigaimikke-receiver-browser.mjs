@@ -249,15 +249,22 @@ try{
   await open(due-1);
   await poll(()=>page.evaluate(()=>window.clients?.some(c=>c.ready())),'easy owner after OFF');
   await tick(due-1);assert.deepEqual(await attempts(batch),[]);
+  // At the retry floor both days are eligible. The due index gives the new
+  // day's earlier deadline priority, but the same-mode pacing meter allows
+  // only one batch. Yesterday's unconfirmed receipt must remain until then.
+  assert.ok(later.due<due);
   await tick(due);
-  await poll(async()=>(await lookup(failed.key)).ack===2,'confirmed replay');
-  assert.equal((await lookup(later.key)).ack,0);
-  assert.deepEqual(await counts(),[2,1,1]);
+  await poll(async()=>(await lookup(later.key)).ack===1,'today accepted after retry floor');
+  assert.deepEqual([(await lookup(failed.key)).ack,(await lookup(failed.key)).attempts],[0,1]);
+  assert.deepEqual(await counts(yesterday),[2,1,1]);
+  assert.deepEqual(await counts(today),[1,0,0]);
   await tick(due+59999);assert.deepEqual(await attempts(batch),[due]);
   await tick(due+60000);
-  await poll(async()=>(await lookup(later.key)).ack===1,'today accepted');
+  await poll(async()=>(await lookup(failed.key)).ack===2,'yesterday re-acknowledged after pacing');
   assert.deepEqual(await attempts(batch),[due,due+60000]);
-  assert.deepEqual(of(batch).filter(e=>e.body.p_game_slug===easy).map(e=>e.body),[packet(failed),packet(failed),packet(later)]);
+  assert.deepEqual(of(batch).filter(e=>e.body.p_game_slug===easy).map(e=>e.body),[packet(failed),packet(later),packet(failed)]);
+  assert.deepEqual(await counts(yesterday),[2,1,1]);
+  assert.deepEqual(await counts(today),[1,0,0]);
   const v1=await play('superHard',superHard,'Mikke','sendReceived',due+60000);
   assert.equal(new Set(ids).size,6);
   const shadow='chameleonjp-lab:play-start-retained:v2:'+v1;
