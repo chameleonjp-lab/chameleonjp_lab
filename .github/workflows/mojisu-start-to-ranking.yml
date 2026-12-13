@@ -1,0 +1,53 @@
+name: Mojisu isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-mojisu-receiver-browser.mjs'
+      - '.github/workflows/mojisu-start-to-ranking.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'docs/chameleonjp-lab/sql/20260828015126_ranking_submission_contract_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20260829065129_ranking_start_idempotency_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-start-receipt-jst-v1.sql'
+      - 'docs/chameleonjp-lab/sql/mojisu-mahou-lab-activate.sql'
+      - 'docs/chameleonjp-lab/sql/mojisu-start-batch-v1.sql'
+permissions:
+  contents: read
+jobs:
+  isolated-mojisu-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/mojisu_mahou
+          ref: 8e7a9dd77affca8a98190a4558f3cee1bffb2de0
+          path: mojisu-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise legacy and staged receipt routes against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C mojisu-isolated rev-parse HEAD)" = 8e7a9dd77affca8a98190a4558f3cee1bffb2de0
+          node scripts/test-mojisu-receiver-browser.mjs ./mojisu-isolated
