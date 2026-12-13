@@ -107,6 +107,7 @@ try {
             assert.equal(req.method(),'POST');
             const p=req.postDataJSON();
             assert.equal(p.p_game_slug,slug);
+            const began=performance.now();
             const ids=(await db.query('select public.lab_record_play_start_list_v1($1,$2::uuid[]) as ids',
               [p.p_game_slug,'{'+p.p_play_ids.join(',')+'}'])).rows[0].ids;
             posted.push({ids:p.p_play_ids,dbRoundTripMs:performance.now()-began,bytes:Buffer.byteLength(req.postData()),response:Buffer.byteLength(JSON.stringify(ids))});
