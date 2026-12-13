@@ -8,6 +8,8 @@ on:
       - 'scripts/fixtures/lab-batch-foundation.sql'
       - 'docs/chameleonjp-lab/sql/elevator-jump-*.sql'
       - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/lab-start-receipt-jst-v1.sql'
+      - 'package-lock.json'
       - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
       - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
       - 'docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql'
