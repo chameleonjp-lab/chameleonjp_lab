@@ -64,10 +64,12 @@ function canDrainStarts() {
 }
 const minute = 60_000;
 const ROTATION_REVERSI = 'rotation_reversi';
+const PORCH_PIRATE = 'porch_pirate';
+const journalListSlugs = new Set([ROTATION_REVERSI, PORCH_PIRATE]);
 // Unlike Rotation, these modes may still use the original single-ID receiver.
 const optionalListModes = new Set([
   'elevator_jump_hard_ej6_lift5', 'elevator_jump_normal_ej6_lift5', 'galaxy_shark',
-  'liquid_reversi', 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
+  'liquid_reversi', PORCH_PIRATE, 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
 ]);
 let listUnavailableUntil = 0;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -198,7 +200,7 @@ function recoverFallback(){
       const {batch,...play}=row;
       const keep=same&&(!Number.isSafeInteger(play.retryNotBefore)||
         (same.retryNotBefore??0)>=play.retryNotBefore)?same:play;
-      if(!batch&&row.slug===ROTATION_REVERSI&&row.mode==='default'&&guardedRotation){
+      if(!batch&&journalListSlugs.has(row.slug)&&row.mode==='default'&&guardedRotation){
         const handoff=await module.promoteRotationLegacyRow(row,Date.now(),(entry,currentRetry)=>{
           if(!restoreJournalRetryFloor(currentRetry))return false;
           const replay={...keep,...entry};
@@ -389,13 +391,14 @@ function storedIdentityMatches(play) {
     (row.mode??'default') === (play.mode??'default'));
 }
 function matchingStarts(first, now) {
+  if(first.slug===PORCH_PIRATE&&(first.mode??'default')!=='default')return [first];
   if (first.slug !== ROTATION_REVERSI &&
       (!optionalListModes.has(first.slug) || now < listUnavailableUntil)) return [first];
   if (journalLegacy.has(first.id) || !storedIdentityMatches(first)) return [first];
   const group = [first], ids = new Set([first.id.toLowerCase()]);
   for (const play of legacy.values()) {
     if (group.length === 16) break;
-    if (play.slug !== first.slug || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) || disputedStarts.has(play.id) || deferredPrimary.has(play.id) || deferredLocalPair.has(play.id) ||
+    if (play.slug !== first.slug || (first.slug===PORCH_PIRATE&&(play.mode??'default')!=='default') || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) || disputedStarts.has(play.id) || deferredPrimary.has(play.id) || deferredLocalPair.has(play.id) ||
         play.retryNotBefore > now || !storedIdentityMatches(play)) continue;
     group.push(play);
     ids.add(play.id.toLowerCase());
@@ -420,7 +423,7 @@ function deferRefusedStarts(group, retryAfter) {
 }
 // An IndexedDB-only receipt is reserved and acknowledged in the journal.
 function rotationJournalList(first,now) {
-  const eligible = play => play.slug === ROTATION_REVERSI && (play.mode??'default') === 'default' &&
+  const eligible = play => journalListSlugs.has(first.slug) && play.slug === first.slug && (play.mode??'default') === 'default' &&
     journalLegacy.has(play.id) && !retained(play.id,false) && !retained(play.id,true) &&
     !disputedStarts.has(play.id) && !deferredPrimary.has(play.id) && !deferredLocalPair.has(play.id) &&
     primaryKeysReadable(play.id) && !ingress.has(play.id) && ![legacyShadow,legacyPrefix,batchPrefix].some(key=>
@@ -455,8 +458,9 @@ async function sendRotationJournalList(module,rows,now) {
         method:'POST',credentials:'omit',redirect:'error',keepalive:true,
         headers:{apikey:publishableKey,'content-type':'application/json'},
         signal:nativeSignal??controller?.signal,
-        body:JSON.stringify({p_game_slug:ROTATION_REVERSI,p_play_ids:claim.rows.map(r=>r.id)}),
+        body:JSON.stringify({p_game_slug:claim.rows[0].slug,p_play_ids:claim.rows.map(r=>r.id)}),
       });
+      if(response.status===404&&claim.rows[0].slug===PORCH_PIRATE)listUnavailableUntil=Date.now()+60*minute;
       const retry=response.headers?.get('retry-after')??'';
       retryAfter=/^\d+$/.test(retry)?Number(retry):(Math.max(0,(Date.parse(retry)-Date.now())/1000)||0);
       const decision=response.ok?await response.json():null;
@@ -492,7 +496,7 @@ async function sendOneV1(closing) {
   // in the middle of that scan must not send a partial prefix, even if
   // some rows already reached LocalStorage and no IDB-only row is visible yet.
   const recovering=shadowBusy;
-  if(!closing&&recovering&&[...legacy.values()].some(play=>play.slug===ROTATION_REVERSI)){
+  if(!closing&&recovering&&[...legacy.values()].some(play=>journalListSlugs.has(play.slug))){
     await recovering;
     recover();
   }
@@ -511,7 +515,7 @@ async function sendOneV1(closing) {
     if(!module)return;
     if(typeof module.reserveRotationLegacyList==='function'&&typeof module.finishRotationLegacyList==='function'&&typeof globalThis.crypto?.randomUUID==='function'){
       const list=rotationJournalList(next,now);
-      if(list?.length>1)return sendRotationJournalList(module,list,now);
+      if(list?.length>1&&(next.slug===ROTATION_REVERSI||now>=listUnavailableUntil))return sendRotationJournalList(module,list,now);
     }
     const result=await module.reserveLegacyRetry(backupRow(next,false),now,now+minute);
     if(result.gone){journalLegacy.delete(next.id);if(!retained(next.id,false))legacy.delete(next.id);return;}
