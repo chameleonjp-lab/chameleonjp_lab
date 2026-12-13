@@ -232,7 +232,11 @@ try{
     window.fetch=(url,opts)=>{fired.push([String(url).split('/').pop(),at]);return send(url,opts)};
     window.readAll=(store,keys=false)=>new Promise((ok,fail)=>{
       const r=indexedDB.open('chameleonjp-lab-play-start-batch-v2');
-      r.onupgradeneeded=()=>r.transaction.abort();r.onerror=()=>fail(r.error);
+      // A first reader may reach IndexedDB before the game opens its outbox.
+      // Cancel only our attempted schema creation, then poll for the real outbox.
+      let preventedCreation=false;
+      r.onupgradeneeded=e=>{if(e.oldVersion===0){preventedCreation=true;r.transaction.abort();}};
+      r.onerror=()=>{if(preventedCreation&&r.error?.name==='AbortError')ok([]);else fail(r.error);};
       r.onsuccess=()=>{
         const db=r.result,o=db.transaction(store).objectStore(store),q=keys?o.getAllKeys():o.getAll();
         q.onsuccess=()=>ok(q.result);q.onerror=()=>fail(q.error);db.close();
