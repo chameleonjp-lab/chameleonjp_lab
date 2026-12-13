@@ -1,0 +1,34 @@
+name: Tomatooku isolated start boundary
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-tomatooku-start-boundary.mjs'
+      - '.github/workflows/tomatooku-start-boundary.yml'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/lab-dedicated-start-v3/**'
+      - 'scripts/fixtures/tomatoku-reader-v1/**'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  check-start-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/tomatooku
+          ref: 098c04a3ba5e5068903613b4b7fd83cb05a54d70
+          path: tomatooku-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Compare confirmed and playable starts in disposable SQL
+        run: |
+          test "$(git -C tomatooku-isolated rev-parse HEAD)" = 098c04a3ba5e5068903613b4b7fd83cb05a54d70
+          node scripts/test-tomatooku-start-boundary.mjs ./tomatooku-isolated
