@@ -64,6 +64,14 @@ try {
   await ctx.addInitScript(at => {
     window.clock = at;
     Date.now = () => window.clock;
+    // Observe invocation, not delayed arrival at the route. Fix jitter to 1.0.
+    Math.random = () => 0.5;
+    const send = window.fetch.bind(window);
+    window.dispatches = [];
+    window.fetch = (url, options) => {
+      window.dispatches.push([Date.now(), new URL(url).pathname.split('/').at(-1), options.body]);
+      return send(url, options);
+    };
     const interval = window.setInterval.bind(window);
     window.setInterval = (fn, ms, ...args) => ms === 5000 ? 0 : interval(fn, ms, ...args);
   }, t);
@@ -88,6 +96,11 @@ try {
       if (rpc === batch && calls.length === 1) {
         return route.fulfill({status:503, headers:{'Retry-After':'120'}, body:''});
       }
+      if (rpc === batch && calls.filter(c => c.rpc === batch).length === 2) {
+        // The real SQL receipt is 1; corrupt ONLY the delivered cursor, beyond the sent prefix.
+        assert.equal(ack.accepted_through, 1);
+        return route.fulfill({json:{...ack, accepted_through:2}});
+      }
       if (rpc === finish && calls.filter(c => c.rpc === finish).length === 1) return route.abort();
       return route.fulfill({json:ack});
     } catch (error) { errors.push(String(error)); return route.abort(); }
@@ -109,6 +122,7 @@ try {
   const saved = p => p.evaluate(() => Object.keys(localStorage)
     .filter(k => /^medjed_ranking_(?:batch_)?pending_v1:/.test(k)).map(k => JSON.parse(localStorage.getItem(k))));
   const flush = (page, at) => page.evaluate(async time => { window.clock=time; await MedjedRanking.flush(); }, at);
+  const dispatches = page => page.evaluate(() => window.dispatches);
   const a = await open('/staged');
   const named = await a.evaluate(async () => {
     const r = MedjedRanking.start('メジェド');
@@ -125,6 +139,8 @@ try {
   const packet = {p_producer_id:meta.producer,p_from:1,p_runs:[{run_id:named.id,player_id:named.playerId,
     display_name:named.name,client_version:named.clientVersion,play_day:'2025-12-31'}]};
   assert.deepEqual(calls.map(c=>[c.rpc,c.body]), [[batch,packet]]);
+  const wire = JSON.stringify(packet);
+  assert.deepEqual(await dispatches(a),[[t,batch,wire]]);
   assert.equal(calls[0].ack.accepted_through,1);
   assert.deepEqual(await stats(),[1,0]);
   assert.deepEqual(await board(),[]);
@@ -147,20 +163,41 @@ try {
   assert.deepEqual(await stats(),[2,0]);
   assert.deepEqual(await saved(b),[named]);
   assert.deepEqual(await journal(b),[meta,entries]);
+  const guestSend = [t+60000,start,JSON.stringify(calls[1].body)];
+  assert.deepEqual(await dispatches(b),[guestSend]);
   await flush(b,due);
   assert.deepEqual(errors,[]);
+  assert.deepEqual(await dispatches(b),[guestSend,[due,batch,wire]]);
+  assert.deepEqual(calls.slice(2),[calls[0]]);
+  const [deferred, held] = await journal(b);
+  assert.deepEqual(deferred,{...meta,due:due+60000,failures:2});
+  assert.deepEqual(held,entries);
+  assert.deepEqual(await saved(b),[named]);
+  assert.deepEqual(await stats(),[2,0]);
+  assert.deepEqual(await board(),[]);
+  await b.close();
+
+  const retry = await open('/off');
+  const at = deferred.due;
+  await flush(retry,at-1);
+  assert.deepEqual(await dispatches(retry),[]);
+  assert.deepEqual(await journal(retry),[deferred,entries]);
+  assert.deepEqual(await saved(retry),[named]);
+  assert.equal(calls.length,3);
+  await flush(retry,at);
+  assert.deepEqual(errors,[]);
   const score = {p_run_id:named.id,p_player_id:named.playerId,p_score:91,p_wave:3,p_cleared:false};
-  assert.deepEqual(calls.slice(2).map(c=>[c.rpc,c.body]), [[batch,packet],[finish,score]]);
-  assert.deepEqual(calls[2].ack,calls[0].ack);
-  assert.equal(calls[3].ack,true);
-  assert.deepEqual(await saved(b),[{...named,started:true}]);
+  assert.deepEqual(await dispatches(retry),[[at,batch,wire],[at,finish,JSON.stringify(score)]]);
+  assert.deepEqual(calls.slice(3),[calls[0],{rpc:finish,body:score,ack:true}]);
+  assert.deepEqual(await saved(retry),[{...named,started:true}]);
   assert.deepEqual(await stats(),[2,1]);
   assert.deepEqual(await board(),[{display_name:named.name,score:91,wave:3}]);
-  await b.close();
+  await retry.close();
   const c = await open('/off');
-  await flush(c,due+5000);
-  await flush(c,due+120000);
-  assert.deepEqual(calls.slice(4),[{rpc:finish,body:score,ack:true}]);
+  await flush(c,at+5000);
+  await flush(c,at+120000);
+  assert.deepEqual(await dispatches(c),[[at+5000,finish,JSON.stringify(score)]]);
+  assert.deepEqual(calls.slice(5),[{rpc:finish,body:score,ack:true}]);
   assert.deepEqual(await saved(c),[]);
   const [final,rows] = await journal(c);
   assert.deepEqual([final.ack,final.last,final.due,final.failures],[1,1,0,0]);
