@@ -33,7 +33,9 @@ assert.ok(process.argv[2], 'supply the local Goriragouu root');
 async function waitForCommitted(check, reason) {
   // Evaluate and await a fresh IndexedDB read on each poll; a pending promise
   // is not evidence of a persisted transaction.
-  const deadline=Date.now()+5000;
+  // The shared journal pump wakes every 5 seconds. Allow two ticks plus
+  // browser scheduling overhead, without advancing the in-game fake clock.
+  const deadline=Date.now()+12500;
   do { if(await check())return; await sleep(25); } while(Date.now()<deadline);
   throw Error('Durable browser state did not settle: '+reason);
 }
