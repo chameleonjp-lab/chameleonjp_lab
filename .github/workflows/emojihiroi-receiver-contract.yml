@@ -1,0 +1,54 @@
+name: Emoji isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-emojihiroi-receiver-browser.mjs'
+      - '.github/workflows/emojihiroi-receiver-contract.yml'
+      - 'play-start*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'scripts/fixtures/common-score-receipt.sql'
+      - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-emojihiroi-receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        variant: [before, after]
+        include:
+          - {variant: before, game_ref: 9769b8432244d42732c50c3a837bc0abeb38e3b1}
+          - {variant: after, game_ref: e72efa0d32b63ad889a6469ae9928e8fb82a6289}
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/emojihiroi
+          ref: ${{ matrix.game_ref }}
+          path: emojihiroi-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify starts and ranking records in disposable SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+          VALIDATION_VARIANT: ${{ matrix.variant }}
+          EXPECTED_GAME_REF: ${{ matrix.game_ref }}
+        run: |
+          test "$(git -C emojihiroi-isolated rev-parse HEAD)" = "$EXPECTED_GAME_REF"
+          node scripts/test-emojihiroi-receiver-browser.mjs ./emojihiroi-isolated "$START_COUNT_ENGINE" "$VALIDATION_VARIANT"
