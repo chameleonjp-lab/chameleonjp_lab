@@ -1,0 +1,43 @@
+name: Inubo isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-inubo-receiver-browser.mjs'
+      - '.github/workflows/inubo-start-to-ranking.yml'
+      - 'scripts/inubo-start-fixture.mjs'
+      - 'scripts/fixtures/inubo/**'
+      - 'docs/chameleonjp-lab/sql/inubo-*.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-inubo-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/inubo
+          ref: c4c15023d9ffe7d4bd6d76cc10b7f38e7a9850ac
+          path: inubo-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise the fixed adapter against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C inubo-isolated rev-parse HEAD)" = c4c15023d9ffe7d4bd6d76cc10b7f38e7a9850ac
+          node scripts/test-inubo-receiver-browser.mjs ./inubo-isolated "$START_COUNT_ENGINE"
