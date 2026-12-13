@@ -1,0 +1,46 @@
+name: Porch Pirate and Lab start integration
+on:
+  pull_request:
+    paths:
+      - 'play-start.js'
+      - 'play-start-backup.mjs'
+      - 'scripts/test-porch-lab-start-game-browser.mjs'
+      - 'docs/chameleonjp-lab/sql/legacy-start-receipt-list-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
+      - '.github/workflows/porch-lab-start-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  game-to-lab-count:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/porch_pirate
+          ref: 9edba8651d778d8c3feae74e6b0010deeca03f91
+          path: porch-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Play a fixed game build against versioned isolated Lab SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+          PORCH_CHECKOUT: ${{ github.workspace }}/porch-isolated
+        run: |
+          test "$(git -C porch-isolated rev-parse HEAD)" = 9edba8651d778d8c3feae74e6b0010deeca03f91
+          node scripts/test-porch-lab-start-game-browser.mjs
