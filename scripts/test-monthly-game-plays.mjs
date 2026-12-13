@@ -331,15 +331,22 @@ try {
   const beforeTotals=await readSummary();
   const generic=await readSql('../docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql');
   const candidate=await readSql('../docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql');
-  const activeTranslation=(await db.query("select pg_get_functiondef('lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure) as ddl")).rows[0].ddl;
-  const genericClause=generic.slice(generic.indexOf('    -- Batch counts are intentionally day-granular.'),generic.indexOf('    -- The legacy receipts and sessions overlap.'));
-  const marker='    -- The legacy receipts and sessions overlap.';
-  assert.equal(activeTranslation.split(marker).length,2);
+  const priorReader=(await db.query("select pg_get_functiondef('lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure) as ddl")).rows[0].ddl;
+  const patchStart=generic.indexOf('do $period_patch$');
+  const patchEnd=generic.indexOf("notify pgrst",patchStart);
+  assert.ok(patchStart>=0&&patchEnd>patchStart);
+  const genericReader=generic.slice(patchStart,patchEnd);
   await db.exec(`
     alter table private.lab_counted_starts_v1 add column play_id uuid unique;
     create table private.lab_play_batch_days_v1(game_slug text,play_day date,play_count bigint);
   `);
-  await db.exec(activeTranslation.replace(marker,genericClause+marker)); // Disposable combined precondition; not a production migration.
+  const oldBranch='select s.slug, max(s.n) from named_sources s group by s.slug, s.player';
+  assert.equal(priorReader.split(oldBranch).length,2);
+  await db.exec(priorReader.replace(oldBranch,'select s.slug, max(s.n) from named_sources s group by s.player, s.slug'));
+  await assert.rejects(db.exec(genericReader),/Reconcile the changed play-period reader/);
+  assert.deepEqual(await counts('2026-11-13 00:00+09'),beforeUpgrade);
+  await db.exec(priorReader);
+  await db.exec(genericReader);
   assert.deepEqual(await counts('2026-11-13 00:00+09'),beforeUpgrade);
   await db.exec("insert into public.games(game_slug,is_active) values ('other_batch_fixture',true); insert into private.lab_play_batch_days_v1 values ('other_batch_fixture','2026-12-10',3)");
   const combinedMonth=await counts('2026-11-13 00:00+09');
