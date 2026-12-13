@@ -1,0 +1,37 @@
+name: Ironarabe isolated start identity migration guard
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-ironarabe-start-identity.mjs'
+      - '.github/workflows/ironarabe-start-identity.yml'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'scripts/fixtures/common-score-receipt.sql'
+      - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
+      - 'docs/chameleonjp-lab/sql/ironarabe-guest-play-count.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  check-start-identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/ironarabe
+          ref: 88c68d110e2fed7bfbb67ff9263a4d68bb1bdf02
+          path: ironarabe-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Confirm legacy identity and dates in isolated SQL without cutover
+        run: |
+          test "$(git -C ironarabe-isolated rev-parse HEAD)" = 88c68d110e2fed7bfbb67ff9263a4d68bb1bdf02
+          node scripts/test-ironarabe-start-identity.mjs ./ironarabe-isolated
