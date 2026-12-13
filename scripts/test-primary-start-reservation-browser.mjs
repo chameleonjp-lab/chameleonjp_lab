@@ -7,11 +7,18 @@ const name='reserveLegacyRetry(row, now, due)';
 const guard='if(!matches(entry,row))return {gone:true};';
 const parked='Number.isSafeInteger(entry.retryNotBefore)';
 const claimLine='  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};';
-for(const anchor of [name,guard,parked,claimLine])assert.equal(source.split(anchor).length,2);
-const candidate=source.replace(name,'reserveLegacyRetry(row, now, due, verifyPrimary=null)')
+// This comparison only rehearses the old single-record API. Group reservations
+// may use the same validation wording; never patch those helpers as well.
+const oneStart=source.indexOf('export async function reserveLegacyRetry(');
+const oneEnd=source.indexOf('export async function finishLegacyRetry(',oneStart);
+assert.ok(oneStart>=0&&oneEnd>oneStart);
+const singleReceipt=source.slice(oneStart,oneEnd);
+for(const anchor of [name,guard,parked,claimLine])assert.equal(singleReceipt.split(anchor).length,2);
+const candidateSingle=singleReceipt.replace(name,'reserveLegacyRetry(row, now, due, verifyPrimary=null)')
  .replace(guard,'if(!matches(entry,row)&&(!verifyPrimary||entry))return {gone:true};')
  .replace(parked,'Number.isSafeInteger(entry?.retryNotBefore)')
  .replace(claimLine,'  if(!entry&&!verifyPrimary())return {gone:true};\n'+claimLine);
+const candidate=source.slice(0,oneStart)+candidateSingle+source.slice(oneEnd);
 // All routes are local Playwright fulfillments, no production request.
 const origin='http://localhost:32093',slug='rotation_reversi',mode='default';
 const retained='chameleonjp-lab:play-start-retained:v2:';
