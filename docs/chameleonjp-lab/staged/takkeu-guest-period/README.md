@@ -35,3 +35,14 @@
 `node docs/chameleonjp-lab/staged/takkeu-guest-period/verify-month-edge.mjs` で、固定の月間境界・時刻付き履歴・新規共通導入後の署名不一致を隔離検証します。新規共通導入の署名 `e2ff652fa853cac3fce5f0a92ef1cdc7` を許可リストに加えて回避しないでください。その場合は JST 日付・個別受付を含む一体の移行手順を別途検証します。本番にどの署名が入っているかは未確認です。
 
 専用v3の読取関数（署名 `40214c2ef507ea2689161665b22df0c4`）には別の `monthly-reader-overlap-v3.local.sql` を使う候補があります。サンタの既存切り替え、イカゲット、イヌボ、メジェドの専用記録を維持し、タッケウ・ファイトフライトの元の日付の扱いだけを更新します。先の候補と混ぜず、読み取りで署名を確認してから該当する方を選びます。
+
+## 別検査：旧匿名受付の保存容量と再送（既知の欠落を再現）
+
+[タッケウ #41 マージ後](https://github.com/chameleonjp-lab/takkeu/tree/3489b6ab15a4066673e90a6b48db3db233705769)の通常経路が対象。上の日付付き候補ではない。Node 24、実験場の既存依存を使用。ゲーム側の `src/ranking/{guestPlays,client,config}.ts`、`ranking-manifest.json`、`docs/staged/guest-start-batch/fixtures/legacy-guest.sql` を手元に揃え、バイト列をSHA-256で照合する。ゲームのビルド・CI・本番接続は不要。
+
+```sh
+node docs/chameleonjp-lab/staged/takkeu-guest-period/verify-legacy-guest-quota.mjs /path/to/takkeu
+```
+
+- 終了コード0は**旧版の欠落も含めた再現一致**。保存失敗＋通信失敗から容量だけ戻り、再送・再戦・応答待ち中の復旧後に画面を作り直すと、旧版の受理はそれぞれ0/1・1/2・0/1。別途、検査内でハッシュを固定した修正候補を持つ場合のみ、末尾にそのローカルTSファイルを指定すると1/1・2/2・1/1も検査する。省略時は修正の検証ではない。両方使えないまま終了すると候補も0/1。
+- 容量と通信の失敗、再読込は模擬。実際の匿名キューと送信関数から、隔離PGlite内の専用 `start_takkeu_guest_play_v1` を匿名権限で呼ぶ。受理後の503・別ID応答でも同じIDを再送し、匿名1件・記名0人を維持。名前あり集計の入力は空の代替。旧受付は元のJST開始日を受け取らない。実機の容量、ゲーム画面、記名順位、本番の受理や切替を証明しない。

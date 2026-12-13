@@ -1,0 +1,37 @@
+name: Takkeu legacy guest quota reproduction (known loss)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/takkeu-guest-quota.yml'
+      - 'docs/chameleonjp-lab/staged/takkeu-guest-period/verify-legacy-guest-quota.mjs'
+permissions:
+  contents: read
+jobs:
+  reproduce-legacy-loss:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: chameleonjp-lab/takkeu
+          ref: 3489b6ab15a4066673e90a6b48db3db233705769
+          path: takkeu-isolated
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranking-manifest.json
+            /src/ranking/guestPlays.ts
+            /src/ranking/config.ts
+            /src/ranking/client.ts
+            /docs/staged/guest-start-batch/fixtures/legacy-guest.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Reproduce the pinned legacy failure, not a game fix
+        run: |
+          test "$(git -C takkeu-isolated rev-parse HEAD)" = 3489b6ab15a4066673e90a6b48db3db233705769
+          node docs/chameleonjp-lab/staged/takkeu-guest-period/verify-legacy-guest-quota.mjs ./takkeu-isolated
