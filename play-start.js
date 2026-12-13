@@ -83,6 +83,13 @@ let timer;
 let ingressRetryAt = 0;
 let failures = 0;
 let legacyCooldown = {due:0,attempts:0};
+// This optional cursor affects order only, never eligibility, ownership or the retry floor.
+let lastTurn;
+function observeTurn(turn) {
+  if(Number.isSafeInteger(turn?.at)&&turn.at>=0&&turn.at<=Date.now()&&
+     typeof turn.slug==='string'&&validSegment.test(turn.slug)&&(!lastTurn||turn.at>lastTurn.at))
+    lastTurn={at:turn.at,slug:turn.slug};
+}
 let fallbackImportAttempt = 0, fallbackImportDue = 0;
 let fallbackModule, fallbackRecoveryTimer, fallbackAccessTimer, shadowBusy, fallbackWrites=Promise.resolve();
 const journalLegacy=new Set();
@@ -179,6 +186,7 @@ function recoverFallback(){
     }
     recover();
     const retry=await module.readLegacyRetry();
+    observeTurn(retry?.turn);
     if(guardedRotation)restoreJournalRetryFloor(retry);
     else if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
     for(const row of rows){
@@ -322,6 +330,7 @@ function recover() {
     }
     saved.clear();for(const key of keys)saved.add(key);
     const seen=JSON.parse(localStorage.getItem(retryKey)||'null');
+    observeTurn(seen?.turn);
     if(Number.isSafeInteger(seen?.due)&&Number.isSafeInteger(seen?.attempts)&&
       (seen.due>legacyCooldown.due||(seen.due===legacyCooldown.due&&legacyCooldown.initial===true&&seen.initial!==true)))
       legacyCooldown=seen;
@@ -362,6 +371,7 @@ function remove(play, batch) {
 }
 function delayLegacy(due,attempts,initial=false) {
   legacyCooldown=initial?{due,attempts,initial:true}:{due,attempts};
+  if(lastTurn)legacyCooldown.turn=lastTurn;
   try {localStorage.setItem(retryKey,JSON.stringify(legacyCooldown));} catch {}
 }
 function backoff(attempts,base,sample=Math.random()) {
@@ -445,8 +455,9 @@ async function sendRotationJournalList(module,rows,now) {
     const first=rows[0];
     if(result.gone){journalLegacy.delete(first.id);if(!retained(first.id,false))legacy.delete(first.id);return;}
     if(result.parked){legacy.set(first.id,{...legacy.get(first.id),retryNotBefore:result.parked.retryNotBefore,itemAttempts:result.parked.itemAttempts});return;}
-    if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
+    if(result.retry){observeTurn(result.retry.turn);delayLegacy(result.retry.due,result.retry.attempts);return;}
     const claim=result.claim;
+    observeTurn(claim.turn);
     delayLegacy(claim.due,claim.attempts);
     const distinct=new Set(claim.rows.map(r=>r.id.toLowerCase()));
     let ack=null,retryAfter=0;
@@ -477,8 +488,10 @@ async function sendRotationJournalList(module,rows,now) {
       return {id:row.id,itemAttempts,retryNotBefore:Math.max(due,finishedAt+backoff(itemAttempts,2*minute),finishedAt+Math.min(3600,retryAfter)*1000)};
     });
     const ackIds=claim.rows.filter(row=>ack?.has(row.id.toLowerCase())).map(row=>row.id);
-    const settled=await module.finishRotationLegacyList(claim,due,tries,ackIds,rejected);
+    const turn=ack===null?lastTurn:{slug:first.slug,at:now};
+    const settled=await module.finishRotationLegacyList(claim,due,tries,ackIds,rejected,turn);
     if(!settled.owned){await recoverFallback();return;}
+    observeTurn(turn);
     delayLegacy(due,settled.attempts);
     for(const id of settled.removed){
       journalLegacy.delete(id);
@@ -502,13 +515,24 @@ async function sendOneV1(closing) {
   }
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
   const now=Date.now();
-  const next=[...legacy.values()].filter(play=>
+  const eligible=[...legacy.values()].filter(play=>
     !deferredPrimary.has(play.id) && !deferredLocalPair.has(play.id) &&
     (!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=now) &&
     // Closing/reopening must not send the first Rotation start before its window.
     (play.slug!==ROTATION_REVERSI||now>=play.time+minute))
-    .sort((a,b)=>a.time-b.time)[0];
-  if (!next) return;
+    .sort((a,b)=>a.time-b.time);
+  if (!eligible.length) return;
+  // First dispatch stays FIFO. Then cycle over distinct eligible slugs, not
+  // receipts. Keep the original FIFO for each slug (including retries).
+  let next=eligible[0];
+  if(lastTurn){
+    let following;
+    for(const row of eligible){
+      if(row.slug<next.slug)next=row;
+      if(row.slug>lastTurn.slug&&(!following||row.slug<following.slug))following=row;
+    }
+    next=following??next;
+  }
   let tries=legacyCooldown.attempts, claim, module;
   if(journalLegacy.has(next.id)){
     module=await openFallback();
@@ -523,13 +547,20 @@ async function sendOneV1(closing) {
       legacy.set(next.id,{...next,retryNotBefore:result.parked.retryNotBefore,itemAttempts:result.parked.itemAttempts});
       return;
     }
-    if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
+    if(result.retry){observeTurn(result.retry.turn);delayLegacy(result.retry.due,result.retry.attempts);return;}
     claim=result.claim;
+    observeTurn(claim.turn);
     tries=claim.attempts;
   }
   const settle=async(due,attempts,parked)=>{
-    if(claim)await module.finishLegacyRetry(claim,due,attempts,parked);
+    // A transport error or unverifiable reply is not a completed turn.
+    const turn=accepted||ambiguousFalse||allRefused?{slug:next.slug,at:now}:lastTurn;
+    if(claim&&await module.finishLegacyRetry(claim,due,attempts,parked,turn)===false){
+      await recoverFallback();return false;
+    }
+    observeTurn(turn);
     delayLegacy(due,attempts);
+    return true;
   };
   // Clear the never-attempted marker before any request. Subsequent close
   // signals cannot bypass the reservation, cooldown or failure backoff.
@@ -581,7 +612,7 @@ async function sendOneV1(closing) {
     if(deadline!==undefined)clearTimeout(deadline);
   }
   if(accepted){
-    await settle(Date.now()+minute,0);
+    if(!await settle(Date.now()+minute,0))return;
     journalLegacy.delete(next.id);
     remove(next,false);
     return;
@@ -597,13 +628,13 @@ async function sendOneV1(closing) {
     // Park only this entry but keep its original UUID and contents.
     const itemAttempts=Math.min(8,(Number.isSafeInteger(next.itemAttempts)?Math.max(0,next.itemAttempts):0)+1);
     const later={...next,itemAttempts,retryNotBefore:Date.now()+backoff(itemAttempts,2*minute)};
+    const nowAfter=Date.now();
+    const keepInJournal=claim&&module.LEGACY_ITEM_BACKOFF===1;
+    if(!await settle(keepInJournal ? nowAfter+minute : Math.max(nowAfter+minute,claim?later.retryNotBefore:0),
+      0,keepInJournal?{...backupRow(later,false),retryNotBefore:later.retryNotBefore,itemAttempts}:undefined))return;
     legacy.set(next.id,later);
     try{const key=legacyShadow+next.id;localStorage.setItem(key,JSON.stringify(later));saved.add(key);}
     catch{emit('legacy_storage_write_failed');}
-    const nowAfter=Date.now();
-    const keepInJournal=claim&&module.LEGACY_ITEM_BACKOFF===1;
-    await settle(keepInJournal ? nowAfter+minute : Math.max(nowAfter+minute,claim?later.retryNotBefore:0),
-      0,keepInJournal?{...backupRow(later,false),retryNotBefore:later.retryNotBefore,itemAttempts}:undefined);
     return;
   }
   const attempt=Math.min(8,tries+1);
@@ -780,4 +811,3 @@ if(typeof window!=='undefined'&&officialOrigins.has(window.location.origin)) {
   });
   pump();void recoverFallback();
 }
-

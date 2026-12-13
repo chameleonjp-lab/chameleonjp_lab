@@ -43,6 +43,15 @@ export async function markBatchUsed(){
  });
 }
 export async function readLegacyRetry(){return mutate('readonly',s=>ask(s.get(throttleId)));}
+// A reservation replaces the throttle row. Carry the last confirmed turn
+// through crashes, and reject stale or malformed hints from another tab.
+function turnFields(previous,now,candidate){
+ const valid=t=>Number.isSafeInteger(t?.at)&&t.at>=0&&t.at<=now&&
+  typeof t.slug==='string'&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(t.slug);
+ const old=previous?.turn;
+ const chosen=valid(old)&&(!valid(candidate)||old.at>=candidate.at)?old:candidate;
+ return valid(chosen)?{turn:{at:chosen.at,slug:chosen.slug}}:{};
+}
 // Claim only a receipt still in the journal, in the same write transaction.
 export async function reserveLegacyRetry(row, now, due){
  return mutate('readwrite',async s=>{
@@ -51,21 +60,22 @@ export async function reserveLegacyRetry(row, now, due){
   if(Number.isSafeInteger(entry.retryNotBefore)&&entry.retryNotBefore>now) return {parked:entry};
   const previous=await ask(s.get(throttleId));
   if(previous?.due>now)return {retry:previous};
-  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};
+  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0,...turnFields(previous,now)};
   await ask(s.put(value));return {claim:value};
  });
 }
-export async function finishLegacyRetry(claim,due,attempts,parked){
+export async function finishLegacyRetry(claim,due,attempts,parked,turn){
  return mutate('readwrite',async s=>{
   const value=await ask(s.get(throttleId));
-  if(value?.startedAt!==claim.startedAt||value?.due!==claim.due)return;
+  if(value?.startedAt!==claim.startedAt||value?.due!==claim.due||value.owner)return false;
   if(parked){
    const existing=await ask(s.get(parked.id));
    if(matches(existing,parked)&&(!Number.isSafeInteger(existing.retryNotBefore)||
       parked.retryNotBefore>=existing.retryNotBefore))
     await ask(s.put({...existing,retryNotBefore:parked.retryNotBefore,itemAttempts:parked.itemAttempts}));
   }
-  await ask(s.put({...value,due,attempts}));
+  await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts,...turnFields(value,value.startedAt,turn)}));
+  return true;
  });
 }
 export async function removeFallback(r){
@@ -106,12 +116,12 @@ export async function reserveRotationLegacyList(rows, now, due){
   const previousAttempts=previous?.attempts;
   const attempts=Number.isInteger(previousAttempts)&&previousAttempts>=0&&previousAttempts<=8?previousAttempts:0;
   const value={id:throttleId,startedAt:now,due,attempts,
-   owner:crypto.randomUUID(),expected:picked};
+   owner:crypto.randomUUID(),expected:picked,...turnFields(previous,now)};
   await ask(s.put(value));
   return {claim:{...value,rows:picked}};
  });
 }
-export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=[]){
+export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=[],turn){
  if(!Number.isSafeInteger(due)||due<claim.due||!Number.isSafeInteger(attempts)||attempts<0||attempts>8)
   throw new Error('Invalid Rotation settlement');
  const accepted=new Set(ack), pauses=new Map(parked.map(p=>[p.id,p]));
@@ -139,7 +149,7 @@ export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=
    }
   }
   const persistedAttempts=removed.length?0:Math.max(value.attempts,attempts);
-  await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts:persistedAttempts}));
+  await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts:persistedAttempts,...turnFields(value,value.startedAt,turn)}));
   return {owned:true,removed,attempts:persistedAttempts};
  });
 }

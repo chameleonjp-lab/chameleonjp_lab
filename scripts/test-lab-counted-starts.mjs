@@ -1,3 +1,4 @@
+import './test-legacy-turns.mjs';
 import './test-common-play-start-batch.mjs';
 import './test-start-list-reply.mjs';
 import { readFile } from 'node:fs/promises';
