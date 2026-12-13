@@ -1,0 +1,39 @@
+name: Songen3 isolated start transport switch
+on:
+  pull_request:
+    paths:
+      - 'docs/chameleonjp-lab/staged/songen3-mixed-starts/verify-switch53.mjs'
+      - '.github/workflows/songen3-isolated-start-switch.yml'
+      - 'docs/chameleonjp-lab/staged/songen3-mixed-starts/pinned.mjs'
+      - 'docs/chameleonjp-lab/staged/songen3-mixed-starts/fixture.sql'
+      - 'docs/chameleonjp-lab/sql/songen3-online-ranking-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+permissions:
+  contents: read
+jobs:
+  isolated-switch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/songen_wo_kakeyouka3
+          ref: af688f28088d46b32a579eb70108068c1a3b1a88
+          path: songen3-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned offline database engine for this job only
+        run: npm install --prefix "$RUNNER_TEMP/songen3-db" --ignore-scripts --no-audit --no-fund --save-exact @electric-sql/pglite@0.5.11
+      - name: Verify the room against local PostgreSQL WASM and pgcrypto
+        run: |
+          test "$(git -C songen3-isolated rev-parse HEAD)" = af688f28088d46b32a579eb70108068c1a3b1a88
+          export PGLITE_MODULE="$(cd "$RUNNER_TEMP/songen3-db" && node --input-type=module -e "console.log(import.meta.resolve('@electric-sql/pglite'))")"
+          export PGCRYPTO_MODULE="$(cd "$RUNNER_TEMP/songen3-db" && node --input-type=module -e "console.log(import.meta.resolve('@electric-sql/pglite/contrib/pgcrypto'))")"
+          node docs/chameleonjp-lab/staged/songen3-mixed-starts/verify-switch53.mjs . ./songen3-isolated
