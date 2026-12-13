@@ -150,11 +150,11 @@ try{
    }
    assert.deepEqual(posted.filter(x=>x.name==='chinchiro_finish_v1').map(x=>[x.args.p_play_id,x.reply]),[[last,true]]);
    const sent=posted.find(x=>x.name==='chinchiro_finish_v1').args;
-   const board=await query("select rank_no::integer, display_name, wins::integer, losses::integer, draws::integer, streak, single_win::integer, winnings::integer, loss_money::integer, settlement::integer from public.chinchiro_board_v1('net',0,10)");
-   assert.ok(sent.p_loss < 0, 'the fixture must exercise a signed loss');
+   const board=await query("select rank_no::integer, display_name, wins::integer, losses::integer, draws::integer, streak, single_win::text, winnings::text, loss_money::text, settlement::text from public.chinchiro_board_v1('net',0,10)");
+   assert.ok(BigInt(sent.p_loss) < 0n, 'the fixture must exercise a signed loss');
    assert.deepEqual(board,[{rank_no:1,display_name:'Fixture',wins:sent.p_wins,losses:sent.p_losses,
     draws:sent.p_draws,streak:sent.p_streak,single_win:sent.p_single,winnings:sent.p_winnings,
-    loss_money:sent.p_loss,settlement:sent.p_winnings+sent.p_loss}]);
+    loss_money:sent.p_loss,settlement:String(BigInt(sent.p_winnings)+BigInt(sent.p_loss))}]);
    assert.deepEqual(errors,[]);
    console.log(JSON.stringify({engine,mode,requests:posted.map(({name,args,reply,us,tx,rx})=>[name,args.p_play_ids?.length??1,reply,us,tx,rx]),count:3,named:1}));
   }finally{await ctx.close();await db.close();}
