@@ -1,0 +1,44 @@
+name: Ikagetto isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-ikagetto-receiver-browser.mjs'
+      - '.github/workflows/ikagetto-start-to-ranking.yml'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/lab-dedicated-start-v3/reader-fixture.sql'
+      - 'docs/chameleonjp-lab/sql/sainome-lab-date-reader-v2.sql'
+      - 'docs/chameleonjp-lab/sql/ikagetto-start-batch-intake-v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-ikagetto-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/ikagetto
+          ref: 066c42056133cda6de08a99217baceb76438e36b
+          path: ika-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise the fixed adapter against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C ika-isolated rev-parse HEAD)" = 066c42056133cda6de08a99217baceb76438e36b
+          node scripts/test-ikagetto-receiver-browser.mjs ./ika-isolated "$START_COUNT_ENGINE"
