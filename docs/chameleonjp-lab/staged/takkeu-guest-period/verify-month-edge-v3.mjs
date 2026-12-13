@@ -55,7 +55,7 @@ try{
  assert.equal(afterShort.takkeu??0,(short.takkeu??0)-1);
  assert.equal(afterShort.faitofuraito_normal??0,(short.faitofuraito_normal??0)-1);
  for(const slug of ['haken_no_santaclaus','ikagetto','inubo','medjedshin_ha_mamotteru','iroate'])assert.equal(afterShort[slug],short[slug],slug);
- await db.exec(body(await src('../../sql/lab-play-start-batch-v1.sql')));
+ await db.exec(await src('historical-common-reader.local.sql'));
  await assert.rejects(db.exec(patch),/source differs/);await db.exec('rollback;');
  console.log('PASS v3 date readers: Santa, Ikagetto, Inubo and Medjed retained; wrong predecessors rejected; only two requested day mappings move.');
 }finally{await db.close();}

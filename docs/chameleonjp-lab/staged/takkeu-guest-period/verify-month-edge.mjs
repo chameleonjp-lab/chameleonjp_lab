@@ -24,7 +24,7 @@ try{
  insert into private.faitofuraito_batch_start_days_v1 values (1,1,'faitofuraito_normal','${date}',false),(3,3,'faitofuraito_normal','2026-10-10',true);
  insert into private.lab_play_batch_days_v1 values ('iroate','${date}',1);
  `);
- await db.exec(body(await src('../../sql/lab-play-start-batch-v1.sql')));
+ await db.exec(await src('historical-common-reader.local.sql'));
  assert.equal(await hash(),'e2ff652fa853cac3fce5f0a92ef1cdc7');
  await assert.rejects(db.exec(fixed),/source differs/);await db.exec('rollback;');
  assert.equal(await hash(),'e2ff652fa853cac3fce5f0a92ef1cdc7');
