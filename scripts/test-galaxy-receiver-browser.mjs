@@ -184,12 +184,21 @@ try{
    assert.deepEqual(await board(),expected);
    assert.equal(await total(),before,'the named ranking is not a counted start');
    await page.waitForFunction(k=>localStorage.getItem(k)===null,key);
+   // Acknowledging the game means a fallback transaction, not final ownership.
+   // Writable V1 promotes it into the retained primary; V2's early use marker
+   // alone does not prove that the outbox append actually completed.
+   const retained='chameleonjp-lab:play-start-retained:v2:'+receipt.id;
+   await page.waitForFunction(async id=>!(await journal()).some(r=>r.id===id),receipt.id,{timeout:10000});
    if(staged){
-    await page.waitForFunction(()=>localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')==='1');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')),'1');
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),retained),null);
     assert.deepEqual(await page.evaluate(()=>allRows('chameleonjp-lab-play-start-batch-v2','starts',true)),[receipt.id]);
+    const [pending]=await page.evaluate(()=>buckets());
+    assert.deepEqual([pending.slug,pending.mode,pending.day,pending.total,pending.ack,pending.due],
+      [slug,'default',day,1,0,edge+60000]);
    }else{
-    const row=await page.evaluate(async id=>(await journal()).find(r=>r.id===id),receipt.id);
-    assert.equal(row.batch,false);assert.equal(row.time,edge);
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),retained),
+      JSON.stringify({id:receipt.id,slug,mode:'default',time:edge}));
    }
    assert.equal(of(batch).length+of(legacy).length,0);
    // Depart offline to exclude permitted close-time flush. Both clients reopen OFF.
@@ -224,7 +233,8 @@ try{
     assert.deepEqual(of(batch).map(e=>e.body),[packet,packet]);
     assert.equal(of(legacy).length,0);
    }else{
-    await page.waitForFunction(async id=>!(await journal()).some(r=>r.id===id),receipt.id);
+    await page.waitForFunction(k=>localStorage.getItem(k)===null,retained,{timeout:10000});
+    assert.equal(await page.evaluate(async id=>(await journal()).some(r=>r.id===id),receipt.id),false);
     assert.deepEqual(of(legacy).map(e=>e.body),[{p_play_id:receipt.id,p_game_slug:slug}]);
     assert.equal(of(batch).length,0);
    }
