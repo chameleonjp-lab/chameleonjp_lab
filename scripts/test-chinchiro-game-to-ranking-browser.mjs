@@ -57,6 +57,7 @@ try{
   try{
    await ctx.addInitScript(({beginAt})=>{
      window.fixtureStarts=[];
+     window.fixtureDeferred=[];
      window.fixtureNow=beginAt;
      window.fixtureOnline=false;
      Date.now=()=>window.fixtureNow;
@@ -88,6 +89,9 @@ try{
      if(!bytes)return route.fulfill({status:404});
      if(raw==='src/game/ranking.js'){
       let module=exact(bytes.toString('utf8'),'      return id;','      window.fixtureStarts.push({id,startedAt:now()});\n      return id;');
+      module=exact(module,
+       '        due.set(key,now()+Math.min(300_000,5_000*2**Math.min(6,n)));',
+       '        const retryAt=now()+Math.min(300_000,5_000*2**Math.min(6,n)); due.set(key,retryAt); window.fixtureDeferred.push({key,retryAt});');
       if(mode==='cumulative')module=exact(module,'const batchNewStartsEnabled = false','const batchNewStartsEnabled = true');
       bytes=module;
      }
@@ -117,7 +121,22 @@ try{
    online=true;
    await page.evaluate(t=>{window.fixtureNow=t;window.fixtureOnline=true;window.dispatchEvent(new Event('online'));},beginAt+121000);
    await waitFor(counted,x=>x.length===3,mode+' counts');
-   const named=await waitFor(()=>query("select play_id::text,normalized_name from private.game_play_sessions where game_slug='otoshidama_chinchiro' and normalized_name<>''"),x=>x.some(y=>y.play_id===last&&y.normalized_name==='Fixture'),mode+' named result');
+   const readNamed=()=>query("select play_id::text,normalized_name from private.game_play_sessions where game_slug='otoshidama_chinchiro' and normalized_name<>''");
+   if(mode==='cumulative'){
+    const readiness=await waitFor(async()=>({
+     results:await readNamed(),
+     defer:await page.evaluate(id=>window.fixtureDeferred.findLast(x=>x.key.endsWith('result.'+id)&&x.retryAt>Date.now()),last),
+    }),v=>v.results.length>0||v.defer,mode+' results or measured retry time');
+    if(readiness.defer){
+     assert.equal(posted.some(x=>x.name==='chinchiro_finish_v1'),false,'held result must not POST before its actual deadline');
+     await page.evaluate(at=>{
+       window.fixtureNow=at;
+       window.dispatchEvent(new Event('online'));
+     },readiness.defer.retryAt);
+     console.log(JSON.stringify({engine,mode,deferredNamedRetryByMs:readiness.defer.retryAt-(beginAt+121000)}));
+    }
+   }
+   const named=await waitFor(readNamed,x=>x.some(y=>y.play_id===last&&y.normalized_name==='Fixture'),mode+' named result');
    assert.deepEqual(await counted(),orig.map(r=>r.id).sort());
    assert.equal(named.filter(x=>x.play_id===last).length,1);
    const starts=posted.filter(x=>x.name!=='chinchiro_finish_v1');
