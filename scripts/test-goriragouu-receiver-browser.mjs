@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {chromium,webkit} from 'playwright';
 const engine=process.argv[3];
@@ -29,6 +30,13 @@ const pins={
   "docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql": "95063f2cbea2610b1066245187a2ccfc63868f1cf6e9d5b81e3e21e792de7095"
 };
 assert.ok(process.argv[2], 'supply the local Goriragouu root');
+async function waitForCommitted(check, reason) {
+  // Evaluate and await a fresh IndexedDB read on each poll; a pending promise
+  // is not evidence of a persisted transaction.
+  const deadline=Date.now()+5000;
+  do { if(await check())return; await sleep(25); } while(Date.now()<deadline);
+  throw Error('Durable browser state did not settle: '+reason);
+}
 const files={};
 for(const [file,digest] of Object.entries(pins)){
   const path=file.startsWith('game/')?resolve(process.argv[2],file.slice(5)):fileURLToPath(new URL('../'+file,import.meta.url));
@@ -196,9 +204,9 @@ try{
     await s.submitGameScore(0,s.scoreSubmissionRunId);
     await handoff.flush();return id;
   });
-  await page.waitForFunction(async()=>window.ready?.()&&localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')==='1'
+  await waitForCommitted(()=>page.evaluate(async()=>window.ready?.()&&localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')==='1'
     &&!Object.keys(localStorage).some(k=>k.startsWith('chameleonjp-lab:play-start-batch-ingress:v2:'))
-    &&(await readAll('buckets'))[0]?.total===2);
+    &&(await readAll('buckets'))[0]?.total===2),'two starts have been committed');
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('goriragouu:play-start-handoff:v1:'))),false);
   const getIdentitySnapshot=async p=>p.evaluate(()=>new Promise((ok,fail)=>{
     const request=indexedDB.open('chameleonjp-lab-play-start-batch-v2');
@@ -226,7 +234,7 @@ try{
   const resend=page.waitForResponse(api+legacy);
   await page.evaluate(async t=>{window.at=t;window.dispatchEvent(new Event('online'));await flushBatch()},first);
   await resend;
-  await page.waitForFunction(async k=>!localStorage.getItem(k)&&(await readAll('buckets'))[0]?.attempts===1,shadow+old.p_play_id);
+  await waitForCommitted(()=>page.evaluate(async k=>!localStorage.getItem(k)&&(await readAll('buckets'))[0]?.attempts===1,shadow+old.p_play_id),'V1 ack and V2 retry state');
   const [b]=await page.evaluate(()=>readAll('buckets'));
   const due=first+90000;
   assert.deepEqual([b.day,b.ack,b.total,b.due],[yesterday,0,2,due]);
@@ -248,7 +256,7 @@ try{
   assert.deepEqual(of(score).map(e=>e.reply[0].was_duplicate),[false,true]);
   assert.deepEqual(of(score)[1].body,payload);
   await Promise.all(tabs.map(p=>p.evaluate(async t=>{window.at=t;await flushBatch()},due)));
-  await page.waitForFunction(async()=>(await readAll('buckets'))[0].ack===2);
+  await waitForCommitted(()=>page.evaluate(async()=>(await readAll('buckets'))[0]?.ack===2),'latest cumulative acknowledgement');
   const events=(await Promise.all(tabs.map(p=>p.evaluate(()=>fired)))).flat();
   assert.deepEqual(events.filter(([name])=>name===batch),[[batch,due]]);
   assert.deepEqual(of(batch).map(e=>e.body),[packet,packet]);
