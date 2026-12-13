@@ -124,7 +124,7 @@ try{
       // Lose each first named score ACK and Normal's first anonymous ACK after SQL commit.
       const drop=(name===submit&&of(submit).filter(e=>e.body.p_mode===body.p_mode).length===1)
         ||(name===guest&&body.p_game_slug===NORMAL&&lane(NORMAL).length===1);
-      return await route.fulfill(drop?{status:503,body:'lost'}:{json:reply});
+      return await route.fulfill(drop?{status:503,json:{error:'lost'}}:{json:reply});
     }catch(e){errors.push(String(e));await route.abort().catch(()=>{});}
   });
   const page=await ctx.newPage();
