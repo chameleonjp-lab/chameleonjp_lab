@@ -193,6 +193,9 @@ try{
   const errors=[];
   let release;
   const gate=new Promise(done=>{release=done});
+  // Observe startup only; retain the sender's actual eligibility check and lock.
+  const entry=shared+'play-start.js';
+  modules.set(entry,modules.get(entry)+'\nwindow.v1Ready=()=>startupJournalChecked&&!legacyBusy;');
   const html=files['game/index.html'];
   const body=html.slice(html.indexOf('<body>'),html.indexOf('<script')).replace(/href="[^"]*"/g,'');
   const shell='<!doctype html><meta charset="utf-8"><style>'+files['game/styles.css']+'</style>'+body+'</body>';
@@ -216,6 +219,14 @@ try{
   const page=await ctx.newPage();
   page.on('pageerror',e=>errors.push(String(e)));
   await page.exposeFunction('wire',transport);
+  await page.addInitScript(url=>{
+    const native=window.fetch.bind(window);
+    window.v1Times=[];
+    window.fetch=(...args)=>{
+      if((args[0]?.url??String(args[0]))===url)window.v1Times.push(Date.now());
+      return native(...args);
+    };
+  },api+legacy);
   await page.goto(home);
   const act=fn=>page.evaluate(fn);
   const time=t=>page.evaluate(t=>{window.at=t;Date.now=()=>window.at},t);
@@ -272,15 +283,26 @@ try{
 
   release();
   const key='chameleonjp-lab:play-start-legacy-retry:v2';
+  // The three game receipts exist before the module arrives. At handoff,
+  // wakeCapturedStart reserves its *first* minute while startup checks IDB.
+  // A frozen Date.now() must move past this initial deadline, not just retries.
+  await poll(async()=>await act(()=>window.v1Ready?.())&&!!await read(key),'initial V1 handoff');
+  const initial=await read(key);
+  assert.deepEqual(initial,{due:held.retryAt+60000,attempts:0,initial:true});
+  const dueTimes=[];
   for(const [i,c] of captures.entries()){
     const k='chameleonjp-lab:play-start:v1:'+c.id;
-    if(i){
-      const {due}=await read(key);
-      await time(due-1);await act(()=>window.dispatchEvent(new Event('online')));
-      assert.equal(of(legacy).length,i);
-      await time(due);await act(()=>window.dispatchEvent(new Event('online')));
-    }
+    const {due}=await read(key);
+    assert.equal(due,initial.due+60000*i);
+    await time(due-1);await act(()=>window.dispatchEvent(new Event('online')));
+    assert.deepEqual(await act(()=>window.v1Times),dueTimes);
+    assert.equal(of(legacy).length,i);
+    assert.equal((await read(k)).id,c.id);
+    await time(due);await act(()=>window.dispatchEvent(new Event('online')));
     await poll(async()=>of(legacy).length===i+1&&!await read(k),'missing V1 ACK '+i);
+    await poll(()=>act(()=>window.v1Ready()),'settle V1 '+i);
+    dueTimes.push(due);
+    assert.deepEqual(await act(()=>window.v1Times),dueTimes);
     assert.deepEqual(of(legacy)[i].body,{p_game_slug:slug,p_play_id:c.id});
     assert.equal(of(legacy)[i].data,true);
   }
