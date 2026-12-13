@@ -1,0 +1,46 @@
+name: Elevator Jump isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-elevator-jump-receiver-browser.mjs'
+      - '.github/workflows/elevator-jump-start-to-ranking.yml'
+      - 'scripts/fixtures/elevator-jump-start-batch.sql'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'docs/chameleonjp-lab/sql/elevator-jump-*.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql'
+permissions:
+  contents: read
+jobs:
+  isolated-elevator-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/elevator_jump
+          ref: 4fbc632005bc7ac48bd925a07ea973b8cb05a84d
+          path: elevator-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise independent modes against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C elevator-isolated rev-parse HEAD)" = 4fbc632005bc7ac48bd925a07ea973b8cb05a84d
+          node scripts/test-elevator-jump-receiver-browser.mjs ./elevator-isolated
