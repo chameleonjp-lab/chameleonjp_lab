@@ -488,6 +488,14 @@ async function sendRotationJournalList(module,rows,now) {
 }
 async function sendOneV1(closing) {
   recover();
+  // The per-record IDB handoff awaits a transaction between rows. A wake
+  // in the middle of that scan must not send a partial in-memory prefix
+  // while the rest of the same durable Rotation queue is still loading.
+  const recovering=shadowBusy;
+  if(!closing&&recovering&&[...journalLegacy].some(id=>legacy.get(id)?.slug===ROTATION_REVERSI)){
+    await recovering;
+    recover();
+  }
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
   const now=Date.now();
   const next=[...legacy.values()].filter(play=>

@@ -168,7 +168,7 @@ try {
         await wake(page,firstFlush+wave*60000);
         const take=Math.min(16,remaining.size);
         const index=wave+(loseFirst?1:0);
-        const afterAck=await until(()=>pending(page),x=>x.length===remaining.size-take,'ACK did not leave the expected durable remainder');
+        const afterAck=await until(()=>pending(page),x=>x.length===remaining.size-take,'ACK did not leave the expected durable remainder (previous request sizes '+JSON.stringify(posted.map(x=>x.ids.length))+')');
         assert.equal(posted.length,index+1,'one committed request per wave');
         const acked=posted[index].ids;
         assert.equal(acked.length,take);
