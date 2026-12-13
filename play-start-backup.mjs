@@ -78,14 +78,15 @@ export async function removeFallback(r){
 // Claim a list as one durable send window, without changing the older
 // single-row protocol or admitting rows owned by the cumulative receiver.
 const rotationListId = 'rotation_reversi';
+const rotationUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validRotationRow = row=>row?.slug===rotationListId&&row.batch===false&&row.mode==='default'&&
+ typeof row.id==='string'&&rotationUuid.test(row.id)&&Number.isSafeInteger(row.time)&&row.time>=0;
 export async function reserveRotationLegacyList(rows, now, due){
  if(!Array.isArray(rows)||rows.length===0||rows.length>16||
     !Number.isSafeInteger(now)||!Number.isSafeInteger(due)||due<=now)throw new Error('Invalid Rotation list reservation');
  const ids = new Set();
  for(const row of rows){
-  if(row?.slug!==rotationListId||row.batch!==false||row.mode!=='default'||
-     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id)||
-     ids.has(row.id.toLowerCase())||!Number.isSafeInteger(row.time)||row.time>now-60000)
+  if(!validRotationRow(row)||ids.has(row.id.toLowerCase())||row.time>now-60000)
     throw new Error('Invalid Rotation journal row');
   ids.add(row.id.toLowerCase());
  }
@@ -146,6 +147,8 @@ export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=
 // Promotion and reservation share the same transaction ordering. A tab
 // recovering access to LocalStorage may not take an ID from an active list.
 export async function promoteRotationLegacyRow(row,now,copyAndVerify){
+ if(!validRotationRow(row)||!Number.isSafeInteger(now)||now<0||typeof copyAndVerify!=='function')
+  throw new TypeError('invalid Rotation journal promotion');
  return mutate('readwrite',async s=>{
   const entry=await ask(s.get(row.id));
   if(!matches(entry,row))return 'missing';
