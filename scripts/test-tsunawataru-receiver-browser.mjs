@@ -106,7 +106,28 @@ try{
  });
  const page=await ctx.newPage();
  page.on('pageerror',e=>errors.push(String(e)));
- await page.addInitScript(t=>{Date.now=()=>window.now??(Number(sessionStorage.getItem("clock"))||t);},midnight-1);
+ await page.addInitScript(({t,url})=>{
+  Date.now=()=>window.now??(Number(sessionStorage.getItem('clock'))||t);
+  const send=window.fetch;
+  window.fetch=function(input,...rest){
+   if((input instanceof Request?input.url:String(input))===url){
+    const stamps=JSON.parse(sessionStorage.getItem('batchDispatch')||'[]');
+    sessionStorage.setItem('batchDispatch',JSON.stringify([...stamps,Date.now()]));
+   }
+   return send.call(this,input,...rest);
+  };
+  // Wait for a real claim transaction, not the test's readonly snapshot or a sleep.
+  const transaction=IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction=function(...args){
+   const tx=transaction.apply(this,args);
+   if(this.name==='tsunawataru-guest-start-v2'&&tx.mode==='readwrite'){
+    const at=Date.now();
+    tx.addEventListener('complete',()=>{window.lastGuestTx=at;},{once:true});
+   }
+   return tx;
+  };
+ },{t:midnight-1,url:rpc+batch});
+ const dispatches=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('batchDispatch')||'[]'));
  const open=async()=>{await page.goto(home);await page.waitForFunction(()=>window.rank!==undefined);};
  await open();
  const named=await page.evaluate(()=>rank.begin('Rope'));
@@ -168,8 +189,15 @@ try{
  // Reload the shipped OFF variant: queued V2 records must remain recoverable.
  candidate=false;await page.reload();await page.waitForFunction(()=>window.rank!==undefined);
  assert.deepEqual((await state()).records,saved.records);
- await wake(Math.ceil(lost.s.due));
+ const due=Math.ceil(lost.s.due);
+ await wake(due-1);
+ await page.waitForFunction(t=>window.lastGuestTx===t,due-1);
+ const early=await state();
+ assert.deepEqual(early,lost);
+ assert.deepEqual(await dispatches(),[saved.s.due]);
+ await wake(due);
  const acked=await until(s=>s.ack===2&&!s.leaseUntil);
+ assert.deepEqual(await dispatches(),[saved.s.due,due]);
  assert.equal(acked.s.last,2);assert.equal(acked.s.failures,0);
  assert.deepEqual(events.slice(5).map(e=>e.name),[batch,batch]);
  assert.deepEqual(events[5].data,events[6].data);
@@ -182,4 +210,3 @@ try{
  await ctx.close();assert.deepEqual(errors,[]);
  console.log('PASS: 1 named result + 2 guest starts; both lost ACKs replayed once; JST, IDs, slots and score preserved. Isolated module test only.');
 }finally{await browser?.close();await db.close();}
-
