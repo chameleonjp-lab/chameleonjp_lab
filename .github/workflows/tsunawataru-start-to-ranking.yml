@@ -1,0 +1,42 @@
+name: Tsunawataru isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-tsunawataru-receiver-browser.mjs'
+      - '.github/workflows/tsunawataru-start-to-ranking.yml'
+      - 'scripts/fixtures/tsunawataru-start-batch.sql'
+      - 'docs/chameleonjp-lab/sql/lab-start-receipt-jst-v1.sql'
+      - 'docs/chameleonjp-lab/sql/tsunawataru-*.sql'
+permissions:
+  contents: read
+jobs:
+  isolated-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/tsunawataru
+          ref: 5c60f260594f3778cdc9a51d5658e2525d0b7556
+          path: tsunawataru-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise the browser sender against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C tsunawataru-isolated rev-parse HEAD)" = 5c60f260594f3778cdc9a51d5658e2525d0b7556
+          node scripts/test-tsunawataru-receiver-browser.mjs ./tsunawataru-isolated
