@@ -1,0 +1,51 @@
+name: Himatubushi isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-hima-receiver-browser.mjs'
+      - '.github/workflows/hima-receiver-contract.yml'
+      - 'play-start*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'scripts/fixtures/common-score-receipt.sql'
+      - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-hima-receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        game:
+          - { variant: before, ref: 50f34b5075be728a3ee8ede7ae66486102dae3fa }
+          - { variant: after, ref: b4d023220d0ae4b97d15edce22d2f030b74d4188 }
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/himatubushi
+          ref: ${{ matrix.game.ref }}
+          path: hima-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify starts and ranking records in disposable SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C hima-isolated rev-parse HEAD)" = ${{ matrix.game.ref }}
+          node scripts/test-hima-receiver-browser.mjs ./hima-isolated "$START_COUNT_ENGINE" "${{ matrix.game.variant }}"
