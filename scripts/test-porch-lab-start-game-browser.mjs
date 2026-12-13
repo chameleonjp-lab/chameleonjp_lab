@@ -14,6 +14,10 @@ const common=new Map(await Promise.all(['play-start.js','play-start-backup.mjs']
 const journalCheckout=process.env.JOURNAL_CHECKOUT;
 assert.ok(journalCheckout,'a pinned journal sender checkout is required');
 const journalRoot=pathToFileURL(resolve(journalCheckout)+sep);
+// Historical controls use the pinned pre-Porch modules, not the current sender
+// which already groups Porch in both stores. Variant 3 is the unmodified PR.
+const baseline=new Map(await Promise.all([...common.keys()].map(async name=>
+  [name,await readFile(new URL(name,journalRoot),'utf8')])));
 const exact=(input,pairs)=>pairs.reduce((acc,[from,to])=>{
   assert.equal(acc.split(from).length,2,'candidate patch anchor: '+from);
   return acc.replace(from,to);
@@ -67,7 +71,7 @@ const journal=new Map(await Promise.all([
   "if(!validRotationRow(row)||row.slug!==rows[0].slug||ids.has(row.id.toLowerCase())||row.time>now-60000)"
  ]
 ]]
-].map(async ([name,patch])=>[name,exact(await readFile(new URL(name,journalRoot),'utf8'),patch)])));
+].map(async ([name,patch])=>[name,exact(baseline.get(name),patch)])));
 const readSql=name=>readFile(new URL('docs/chameleonjp-lab/sql/'+name,fixture),'utf8');
 const browser=await browsers[engine].launch(engine==='chromium'
   ? {args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {});
@@ -137,11 +141,12 @@ try {
   await db.exec(await readSql('legacy-start-receipt-list-v1.sql'));
   await db.exec(`insert into public.games values ('porch_pirate',true);
     insert into private.lab_counted_start_modes_v1(game_slug,legacy_play_count) values('porch_pirate',0);`);
-  const source=common.get('play-start.js').toString('utf8');
+  const source=baseline.get('play-start.js');
   const anchor="'liquid_reversi', 'mojisu_mahou'";
   assert.equal(source.split(anchor).length,2,'optional list allowlist anchor changed');
   const proposed=source.replace(anchor,"'liquid_reversi', 'porch_pirate', 'mojisu_mahou'");
-  for(const [candidate,denied,loseFirst,missingList=false] of [[0,false,false],[0,true,false],[1,false,false],[1,true,false],[1,false,true],[1,true,true],[2,false,false],[2,true,false],[2,true,true],[2,true,false,true]]) {
+  for(const [candidate,denied,loseFirst,missingList=false] of [[0,false,false],[0,true,false],[1,false,false],[1,true,false],[1,false,true],[1,true,true],[2,false,false],[2,true,false],[2,true,true],[2,true,false,true],
+    [3,false,false],[3,true,false],[3,false,true],[3,true,true],[3,true,false,true]]) {
     const ctx=await browser.newContext({viewport:{width:402,height:700},hasTouch:true,locale:'ja-JP',serviceWorkers:'block'});
     const posted=[], errors=[];
     let drop=loseFirst;
@@ -184,7 +189,7 @@ try {
           }
           if(u.origin===origin && u.pathname.startsWith('/chameleonjp_lab/')){
             const name=u.pathname.split('/').at(-1);
-            const bytes=candidate===2?journal.get(name):common.get(name);
+            const bytes=(candidate===3?common:candidate===2?journal:baseline).get(name);
             if(bytes)return route.fulfill({contentType:'text/javascript',body:candidate===1&&name==='play-start.js'?proposed:bytes});
           }
           if(!u.href.startsWith(home)||req.method()!=='GET')return route.abort();
@@ -201,7 +206,7 @@ try {
       await page.locator('#begin:enabled').waitFor({state:'visible'});
       assert.equal(posted.length,0);
       assert.deepEqual(await pending(page),[],'home is not a start');
-      if(candidate===2)assert.equal(await page.evaluate(async now=>{
+      if(candidate>=2)assert.equal(await page.evaluate(async now=>{
         const {reserveRotationLegacyList}=await import('/chameleonjp_lab/play-start-backup.mjs');
         try {
           await reserveRotationLegacyList([
@@ -223,7 +228,7 @@ try {
       }
       const before=await until(()=>pending(page),x=>x.length===count,'real starts were not all persisted');
       assert.ok(before.some(([id])=>id===started[0][0]));
-      const expectedGroup=candidate===2||candidate===1&&!denied?16:1;
+      const expectedGroup=candidate>=2||candidate===1&&!denied?16:1;
       const acceptedGroup=missingList?1:expectedGroup;
       assert.equal(new Set(before.map(([id])=>id)).size,count);
       assert.ok(before.every(([,time])=>time===t));

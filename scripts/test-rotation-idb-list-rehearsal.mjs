@@ -119,7 +119,10 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
  const {readFileSync}=await import('node:fs');
  const source=readFileSync(new URL('../play-start.js',import.meta.url),'utf8');
  const backup=readFileSync(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
- const sender=source.slice(source.indexOf('function canSendLegacy('),source.indexOf('async function drainLegacy('));
+ const segment=source.match(/^const validSegment = .*;$/m)?.[0];
+ const turnStart=source.indexOf('let lastTurn;'),turnEnd=source.indexOf('let fallbackImportAttempt',turnStart);
+ assert.ok(segment&&turnStart>=0&&turnEnd>turnStart,'extract the real cursor and slug validation');
+ const sender=segment+'\n'+source.slice(turnStart,turnEnd)+source.slice(source.indexOf('function canSendLegacy('),source.indexOf('async function drainLegacy('));
  const methods=backup.slice(backup.indexOf('const matches='),backup.indexOf('export async function removeFallback')).replace(/export /g,'');
  assert.ok(sender.includes('function sendOneV1')&&methods.includes('reserveLegacyRetry'),'read the existing code, not a separate imitation');
  const receipts=[row(1),row(2),row(3)];
@@ -150,6 +153,7 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
  finishRecovery();
  await first;clock+=60_001;
  for(let n=1;n<3;n++){await send(false);clock+=60_001;}
+ assert.deepEqual(fallback.get('legacy-retry').turn,{slug:'rotation_reversi',at:clock-60_001});
  assert.equal(legacy.size,0);
  assert.equal(log.length,3);
  assert.deepEqual(log.flatMap(x=>JSON.parse(x.body).p_play_ids),receipts.map(r=>r.id));

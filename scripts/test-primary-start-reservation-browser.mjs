@@ -6,7 +6,7 @@ const source=await readFile(new URL('../play-start-backup.mjs',import.meta.url),
 const name='reserveLegacyRetry(row, now, due)';
 const guard='if(!matches(entry,row))return {gone:true};';
 const parked='Number.isSafeInteger(entry.retryNotBefore)';
-const claimLine='  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0};';
+const claimLine='  const value={id:throttleId,startedAt:now,due,attempts:previous?.attempts??0,...turnFields(previous,now)};';
 // This comparison only rehearses the old single-record API. Group reservations
 // may use the same validation wording; never patch those helpers as well.
 const oneStart=source.indexOf('export async function reserveLegacyRetry(');
