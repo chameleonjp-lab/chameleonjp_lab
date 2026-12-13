@@ -167,6 +167,22 @@ function recoverFallback(){
       const {batch,...play}=row;
       const keep=same&&(!Number.isSafeInteger(play.retryNotBefore)||
         (same.retryNotBefore??0)>=play.retryNotBefore)?same:play;
+      if(!batch&&row.slug===ROTATION_REVERSI&&typeof module.promoteRotationLegacyRow==='function'){
+        const handoff=await module.promoteRotationLegacyRow(row,Date.now(),entry=>{
+          const replay={...keep,...entry};
+          return primaryMatches(entry)||(save(replay,false,false)&&primaryMatches(entry));
+        });
+        if(handoff==='leased'||handoff==='retained'){
+          journalLegacy.add(row.id);
+          legacy.set(row.id,keep);
+          wake=true;
+        }else{
+          journalLegacy.delete(row.id);
+          if(handoff==='missing'&&!retained(row.id,false))legacy.delete(row.id);
+          wake=true;
+        }
+        continue;
+      }
       const copied=primaryMatches(row)||(save(keep,batch,false)&&primaryMatches(row));
       if(batch){
         // Even if localStorage is denied, save() has queued this receipt in
@@ -370,6 +386,74 @@ function deferRefusedStarts(group, retryAfter) {
     save({...play,itemAttempts:attempt,retryNotBefore},false,false);
   }
 }
+// An IndexedDB-only receipt is reserved and acknowledged in the journal.
+function rotationJournalList(first,now) {
+  const eligible = play => play.slug === ROTATION_REVERSI && (play.mode??'default') === 'default' &&
+    journalLegacy.has(play.id) && !retained(play.id,false) && !retained(play.id,true) &&
+    !disputedStarts.has(play.id) && !deferredPrimary.has(play.id) && !deferredLocalPair.has(play.id) &&
+    primaryKeysReadable(play.id) && !ingress.has(play.id) && ![legacyShadow,legacyPrefix,batchPrefix].some(key=>
+      readStoredStart(key+play.id,play.id,key===batchPrefix)) &&
+    now >= play.time+minute && !(play.retryNotBefore>now);
+  if (!eligible(first)) return null;
+  const list=[first], seen=new Set([first.id.toLowerCase()]);
+  for (const play of legacy.values()) {
+    if(list.length===16)break;
+    if(seen.has(play.id.toLowerCase())||!eligible(play))continue;
+    seen.add(play.id.toLowerCase());list.push(play);
+  }
+  return list.map(play=>backupRow(play,false));
+}
+async function sendRotationJournalList(module,rows,now) {
+  // An IDB failure after ownership is uncertain is not a reason to send again.
+  try {
+    const result=await module.reserveRotationLegacyList(rows,now,now+minute);
+    const first=rows[0];
+    if(result.gone){journalLegacy.delete(first.id);if(!retained(first.id,false))legacy.delete(first.id);return;}
+    if(result.parked){legacy.set(first.id,{...legacy.get(first.id),retryNotBefore:result.parked.retryNotBefore,itemAttempts:result.parked.itemAttempts});return;}
+    if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
+    const claim=result.claim;
+    delayLegacy(claim.due,claim.attempts);
+    const distinct=new Set(claim.rows.map(r=>r.id.toLowerCase()));
+    let ack=null,retryAfter=0;
+    const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
+    const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
+    const deadline=controller?setTimeout(()=>controller.abort(),8000):undefined;
+    try{
+      const response=await fetch(path+'lab_record_play_start_list_v1',{
+        method:'POST',credentials:'omit',redirect:'error',keepalive:true,
+        headers:{apikey:publishableKey,'content-type':'application/json'},
+        signal:nativeSignal??controller?.signal,
+        body:JSON.stringify({p_game_slug:ROTATION_REVERSI,p_play_ids:claim.rows.map(r=>r.id)}),
+      });
+      const retry=response.headers?.get('retry-after')??'';
+      retryAfter=/^\d+$/.test(retry)?Number(retry):(Math.max(0,(Date.parse(retry)-Date.now())/1000)||0);
+      const decision=response.ok?await response.json():null;
+      if(Array.isArray(decision)&&new Set(decision).size===decision.length&&decision.every(id=>distinct.has(id))){
+        ack=new Set(decision);
+      }
+    }catch{}finally{if(deadline!==undefined)clearTimeout(deadline);}
+    const finishedAt=Date.now();
+    const tries=ack===null?Math.min(8,claim.attempts+1):0;
+    const interval=ack===null?legacyRetryDelay(tries,retryAfter):minute;
+    const due=Math.max(claim.due,finishedAt+interval);
+    const rejected=ack===null?[]:claim.rows.filter(row=>!ack.has(row.id.toLowerCase())).map(row=>{
+      const itemAttempts=Math.min(8,(Number.isSafeInteger(row.itemAttempts)?Math.max(0,row.itemAttempts):0)+1);
+      return {id:row.id,itemAttempts,retryNotBefore:Math.max(due,finishedAt+backoff(itemAttempts,2*minute),finishedAt+Math.min(3600,retryAfter)*1000)};
+    });
+    const ackIds=claim.rows.filter(row=>ack?.has(row.id.toLowerCase())).map(row=>row.id);
+    const settled=await module.finishRotationLegacyList(claim,due,tries,ackIds,rejected);
+    if(!settled.owned){await recoverFallback();return;}
+    delayLegacy(due,settled.attempts);
+    for(const id of settled.removed){
+      journalLegacy.delete(id);
+      if(!retained(id,false))legacy.delete(id);
+    }
+    for(const item of rejected){
+      const row=legacy.get(item.id);
+      if(row&&journalLegacy.has(item.id))legacy.set(item.id,{...row,...item});
+    }
+  }catch{emit('fallback_store_deferred');}
+}
 async function sendOneV1(closing) {
   recover();
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
@@ -385,6 +469,10 @@ async function sendOneV1(closing) {
   if(journalLegacy.has(next.id)){
     module=await openFallback();
     if(!module)return;
+    if(typeof module.reserveRotationLegacyList==='function'&&typeof module.finishRotationLegacyList==='function'&&typeof globalThis.crypto?.randomUUID==='function'){
+      const list=rotationJournalList(next,now);
+      if(list?.length>1)return sendRotationJournalList(module,list,now);
+    }
     const result=await module.reserveLegacyRetry(backupRow(next,false),now,now+minute);
     if(result.gone){journalLegacy.delete(next.id);if(!retained(next.id,false))legacy.delete(next.id);return;}
     if(result.parked){
