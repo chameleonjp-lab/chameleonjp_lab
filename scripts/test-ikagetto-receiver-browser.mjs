@@ -180,7 +180,9 @@ try {
   assert.equal(await free(b),false);
   assert.deepEqual(await saved(b),pending);
   await a.close();
-  assert.equal(await free(b),true);
+  // WebKit may release the destroyed document's lock after page.close resolves.
+  // A bounded blocking probe preserves the contention assertion and rejects a real leak.
+  assert.equal(await b.evaluate(key=>navigator.locks.request(key,{signal:AbortSignal.timeout(5000)},lock=>!!lock),finishKey),true);
   const others=[];
   for(const mode of ['butcher','cooking']){
     const [r,answer]=await b.evaluate(async ([mode,at])=>{
