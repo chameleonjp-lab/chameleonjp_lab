@@ -123,7 +123,7 @@ try{
   const instrumented=game.replace(block,()=>block.replaceAll('setTimeout(','turnClock.later(')
     .replaceAll('clearTimeout(','turnClock.cancel(').replaceAll('performance.now()','turnClock.now()'))
     .replace('function boot(){',`window.fixture={onBalk,state:()=>state,result:()=>lastResult,phase:()=>resultRankingView.phase,
-      spinning:()=>spinning,duplicate:()=>submitScoreOnce(lastResult,false)};
+      spinning:()=>spinning,duplicate:()=>submitScoreOnce(lastResult,false),settleStartup:()=>maketaraHandoff.pump()};
     function boot(){`);
   browser=await (engine==='chromium'?chromium:webkit).launch();
   const ctx=await browser.newContext({serviceWorkers:'block',locale:'ja-JP',viewport:{width:402,height:874}});
@@ -164,6 +164,8 @@ try{
     Date.now=()=>at;
 
     window.marks=[];
+    window.startDiagnostics=[];
+    for(const event of ['maketara-start-warning','chameleon-start-warning']) window.addEventListener(event,e=>startDiagnostics.push(e.detail?.code));
     const save=Storage.prototype.setItem;
     Storage.prototype.setItem=function(k,v){
       if(/^maketara-start-handoff:v1:/.test(k)&&!marks.some(m=>m.key===k))
@@ -197,7 +199,7 @@ try{
       }finally{clearTimeout(timer)}
       await new Promise(r=>setTimeout(r,20));
     }
-    throw Error('timeout waiting for '+label+'; '+errors.join(','));
+    throw Error('timeout waiting for '+label+'; '+errors.join(',')+'; '+JSON.stringify(await page.evaluate(()=>({visible:document.visibilityState,hidden:document.hidden,clients:window.clients?.length??0,diagnostics:window.startDiagnostics,queue:Object.keys(localStorage).filter(k=>k.includes('start')).map(k=>k.split(':').slice(0,-1).join(':'))}))));
   }
   const tick=t=>page.evaluate(async t=>{window.at=t;await Promise.all(clients.map(c=>c.run()))},t);
   const attempts=name=>page.evaluate(n=>fired.filter(([k])=>k===n).map(([,t])=>t),name);
@@ -260,6 +262,9 @@ try{
     return result.mark?.id;
   }
   await open(first);
+  // Let the empty startup backup scan settle before freezing game time and
+  // issuing an entire start/retire in one task. Captured starts still drain normally.
+  await page.evaluate(()=>fixture.settleStartup());
   await play('first',first);
   await play('race',first);
   await play('named',first);
