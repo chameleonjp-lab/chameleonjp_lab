@@ -157,6 +157,7 @@ try {
         assert.ok(Number.isSafeInteger(retry.due)&&retry.due>t+120000,'retry must wait after a lost reply');
         firstFlush=retry.due;
         assert.equal(posted.length,1);
+        assert.equal(posted[0].ids.length,16,'first request while recovering durable starts was underfilled');
         assert.deepEqual((await pending(page)).sort(),before.toSorted());
         assert.equal((await db.query('select count(*)::int as count from private.lab_counted_starts_v1')).rows[0].count,16);
         await page.close();

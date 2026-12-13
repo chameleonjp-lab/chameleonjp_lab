@@ -310,3 +310,22 @@ test('replacement with the same ID cannot use the primary route while that ID is
  assert.deepEqual((await settleRotationGroup(db.transaction,{lease:c.lease,acknowledged:c.ids,due:now+60_000})).deleted,[]);
  assert.deepEqual(db.get(old.id),replacement);
 });
+
+test('a Rotation wake waits even when only already-promoted primary rows are visible',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../play-start.js',import.meta.url),'utf8');
+ const start=source.indexOf('async function sendOneV1(closing) {');
+ const end=source.indexOf('  if (navigator.onLine===false',start);
+ assert.ok(start>=0&&end>start);
+ let unblock,completed=false;
+ const shadowBusy=new Promise(resolve=>{unblock=resolve;});
+ const legacy=new Map([[id(1),row(1)]]),journalLegacy=new Set();
+ const scope={legacy,journalLegacy,shadowBusy,ROTATION_REVERSI:'rotation_reversi',recover(){}};
+ const send=new Function(...Object.keys(scope),source.slice(start,end)+'\n}\nreturn sendOneV1;')(...Object.values(scope));
+ const pending=send(false).then(()=>{completed=true;});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(completed,false,'already-promoted rows are not a complete snapshot');
+ unblock();
+ await pending;
+ assert.equal(completed,true);
+});

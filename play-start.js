@@ -489,10 +489,10 @@ async function sendRotationJournalList(module,rows,now) {
 async function sendOneV1(closing) {
   recover();
   // The per-record IDB handoff awaits a transaction between rows. A wake
-  // in the middle of that scan must not send a partial in-memory prefix
-  // while the rest of the same durable Rotation queue is still loading.
+  // in the middle of that scan must not send a partial prefix, even if
+  // some rows already reached LocalStorage and no IDB-only row is visible yet.
   const recovering=shadowBusy;
-  if(!closing&&recovering&&[...journalLegacy].some(id=>legacy.get(id)?.slug===ROTATION_REVERSI)){
+  if(!closing&&recovering&&[...legacy.values()].some(play=>play.slug===ROTATION_REVERSI)){
     await recovering;
     recover();
   }
