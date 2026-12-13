@@ -1,0 +1,45 @@
+name: Sainome isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-sainome-receiver-browser.mjs'
+      - '.github/workflows/sainome-receiver-contract.yml'
+      - 'scripts/test-sainome-start-finish-v2.mjs'
+      - 'scripts/fixtures/legacy-sainome-functions-fixture.sql'
+      - 'docs/chameleonjp-lab/sql/sainome-*.sql'
+      - 'docs/chameleonjp-lab/sql/junglegym-start-batch-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-sainome-receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/sainome
+          ref: 746ae8a1b0d5f19ce4593cb08d86e4944b95be8a
+          path: sainome-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify game start and score receipts against disposable SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C sainome-isolated rev-parse HEAD)" = 746ae8a1b0d5f19ce4593cb08d86e4944b95be8a
+          node scripts/test-sainome-receiver-browser.mjs ./sainome-isolated "$START_COUNT_ENGINE"
