@@ -73,3 +73,90 @@ export async function removeFallback(r){
   if(matches(await ask(s.get(r.id)),r))await ask(s.delete(r.id));
  });
 }
+
+
+// Claim a list as one durable send window, without changing the older
+// single-row protocol or admitting rows owned by the cumulative receiver.
+const journalListIds = new Set(['rotation_reversi','porch_pirate']);
+const rotationUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validRotationRow = row=>journalListIds.has(row?.slug)&&row.batch===false&&row.mode==='default'&&
+ typeof row.id==='string'&&rotationUuid.test(row.id)&&Number.isSafeInteger(row.time)&&row.time>=0;
+export async function reserveRotationLegacyList(rows, now, due){
+ if(!Array.isArray(rows)||rows.length===0||rows.length>16||
+    !Number.isSafeInteger(now)||!Number.isSafeInteger(due)||due<=now)throw new Error('Invalid Rotation list reservation');
+ const ids = new Set();
+ for(const row of rows){
+  if(!validRotationRow(row)||row.slug!==rows[0].slug||ids.has(row.id.toLowerCase())||row.time>now-60000)
+    throw new Error('Invalid Rotation journal row');
+  ids.add(row.id.toLowerCase());
+ }
+ return mutate('readwrite',async s=>{
+  const picked=[];
+  for(const expected of rows){
+   const entry=await ask(s.get(expected.id));
+   if(!matches(entry,expected)){if(expected===rows[0])return {gone:true};continue;}
+   if(Number.isSafeInteger(entry.retryNotBefore)&&entry.retryNotBefore>now){
+    if(expected===rows[0])return {parked:entry};
+    continue;
+   }
+   picked.push(entry);
+  }
+  const previous=await ask(s.get(throttleId));
+  if(previous?.due>now)return {retry:previous};
+  const previousAttempts=previous?.attempts;
+  const attempts=Number.isInteger(previousAttempts)&&previousAttempts>=0&&previousAttempts<=8?previousAttempts:0;
+  const value={id:throttleId,startedAt:now,due,attempts,
+   owner:crypto.randomUUID(),expected:picked};
+  await ask(s.put(value));
+  return {claim:{...value,rows:picked}};
+ });
+}
+export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=[]){
+ if(!Number.isSafeInteger(due)||due<claim.due||!Number.isSafeInteger(attempts)||attempts<0||attempts>8)
+  throw new Error('Invalid Rotation settlement');
+ const accepted=new Set(ack), pauses=new Map(parked.map(p=>[p.id,p]));
+ return mutate('readwrite',async s=>{
+  const value=await ask(s.get(throttleId));
+  if(!claim.owner||value?.owner!==claim.owner||value?.due!==claim.due||value?.startedAt!==claim.startedAt)
+   return {owned:false,removed:[]};
+  if(!Array.isArray(value.expected))return {owned:false,removed:[]};
+  const reserved=new Set(value.expected.map(row=>row.id));
+  if(accepted.size!==ack.length||ack.some(id=>!reserved.has(id))||parked.some(row=>!reserved.has(row.id)||accepted.has(row.id)))
+   return {owned:false,removed:[]};
+  const removed=[];
+  for(const row of value.expected){
+   const entry=await ask(s.get(row.id));
+   if(!matches(entry,row))continue;
+   if(accepted.has(row.id)){
+    await ask(s.delete(row.id));
+    removed.push(row.id);
+   }else{
+    const next=pauses.get(row.id);
+    if(next&&Number.isSafeInteger(next.retryNotBefore)&&next.retryNotBefore>=due&&
+       Number.isSafeInteger(next.itemAttempts)&&next.itemAttempts>=1&&next.itemAttempts<=8&&
+       next.retryNotBefore>=(entry.retryNotBefore??0))
+     await ask(s.put({...entry,retryNotBefore:next.retryNotBefore,itemAttempts:next.itemAttempts}));
+   }
+  }
+  const persistedAttempts=removed.length?0:Math.max(value.attempts,attempts);
+  await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts:persistedAttempts}));
+  return {owned:true,removed,attempts:persistedAttempts};
+ });
+}
+
+// Promotion and reservation share the same transaction ordering. A tab
+// recovering access to LocalStorage may not take an ID from an active list.
+export async function promoteRotationLegacyRow(row,now,copyAndVerify){
+ if(!validRotationRow(row)||!Number.isSafeInteger(now)||now<0||typeof copyAndVerify!=='function')
+  throw new TypeError('invalid Rotation journal promotion');
+ return mutate('readwrite',async s=>{
+  const entry=await ask(s.get(row.id));
+  if(!matches(entry,row))return 'missing';
+  const value=await ask(s.get(throttleId));
+  if(value?.due>now&&Array.isArray(value.expected)&&value.expected.some(x=>x.id.toLowerCase()===row.id.toLowerCase()))
+   return 'leased';
+  if(copyAndVerify(entry,value)!==true)return 'retained';
+  await ask(s.delete(row.id));
+  return 'promoted';
+ });
+}

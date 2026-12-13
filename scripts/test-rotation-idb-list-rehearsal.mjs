@@ -125,10 +125,12 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
  const receipts=[row(1),row(2),row(3)];
  const legacy=new Map(receipts.map(r=>[r.id,r])),fallback=new Map(legacy),journalLegacy=new Set(legacy.keys());
  const legacyCooldown={due:0,attempts:0,initial:true},log=[];
+ let finishRecovery;
+ const shadowBusy=new Promise(resolve=>{finishRecovery=resolve;});
  let clock=now;
  const backupAPI=new Function('mutate','ask',methods+';return {reserveLegacyRetry,finishLegacyRetry,LEGACY_ITEM_BACKOFF};')(
   (_,work)=>work({get:key=>fallback.get(key),put:value=>fallback.set(value.id,value)}),async request=>request);
- const scope={legacy,legacyCooldown,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',
+ const scope={legacy,legacyCooldown,shadowBusy,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',journalListSlugs:new Set(['rotation_reversi','porch_pirate']),
   journalLegacy,disputedStarts:new Set(),deferredPrimary:new Set(),deferredLocalPair:new Set(),recover(){},
   Date:{now:()=>clock,parse:Date.parse},openFallback:()=>backupAPI,backupRow:r=>r,
   delayLegacy:(due,attempts)=>Object.assign(legacyCooldown,{due,attempts,initial:false}),
@@ -142,7 +144,12 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
   remove:r=>{legacy.delete(r.id);fallback.delete(r.id);},
  };
  const send=new Function(...Object.keys(scope),sender+';return sendOneV1;')(...Object.values(scope));
- for(let n=0;n<3;n++){await send(false);clock+=60_001;}
+ const first=send(false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(log.length,0,'do not send while Rotation journal recovery is between rows');
+ finishRecovery();
+ await first;clock+=60_001;
+ for(let n=1;n<3;n++){await send(false);clock+=60_001;}
  assert.equal(legacy.size,0);
  assert.equal(log.length,3);
  assert.deepEqual(log.flatMap(x=>JSON.parse(x.body).p_play_ids),receipts.map(r=>r.id));
@@ -302,4 +309,23 @@ test('replacement with the same ID cannot use the primary route while that ID is
  assert.equal(writes,0);
  assert.deepEqual((await settleRotationGroup(db.transaction,{lease:c.lease,acknowledged:c.ids,due:now+60_000})).deleted,[]);
  assert.deepEqual(db.get(old.id),replacement);
+});
+
+test('a Rotation wake waits even when only already-promoted primary rows are visible',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../play-start.js',import.meta.url),'utf8');
+ const start=source.indexOf('async function sendOneV1(closing) {');
+ const end=source.indexOf('  if (navigator.onLine===false',start);
+ assert.ok(start>=0&&end>start);
+ let unblock,completed=false;
+ const shadowBusy=new Promise(resolve=>{unblock=resolve;});
+ const legacy=new Map([[id(1),row(1)]]),journalLegacy=new Set();
+ const scope={legacy,journalLegacy,shadowBusy,ROTATION_REVERSI:'rotation_reversi',journalListSlugs:new Set(['rotation_reversi','porch_pirate']),recover(){}};
+ const send=new Function(...Object.keys(scope),source.slice(start,end)+'\n}\nreturn sendOneV1;')(...Object.values(scope));
+ const pending=send(false).then(()=>{completed=true;});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(completed,false,'already-promoted rows are not a complete snapshot');
+ unblock();
+ await pending;
+ assert.equal(completed,true);
 });

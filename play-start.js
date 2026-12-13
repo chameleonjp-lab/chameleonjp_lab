@@ -64,10 +64,12 @@ function canDrainStarts() {
 }
 const minute = 60_000;
 const ROTATION_REVERSI = 'rotation_reversi';
+const PORCH_PIRATE = 'porch_pirate';
+const journalListSlugs = new Set([ROTATION_REVERSI, PORCH_PIRATE]);
 // Unlike Rotation, these modes may still use the original single-ID receiver.
 const optionalListModes = new Set([
   'elevator_jump_hard_ej6_lift5', 'elevator_jump_normal_ej6_lift5', 'galaxy_shark',
-  'liquid_reversi', 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
+  'liquid_reversi', PORCH_PIRATE, 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
 ]);
 let listUnavailableUntil = 0;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -124,6 +126,35 @@ function primaryMatches(row){
       (!Number.isSafeInteger(row.retryNotBefore)||(r.retryNotBefore??0)>=row.retryNotBefore);
   });
 }
+// Persist a future deadline before giving LocalStorage ownership. Re-read the
+// shared outbox in case another tab wrote a stricter floor after our IDB read.
+function restoreJournalRetryFloor(retry) {
+  if(!Number.isSafeInteger(retry?.due)||retry.due<=Date.now())return true;
+  const read=()=>{
+    try{
+      const state=JSON.parse(localStorage.getItem(retryKey)||'null');
+      if(Number.isSafeInteger(state?.due)&&Number.isSafeInteger(state?.attempts)&&
+          state.attempts>=0&&state.attempts<=8)return state;
+    }catch{}
+    return null;
+  };
+  const local=read();
+  const required=Math.max(retry.due,legacyCooldown.due,local?.due??0);
+  const normalize=value=>Number.isSafeInteger(value)&&value>=0&&value<=8?value:0;
+  const attempts=Math.max(retry.due===required?normalize(retry.attempts):0,
+    legacyCooldown.due===required?normalize(legacyCooldown.attempts):0,
+    local?.due===required?local.attempts:0);
+  if(local?.due===required&&local.attempts===attempts&&local.initial!==true){
+    legacyCooldown=local;return true;
+  }
+  delayLegacy(required,attempts);
+  const savedFloor=read();
+  if(savedFloor&&savedFloor.initial!==true&&
+      (savedFloor.due>required||(savedFloor.due===required&&savedFloor.attempts>=attempts))){
+    legacyCooldown=savedFloor;return true;
+  }
+  return false;
+}
 function recoverFallback(){
   if(shadowBusy)return shadowBusy;
   shadowBusy=(async()=>{
@@ -139,7 +170,8 @@ function recoverFallback(){
     for(const id of deferredPrimary){
       if(!journalIds.has(id)&&primaryKeysReadable(id)){deferredPrimary.delete(id);wake=true;}
     }
-    if(!rows.length){
+    const guardedRotation=typeof module.promoteRotationLegacyRow==='function';
+    if(!rows.length&&!guardedRotation){
       startupJournalChecked=true;
       armPrimaryRetry();
       if(wake)pump();
@@ -147,7 +179,8 @@ function recoverFallback(){
     }
     recover();
     const retry=await module.readLegacyRetry();
-    if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
+    if(guardedRotation)restoreJournalRetryFloor(retry);
+    else if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
     for(const row of rows){
       if(disputedStarts.has(row.id))continue;
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
@@ -167,6 +200,23 @@ function recoverFallback(){
       const {batch,...play}=row;
       const keep=same&&(!Number.isSafeInteger(play.retryNotBefore)||
         (same.retryNotBefore??0)>=play.retryNotBefore)?same:play;
+      if(!batch&&journalListSlugs.has(row.slug)&&row.mode==='default'&&guardedRotation){
+        const handoff=await module.promoteRotationLegacyRow(row,Date.now(),(entry,currentRetry)=>{
+          if(!restoreJournalRetryFloor(currentRetry))return false;
+          const replay={...keep,...entry};
+          return primaryMatches(entry)||(save(replay,false,false)&&primaryMatches(entry));
+        });
+        if(handoff==='leased'||handoff==='retained'){
+          journalLegacy.add(row.id);
+          legacy.set(row.id,keep);
+          wake=true;
+        }else{
+          journalLegacy.delete(row.id);
+          if(handoff==='missing'&&!retained(row.id,false))legacy.delete(row.id);
+          wake=true;
+        }
+        continue;
+      }
       const copied=primaryMatches(row)||(save(keep,batch,false)&&primaryMatches(row));
       if(batch){
         // Even if localStorage is denied, save() has queued this receipt in
@@ -341,13 +391,14 @@ function storedIdentityMatches(play) {
     (row.mode??'default') === (play.mode??'default'));
 }
 function matchingStarts(first, now) {
+  if(first.slug===PORCH_PIRATE&&(first.mode??'default')!=='default')return [first];
   if (first.slug !== ROTATION_REVERSI &&
       (!optionalListModes.has(first.slug) || now < listUnavailableUntil)) return [first];
   if (journalLegacy.has(first.id) || !storedIdentityMatches(first)) return [first];
   const group = [first], ids = new Set([first.id.toLowerCase()]);
   for (const play of legacy.values()) {
     if (group.length === 16) break;
-    if (play.slug !== first.slug || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) || disputedStarts.has(play.id) || deferredPrimary.has(play.id) || deferredLocalPair.has(play.id) ||
+    if (play.slug !== first.slug || (first.slug===PORCH_PIRATE&&(play.mode??'default')!=='default') || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) || disputedStarts.has(play.id) || deferredPrimary.has(play.id) || deferredLocalPair.has(play.id) ||
         play.retryNotBefore > now || !storedIdentityMatches(play)) continue;
     group.push(play);
     ids.add(play.id.toLowerCase());
@@ -370,8 +421,85 @@ function deferRefusedStarts(group, retryAfter) {
     save({...play,itemAttempts:attempt,retryNotBefore},false,false);
   }
 }
+// An IndexedDB-only receipt is reserved and acknowledged in the journal.
+function rotationJournalList(first,now) {
+  const eligible = play => journalListSlugs.has(first.slug) && play.slug === first.slug && (play.mode??'default') === 'default' &&
+    journalLegacy.has(play.id) && !retained(play.id,false) && !retained(play.id,true) &&
+    !disputedStarts.has(play.id) && !deferredPrimary.has(play.id) && !deferredLocalPair.has(play.id) &&
+    primaryKeysReadable(play.id) && !ingress.has(play.id) && ![legacyShadow,legacyPrefix,batchPrefix].some(key=>
+      readStoredStart(key+play.id,play.id,key===batchPrefix)) &&
+    now >= play.time+minute && !(play.retryNotBefore>now);
+  if (!eligible(first)) return null;
+  const list=[first], seen=new Set([first.id.toLowerCase()]);
+  for (const play of legacy.values()) {
+    if(list.length===16)break;
+    if(seen.has(play.id.toLowerCase())||!eligible(play))continue;
+    seen.add(play.id.toLowerCase());list.push(play);
+  }
+  return list.map(play=>backupRow(play,false));
+}
+async function sendRotationJournalList(module,rows,now) {
+  // An IDB failure after ownership is uncertain is not a reason to send again.
+  try {
+    const result=await module.reserveRotationLegacyList(rows,now,now+minute);
+    const first=rows[0];
+    if(result.gone){journalLegacy.delete(first.id);if(!retained(first.id,false))legacy.delete(first.id);return;}
+    if(result.parked){legacy.set(first.id,{...legacy.get(first.id),retryNotBefore:result.parked.retryNotBefore,itemAttempts:result.parked.itemAttempts});return;}
+    if(result.retry){delayLegacy(result.retry.due,result.retry.attempts);return;}
+    const claim=result.claim;
+    delayLegacy(claim.due,claim.attempts);
+    const distinct=new Set(claim.rows.map(r=>r.id.toLowerCase()));
+    let ack=null,retryAfter=0;
+    const nativeSignal=globalThis.AbortSignal?.timeout?.(8000);
+    const controller=!nativeSignal&&typeof AbortController==='function'?new AbortController():null;
+    const deadline=controller?setTimeout(()=>controller.abort(),8000):undefined;
+    try{
+      const response=await fetch(path+'lab_record_play_start_list_v1',{
+        method:'POST',credentials:'omit',redirect:'error',keepalive:true,
+        headers:{apikey:publishableKey,'content-type':'application/json'},
+        signal:nativeSignal??controller?.signal,
+        body:JSON.stringify({p_game_slug:claim.rows[0].slug,p_play_ids:claim.rows.map(r=>r.id)}),
+      });
+      if(response.status===404&&claim.rows[0].slug===PORCH_PIRATE)listUnavailableUntil=Date.now()+60*minute;
+      const retry=response.headers?.get('retry-after')??'';
+      retryAfter=/^\d+$/.test(retry)?Number(retry):(Math.max(0,(Date.parse(retry)-Date.now())/1000)||0);
+      const decision=response.ok?await response.json():null;
+      if(Array.isArray(decision)&&new Set(decision).size===decision.length&&decision.every(id=>distinct.has(id))){
+        ack=new Set(decision);
+      }
+    }catch{}finally{if(deadline!==undefined)clearTimeout(deadline);}
+    const finishedAt=Date.now();
+    const tries=ack===null?Math.min(8,claim.attempts+1):0;
+    const interval=ack===null?legacyRetryDelay(tries,retryAfter):minute;
+    const due=Math.max(claim.due,finishedAt+interval);
+    const rejected=ack===null?[]:claim.rows.filter(row=>!ack.has(row.id.toLowerCase())).map(row=>{
+      const itemAttempts=Math.min(8,(Number.isSafeInteger(row.itemAttempts)?Math.max(0,row.itemAttempts):0)+1);
+      return {id:row.id,itemAttempts,retryNotBefore:Math.max(due,finishedAt+backoff(itemAttempts,2*minute),finishedAt+Math.min(3600,retryAfter)*1000)};
+    });
+    const ackIds=claim.rows.filter(row=>ack?.has(row.id.toLowerCase())).map(row=>row.id);
+    const settled=await module.finishRotationLegacyList(claim,due,tries,ackIds,rejected);
+    if(!settled.owned){await recoverFallback();return;}
+    delayLegacy(due,settled.attempts);
+    for(const id of settled.removed){
+      journalLegacy.delete(id);
+      if(!retained(id,false))legacy.delete(id);
+    }
+    for(const item of rejected){
+      const row=legacy.get(item.id);
+      if(row&&journalLegacy.has(item.id))legacy.set(item.id,{...row,...item});
+    }
+  }catch{emit('fallback_store_deferred');}
+}
 async function sendOneV1(closing) {
   recover();
+  // The per-record IDB handoff awaits a transaction between rows. A wake
+  // in the middle of that scan must not send a partial prefix, even if
+  // some rows already reached LocalStorage and no IDB-only row is visible yet.
+  const recovering=shadowBusy;
+  if(!closing&&recovering&&[...legacy.values()].some(play=>journalListSlugs.has(play.slug))){
+    await recovering;
+    recover();
+  }
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
   const now=Date.now();
   const next=[...legacy.values()].filter(play=>
@@ -385,6 +513,10 @@ async function sendOneV1(closing) {
   if(journalLegacy.has(next.id)){
     module=await openFallback();
     if(!module)return;
+    if(typeof module.reserveRotationLegacyList==='function'&&typeof module.finishRotationLegacyList==='function'&&typeof globalThis.crypto?.randomUUID==='function'){
+      const list=rotationJournalList(next,now);
+      if(list?.length>1&&(next.slug===ROTATION_REVERSI||now>=listUnavailableUntil))return sendRotationJournalList(module,list,now);
+    }
     const result=await module.reserveLegacyRetry(backupRow(next,false),now,now+minute);
     if(result.gone){journalLegacy.delete(next.id);if(!retained(next.id,false))legacy.delete(next.id);return;}
     if(result.parked){

@@ -9,39 +9,13 @@ const uuid='176f5e27-8899-4b57-9b8b-7a59e4da951d';
 const slug='rotation_reversi';
 const retryKey='chameleonjp-lab:play-start-legacy-retry:v2';
 const retained='chameleonjp-lab:play-start-retained:v2:'+uuid;
-const marker='      const copied=primaryMatches(row)||(save(keep,batch,false)&&primaryMatches(row));';
 const source=await readFile(new URL('../play-start.js',import.meta.url),'utf8');
 const journal=await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8');
 const pathAnchor=/^const path = .*;$/m;
-assert.equal(source.split(marker).length,2);
-assert.match(source,pathAnchor);
 const readAnchor='    const retry=await module.readLegacyRetry();';
-const retryRestore='    if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);';
-const emptyReturn='    if(!rows.length){';
-const retryBlock='    recover();\n'+readAnchor+'\n'+retryRestore;
-assert.equal(source.split(emptyReturn).length,2);
-assert.equal(source.split(retryBlock).length,2);
-assert.equal(source.split(retryRestore).length,2);
-const candidateRestore=`    if(retry?.due>legacyCooldown.due){
-      let recorded;
-      try{recorded=JSON.parse(localStorage.getItem(retryKey)||'null');}catch{}
-      if(Number.isSafeInteger(recorded?.due) && recorded.due>=retry.due && Number.isSafeInteger(recorded.attempts) && recorded.attempts>=0){
-        legacyCooldown=recorded;
-      }else{
-        delayLegacy(retry.due,retry.attempts);
-      }
-    }`;
+assert.match(source,pathAnchor);
 assert.equal(source.split(readAnchor).length,2);
-const guard=`      if(!batch && retry?.due>Date.now()){
-        const readFloor=()=>{try{return JSON.parse(localStorage.getItem(retryKey)||'null')?.due;}catch{}};
-        const required=Math.max(retry.due,legacyCooldown.due);
-        if(!(readFloor()>=required))
-          delayLegacy(required,Math.max(retry.attempts||0,legacyCooldown.attempts||0));
-        const storedFloor=readFloor();
-        if(!Number.isSafeInteger(storedFloor)||storedFloor<required){
-          legacy.set(row.id,keep);journalLegacy.add(row.id);wake=true;continue;
-        }
-      }`;
+const legacyJournal=journal.replace(/export async function (reserveRotationLegacyList|finishRotationLegacyList|promoteRotationLegacyRow)/g,'async function $1');
 async function until(check, label) {
  const deadline=Date.now()+9_000;
  do {
@@ -65,19 +39,14 @@ try {
       u.searchParams.has('writer')?'<title>Isolated retry writer</title>':
        '<script type="module">import {recordPlayStart,fixtureRecover,fixtureIdle} from "/play-start.js";window.fixture={recordPlayStart,fixtureRecover,fixtureIdle};</script>'});
     if(u.pathname==='/play-start.js'){
-     let src=guarded?source.replace(retryRestore,candidateRestore).replace(marker,guard+'\n'+marker):source;
-     if(emptyJournal&&guarded){
-      const candidateBlock='    recover();\n'+readAnchor+'\n'+candidateRestore;
-      assert.equal(src.split(candidateBlock).length,2);
-      src=src.replace(candidateBlock,'').replace(emptyReturn,candidateBlock+'\n'+emptyReturn);
-     }
+     let src=source;
      if(stronger)src=src.replace(readAnchor,readAnchor+`
     if(window.pauseRetryRestore){
       await new Promise(resolve=>{window.releaseRetryRestore=resolve;});
     }`);
      return r.fulfill({contentType:'text/javascript',body:src.replace(pathAnchor,"const path = '/fixture/';")+'\nexport const fixtureRecover=recoverFallback;\nexport const fixtureIdle=()=>!legacyBusy&&!shadowBusy;\n'});
     }
-    if(u.pathname==='/play-start-backup.mjs')return r.fulfill({contentType:'text/javascript',body:journal});
+    if(u.pathname==='/play-start-backup.mjs')return r.fulfill({contentType:'text/javascript',body:guarded?journal:legacyJournal});
     if(u.pathname==='/fixture/lab_record_play_start_list_v1'&&req.method()==='POST'){
      const input=req.postDataJSON();
      calls.push(input);

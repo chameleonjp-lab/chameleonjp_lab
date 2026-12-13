@@ -37,6 +37,10 @@ jobs:
         run: node --test scripts/test-start-inventory-coverage.mjs scripts/test-start-batch-minute-recovery.mjs
       - name: Verify cumulative play-start deadline in WebKit
         run: node scripts/test-play-start-batch-browser.mjs --webkit
+      - name: Verify Rotation IndexedDB batching in isolated browsers
+        run: |
+          node scripts/test-rotation-idb-live-module-browser.mjs
+          node scripts/test-rotation-idb-live-module-browser.mjs --webkit
       - name: Build the validated commit
         env:
           LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
