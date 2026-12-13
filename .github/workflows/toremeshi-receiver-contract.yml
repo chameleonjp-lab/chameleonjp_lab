@@ -1,0 +1,48 @@
+name: Toremeshi isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-toremeshi-receiver-browser.mjs'
+      - '.github/workflows/toremeshi-receiver-contract.yml'
+      - 'play-start*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'scripts/fixtures/common-score-receipt.sql'
+      - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-toremeshi-receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/toremeshi
+          ref: 9f6b66bbee02970e394bff889f06fdfb1116ffcc
+          path: toremeshi-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify starts and ranking records in disposable SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C toremeshi-isolated rev-parse HEAD)" = 9f6b66bbee02970e394bff889f06fdfb1116ffcc
+          node scripts/test-toremeshi-receiver-browser.mjs ./toremeshi-isolated "$START_COUNT_ENGINE"
