@@ -163,9 +163,16 @@ try{
   assert.equal(events.length,1);
   assert.deepEqual(await wake(b,due),[due]);
   assert.equal(events[1].path,'/local-batch');
-  assert.deepEqual(events[1].p.p_receipts,expected.map(([start_id,m,play_day])=>
-    ({start_id,game_slug:m?E:N,client_version:version,display_name:null,play_day})));
-  assert.deepEqual(Object.values(events[1].answer.items).map(x=>[x.play_id,x.duplicate]),ack.rows.map(x=>[x[3],true]));
+  // Ordinary retry order is not part of the contract for equal deadlines.
+  // Keep full matching by start ID on both sides, including canonical reply ID.
+  const ordered=rows=>[...rows].sort((a,b)=>a.start_id.localeCompare(b.start_id));
+  assert.deepEqual(ordered(events[1].p.p_receipts),ordered(expected.map(([start_id,m,play_day])=>
+    ({start_id,game_slug:m?E:N,client_version:version,display_name:null,play_day}))));
+  const replies=Object.values(events[1].answer.items);
+  assert.equal(replies.length,ids.length);
+  for(const [i,receipt] of events[1].p.p_receipts.entries()){
+    assert.deepEqual([replies[i].play_id,replies[i].duplicate],[ack.rows.find(row=>row[1]===receipt.start_id)?.[3],true]);
+  }
   const settled=await b.evaluate(ids=>inspect(ids),ids);
   assert.deepEqual(settled.map(r=>[r.startId,r.playId,r.due]),ids.map((id,i)=>[id,ack.rows[i][3],null]));
   assert.deepEqual(await a.evaluate(async()=>Promise.all([firstRun,secondRun].map(async h=>
