@@ -326,6 +326,38 @@ try {
   assert.deepEqual(await counts('2026-12-05 00:00+09','2027-01-03 23:59+09'), [...liquid(580005),...rotation(66316)]);
   assert.deepEqual(await counts('2026-12-06 00:00+09','2027-01-04 00:00+09'), [...rotation(66316),...liquid(5)]);
   assert.deepEqual(await counts('2026-12-05 00:00:00.001+09','2027-01-05 00:00:00.001+09'), [...rotation(66316),...liquid(5)]);
+  const beforeUpgrade=await counts('2026-11-13 00:00+09');
+  const beforeWeek=await counts('2026-12-06 00:00+09');
+  const beforeTotals=await readSummary();
+  const generic=await readSql('../docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql');
+  const candidate=await readSql('../docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql');
+  const activeTranslation=(await db.query("select pg_get_functiondef('lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure) as ddl")).rows[0].ddl;
+  const genericClause=generic.slice(generic.indexOf('    -- Batch counts are intentionally day-granular.'),generic.indexOf('    -- The legacy receipts and sessions overlap.'));
+  const marker='    -- The legacy receipts and sessions overlap.';
+  assert.equal(activeTranslation.split(marker).length,2);
+  await db.exec(`
+    alter table private.lab_counted_starts_v1 add column play_id uuid unique;
+    create table private.lab_play_batch_days_v1(game_slug text,play_day date,play_count bigint);
+  `);
+  await db.exec(activeTranslation.replace(marker,genericClause+marker)); // Disposable combined precondition; not a production migration.
+  assert.deepEqual(await counts('2026-11-13 00:00+09'),beforeUpgrade);
+  const combinedSaved=(await db.query("select pg_get_functiondef('lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure) as ddl")).rows[0].ddl;
+  const difference='and s.started_at < m.hi group by 1';
+  assert.equal(combinedSaved.split(difference).length,2);
+  // A different reader may contain the shared batch table while changing the precise insertion point.
+  await db.exec(combinedSaved.replace(difference,'and s.started_at < m.hi group by m.slug'));
+  await assert.rejects(db.exec(candidate),/Reconcile the changed play-period reader/);
+  await db.exec('rollback');
+  assert.equal((await db.query("select to_regclass('private.chinchiro_batch_policy_v1') is null as rolled_back")).rows[0].rolled_back,true);
+  assert.deepEqual(await counts('2026-11-13 00:00+09'),beforeUpgrade);
+  await db.exec(combinedSaved);
+  await db.exec(candidate);
+  const afterUpgrade=await counts('2026-11-13 00:00+09');
+  assert.deepEqual(afterUpgrade,beforeUpgrade);
+  assert.deepEqual(await counts('2026-12-06 00:00+09'),beforeWeek);
+  assert.deepEqual(await readSummary(),beforeTotals);
+  assert.equal((await db.query('select not accepting as disabled from private.chinchiro_batch_policy_v1')).rows[0].disabled,true);
+  console.log('Chinchiro install preserves both reported game totals and rejects a changed reader without installing any objects.');
   await db.exec("update public.games set is_active=false where game_slug='liquid_reversi'");
   assert.deepEqual(await counts('2026-11-13 00:00+09'), rotation(66316));
   console.log('Liquid report verified alongside rotation: full windows only, once, with no change to lifetime or today.');
