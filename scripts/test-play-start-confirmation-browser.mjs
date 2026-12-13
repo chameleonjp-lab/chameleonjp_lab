@@ -116,6 +116,54 @@ try{
  assert.equal(wire.length,5);
  assert.ok(wire.every(r=>Object.keys(r).sort().join(',')==='p_game_slug,p_play_day,p_producer_id,p_total'));
  console.log('PASS '+(mobile?'WebKit mobile emulation':'Chromium')+' IndexedDB: 2 tabs, reload, old marker unknown, partial ACK, concurrent append, wrong producer/stale lease, lost response, day/slug isolation, terminal, 5 existing RPC calls only / no status GET or metadata leakage');
+
+ // Reuse the previous 1-of-2 watermark. Never turn a pre-rollout tail into
+ // a new day's play or treat an uncorrelated failure as a committed hold.
+ const at=t+86400000+60000;
+ const expired=await claim(over,at,'expired-owner');
+ assert.equal(expired.total,2);
+ replies.push({status:'invalid',reason:'day_before_rollout'});
+ const warnings=await over.evaluate(async ([ep,clock])=>{
+   const report=[],uuid=()=>crypto.randomUUID();
+   const sender=m.createPlayBatchSender({store:queue,uuid,now:()=>clock,
+     send:row=>m.sendCumulativePlay({fetch:window.fetch.bind(window),endpoint:ep,publishableKey:'isolated'},row),
+     report:e=>report.push(e)});
+   await sender.flush();
+   return report;
+ },[base+'/mock-rpc',at+20001]);
+ assert.deepEqual(warnings,[{code:'day_before_rollout'}]);
+ await settle(over,expired,at+20002,{status:'accepted',acceptedTotal:2});
+ await over.close();
+ const reopened=await page();
+ await reopened.evaluate(()=>{window.queue=m.createIndexedPlayOutbox({indexedDB,uuid:()=>crypto.randomUUID(),dbName:'isolated-overshoot'});});
+ assert.equal(await view(reopened,'in-flight',overshootTime),'confirmed');
+ assert.equal(await view(reopened,'tail',overshootTime),'terminal','legacy confirmation contract remains intact');
+ assert.equal(await claim(reopened,at+86400000,'next-day'),null,'no automatic resubmission');
+ assert.deepEqual(await reopened.evaluate(async ([day,tm])=>{
+   await queue.append('iroate','other-mode',tm,'practice');
+   return Promise.all([queue.inspectDay('iroate',day),queue.inspectDay('iroate',day,'practice'),
+     queue.inspectDay('ironarabe',day),queue.inspectDay('iroate','2026-12-09')]);
+ },[expired.day,overshootTime]),[{status:'held',reason:'day_before_rollout',ack:1,total:2},
+   {status:'pending',ack:0,total:1},{status:'untracked'},{status:'untracked'}]);
+ assert.equal(await a.evaluate(async slug=>(await queue.inspectDay(slug,'2026-12-07')).status,slug),'terminal');
+ await assert.rejects(reopened.evaluate(()=>m.createIndexedPlayOutbox({indexedDB:null}).inspectDay('iroate','2026-12-08')),/Durable play count storage unavailable/);
+ // A diagnostic read must not install a database on a fresh device.
+ assert.deepEqual(await reopened.evaluate(async()=>{
+   const dbName='unused-'+crypto.randomUUID();
+   const result=await m.createIndexedPlayOutbox({indexedDB,dbName}).inspectDay('iroate','2026-12-08');
+   const prior=await new Promise((resolve,reject)=>{
+     const q=indexedDB.open(dbName);
+     let version;
+     q.onupgradeneeded=e=>{version=e.oldVersion; q.transaction.abort();};
+     q.onerror=()=>q.error?.name==='AbortError' && version===0 ? resolve(version) : reject(q.error);
+     q.onsuccess=()=>{const n=q.result.version;q.result.close();resolve(n);};
+     q.onblocked=()=>reject(new Error('Unexpected open inspection handle'));
+   });
+   return {result,prior};
+ }),{result:{status:'untracked'},prior:0});
+ assert.equal(wire.length,6,'no extra transport for inspection, reload or expired ACK');
+ assert.deepEqual(wire[5],{...wire[4],p_total:2});
+ console.log('PASS: pre-rollout hold survives late ACK and reload; one mock POST, zero inspection requests.');
 } finally{await browser?.close();await new Promise(r=>server.close(r));}
 
 // Extend both the default Chromium run and the standalone WebKit run with a real fixture RPC.

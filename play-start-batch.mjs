@@ -41,6 +41,25 @@ function openStore(indexedDB, dbName) {
     return db;
   });
 }
+// Never initialize the outbox just to inspect it. Abort only our own
+// version-zero upgrade; access errors are not evidence of missing data.
+function openExisting(indexedDB, dbName) {
+  return new Promise((resolve,reject)=>{
+    if (!indexedDB) throw new Error('Durable play count storage unavailable');
+    const q=indexedDB.open(dbName);
+    let absent=false, blocked=false;
+    q.onblocked=()=>{blocked=true;reject(new Error('Play count storage blocked'));};
+    q.onupgradeneeded=e=>{
+      q.transaction.abort();
+      absent=e.oldVersion===0;
+    };
+    q.onerror=()=>{
+      if(absent && q.error?.name==='AbortError') resolve(null);
+      else reject(q.error);
+    };
+    q.onsuccess=()=>{if(blocked) q.result.close(); else resolve(q.result);};
+  });
+}
 function transaction(db, stores, work) {
   const tx = db.transaction(stores, 'readwrite');
   const complete = new Promise((resolve, reject) => {
@@ -91,6 +110,31 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
         await req(buckets.put(row));
         return true;
       });
+    },
+    // Query one local bucket only. Never wake the sender, change ownership or
+    // infer an individual receipt from a per-day aggregate.
+    async inspectDay(slug,day,mode='default') {
+      const unknown={status:'untracked'};
+      if(typeof slug!=='string'||!gameSlug.test(slug)||typeof mode!=='string'||!gameSlug.test(mode)||
+         typeof day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day)) return unknown;
+      const key=JSON.stringify([slug,mode,day]);
+      const cached=ready;
+      const handle=await (cached ?? openExisting(indexedDB,dbName));
+      let row;
+      try {
+        if(!handle?.objectStoreNames.contains('buckets')) return unknown;
+        const tx=handle.transaction(['buckets'],'readonly');
+        row=await req(tx.objectStore('buckets').get(key));
+      } finally {
+        if(!cached) handle?.close();
+      }
+      if(!row||row.key!==key||row.slug!==slug||row.mode!==mode||row.day!==day||
+         !uuidV4.test(row.producer)||!Number.isSafeInteger(row.total)||row.total<1||row.total>MAX_TOTAL||
+         !Number.isSafeInteger(row.ack)||row.ack<0||row.ack>row.total) return unknown;
+      const counts={ack:row.ack,total:row.total};
+      if(row.ack===row.total) return {status:'confirmed',...counts};
+      if(row.terminal==='day_before_rollout') return {status:'held',reason:row.terminal,...counts};
+      return {status:row.terminal?'terminal':'pending',...counts};
     },
     async confirmation(slug, playId, startedAt, mode='default') {
       const untracked={status:'untracked'};
@@ -172,6 +216,7 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
         // Keep first-close sending, not repeated close sends after a response.
         const retryAt = row.terminal || row.due===ACTIVE ? 0 : row.due;
         await req(meta.put({due:Math.max(meter.due,current+MINUTE,retryAt)},key));
+        if(row.terminal==='day_before_rollout') return 'day_before_rollout';
       });
     },
   };
@@ -227,7 +272,9 @@ export function createPlayBatchSender({store, send, now = Date.now, uuid, random
       let result;
       try { result = await send(row); }
       catch { result = {status:'retry'}; }
-      await store.settle(row, now(), result, random);
+      // Only the owner of a committed hold emits the existing warning event.
+      if(await store.settle(row, now(), result, random)==='day_before_rollout')
+        report({code:'day_before_rollout'});
       // If the document is closing, don't spend time on more regular buckets.
       if (closePending) break;
     }
@@ -282,7 +329,7 @@ export function startPlayBatchInBrowser({window, endpoint, publishableKey, repor
   window.document.addEventListener('visibilitychange', onVisibility);
   onOpen();
   return {
-    record:batch.record, flush:batch.flush, confirmation:store.confirmation,
+    record:batch.record, flush:batch.flush, confirmation:store.confirmation, inspectDay:store.inspectDay,
     disconnect() {
       window.clearInterval(pump);
       window.removeEventListener('online', onOpen);
