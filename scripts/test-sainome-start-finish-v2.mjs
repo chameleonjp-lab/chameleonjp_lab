@@ -53,7 +53,13 @@ test('actual Sainome legacy procedures and exact v2 receipts coexist',async()=>{
   const j=await read('../docs/chameleonjp-lab/sql/junglegym-start-batch-v1.sql'), g=await read('../docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql');
   const dateSig='create or replace function lab_ranking_private.game_plays_between';
   await db.exec(j.slice(j.indexOf(dateSig),j.indexOf('notify pgrst')));
-  await db.exec(g.slice(g.indexOf('create or replace function public.get_game_play_stats'),g.indexOf(dateSig)));
+  // This fixture imports lifetime totals, not the common reader installation.
+  const statsStart=g.indexOf('create or replace function public.get_game_play_stats');
+  const statsEnd=g.indexOf('do $period_patch$',statsStart);
+  assert.ok(statsStart>=0&&statsEnd>statsStart,'shared lifetime SQL section boundaries');
+  const lifetimeSql=g.slice(statsStart,statsEnd);
+  assert.doesNotMatch(lifetimeSql,/game_plays_between|\b(begin|commit);/i);
+  await db.exec(lifetimeSql);
   await db.exec(await read('../docs/chameleonjp-lab/sql/sainome-lab-date-reader-v2.sql'));
   const {today,yesterday}=await q("select (now() at time zone 'Asia/Tokyo')::date::text as today,((now() at time zone 'Asia/Tokyo')::date-1)::text as yesterday");
   const producer=id(1), alt=id(2), A=id(3), B=id(4), anon=id(5), absent=id(6);
