@@ -1,0 +1,52 @@
+name: Saisupi starts (known period mismatch)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/saisupi-start-cutover.yml'
+      - 'scripts/test-saisupi-start-cutover.mjs'
+      - 'docs/chameleonjp-lab/saisupi-start-cutover.md'
+permissions:
+  contents: read
+jobs:
+  reproduce-known-risks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: chameleonjp-lab/saisupi
+          ref: 40fbba9f9513d6839e0a4ce62b1a580819de5cd2
+          path: saisupi-main
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /js/main.js
+            /js/saisupi-ranking.js
+            /js/start-capture.js
+            /js/start-backup.mjs
+            /js/start-handoff.mjs
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: chameleonjp-lab/saisupi
+          ref: 91a5cd7007cf763a96f63d726845fb636e8102c9
+          path: saisupi-pr31
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /js/main.js
+            /js/saisupi-ranking.js
+            /js/start-capture.js
+            /js/start-backup.mjs
+            /js/start-handoff.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache"
+      - name: Compare pinned sender lanes against isolated historical SQL
+        run: |
+          test "$(git -C saisupi-main rev-parse HEAD)" = 40fbba9f9513d6839e0a4ce62b1a580819de5cd2
+          test "$(git -C saisupi-pr31 rev-parse HEAD)" = 91a5cd7007cf763a96f63d726845fb636e8102c9
+          node scripts/test-saisupi-start-cutover.mjs . ./saisupi-main ./saisupi-pr31
