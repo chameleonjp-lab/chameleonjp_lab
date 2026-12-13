@@ -125,10 +125,12 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
  const receipts=[row(1),row(2),row(3)];
  const legacy=new Map(receipts.map(r=>[r.id,r])),fallback=new Map(legacy),journalLegacy=new Set(legacy.keys());
  const legacyCooldown={due:0,attempts:0,initial:true},log=[];
+ let finishRecovery;
+ const shadowBusy=new Promise(resolve=>{finishRecovery=resolve;});
  let clock=now;
  const backupAPI=new Function('mutate','ask',methods+';return {reserveLegacyRetry,finishLegacyRetry,LEGACY_ITEM_BACKOFF};')(
   (_,work)=>work({get:key=>fallback.get(key),put:value=>fallback.set(value.id,value)}),async request=>request);
- const scope={legacy,legacyCooldown,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',
+ const scope={legacy,legacyCooldown,shadowBusy,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',
   journalLegacy,disputedStarts:new Set(),deferredPrimary:new Set(),deferredLocalPair:new Set(),recover(){},
   Date:{now:()=>clock,parse:Date.parse},openFallback:()=>backupAPI,backupRow:r=>r,
   delayLegacy:(due,attempts)=>Object.assign(legacyCooldown,{due,attempts,initial:false}),
@@ -142,7 +144,12 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
   remove:r=>{legacy.delete(r.id);fallback.delete(r.id);},
  };
  const send=new Function(...Object.keys(scope),sender+';return sendOneV1;')(...Object.values(scope));
- for(let n=0;n<3;n++){await send(false);clock+=60_001;}
+ const first=send(false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(log.length,0,'do not send while Rotation journal recovery is between rows');
+ finishRecovery();
+ await first;clock+=60_001;
+ for(let n=1;n<3;n++){await send(false);clock+=60_001;}
  assert.equal(legacy.size,0);
  assert.equal(log.length,3);
  assert.deepEqual(log.flatMap(x=>JSON.parse(x.body).p_play_ids),receipts.map(r=>r.id));
