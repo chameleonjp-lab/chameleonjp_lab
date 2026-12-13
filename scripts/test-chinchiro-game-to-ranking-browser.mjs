@@ -47,9 +47,10 @@ const calls={
 };
 const cors={'access-control-allow-origin':'*','access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,content-type','access-control-expose-headers':'retry-after'};
 try{
- for(const mode of ['legacy','cumulative']){
+ for(const mode of ['legacy','cumulative','cumulative-lost-reopen']){
+  const cumulative=mode!=='legacy', lose=mode==='cumulative-lost-reopen';
   const db=await createDB(), ctx=await browser.newContext({locale:'ja-JP',viewport:{width:402,height:874},hasTouch:true,serviceWorkers:'block'});
-  const posted=[],errors=[]; let online=false;
+  const posted=[],errors=[]; let online=false, dropped=false;
   const [{day}]=(await db.query("select (now() at time zone 'Asia/Tokyo')::date::text as day")).rows;
   const beginAt=Date.parse(day+'T07:00:00+09:00');
   const query=async(q,args)=>(await db.query(q,args)).rows;
@@ -78,6 +79,11 @@ try{
       const tick=performance.now();
       const reply=(await query(statement,keys.map(k=>Array.isArray(args[k])?'{'+args[k].join(',')+'}':args[k])))[0].reply;
       posted.push({name,args,reply,us:Math.round((performance.now()-tick)*1000),tx:Buffer.byteLength(req.postData()),rx:Buffer.byteLength(JSON.stringify(reply))});
+      if(lose && name==='chinchiro_start_batch_v1' && !dropped){
+       assert.equal(reply.status,'accepted');
+       dropped=true;
+       return route.abort('failed'); // Commit in the isolated DB, then drop the acknowledgement.
+      }
       return route.fulfill({json:reply,headers:cors});
      }
      if(req.method()!=='GET'||!u.href.startsWith(home))return route.abort();
@@ -92,13 +98,13 @@ try{
       module=exact(module,
        '        due.set(key,now()+Math.min(300_000,5_000*2**Math.min(6,n)));',
        '        const retryAt=now()+Math.min(300_000,5_000*2**Math.min(6,n)); due.set(key,retryAt); window.fixtureDeferred.push({key,retryAt});');
-      if(mode==='cumulative')module=exact(module,'const batchNewStartsEnabled = false','const batchNewStartsEnabled = true');
+      if(cumulative)module=exact(module,'const batchNewStartsEnabled = false','const batchNewStartsEnabled = true');
       bytes=module;
      }
      return route.fulfill({contentType:types[extname(path)]??'application/octet-stream',body:bytes});
     }catch(e){errors.push(e);await route.abort().catch(()=>{});}
    });
-   const page=await ctx.newPage();
+   let page=await ctx.newPage();
    await page.goto(home);
    await page.locator('#startGameBtn').waitFor();
    assert.deepEqual(await page.evaluate(()=>fixtureStarts),[]);
@@ -121,8 +127,36 @@ try{
    online=true;
    await page.evaluate(t=>{window.fixtureNow=t;window.fixtureOnline=true;window.dispatchEvent(new Event('online'));},beginAt+121000);
    await waitFor(counted,x=>x.length===3,mode+' counts');
+   let readyAt=beginAt+121000;
    const readNamed=()=>query("select play_id::text,normalized_name from private.game_play_sessions where game_slug='otoshidama_chinchiro' and normalized_name<>''");
-   if(mode==='cumulative'){
+   if(lose){
+    const journal=await waitFor(()=>page.evaluate(()=>new Promise((yes,no)=>{
+     const opening=indexedDB.open('otoshidama-start-receipts:v2',1);
+     opening.onerror=()=>no(opening.error);
+     opening.onsuccess=()=>{
+      const db=opening.result, tx=db.transaction('meta','readonly'), get=tx.objectStore('meta').get('s');
+      tx.oncomplete=()=>{db.close();yes(get.result);};
+      tx.onerror=()=>{db.close();no(tx.error);};
+     };
+    })),v=>v?.failures>=1&&v.ack===0&&v.due>readyAt,mode+' durable retry');
+    assert.equal(dropped,true);
+    assert.deepEqual(await readNamed(),[],'no score while the original receipt response was lost');
+    await page.close();
+    page=await ctx.newPage();
+    await page.goto(home);
+    await page.locator('#startGameBtn').waitFor();
+    assert.deepEqual(await page.evaluate(()=>fixtureStarts),[],'the reopened home creates no start');
+    const poke=at=>page.evaluate(t=>{window.fixtureNow=t; window.fixtureOnline=true; window.dispatchEvent(new Event('online'));},at);
+    await poke(journal.due-1);
+    // Short observation interval with the synthetic clock fixed just before the actual retry.
+    await page.waitForTimeout(200);
+    assert.equal(posted.filter(x=>x.name==='chinchiro_start_batch_v1').length,1);
+    readyAt=journal.due;
+    await poke(readyAt);
+    await waitFor(()=>posted.filter(x=>x.name==='chinchiro_start_batch_v1'),v=>v.length>=2,mode+' replay');
+    console.log(JSON.stringify({engine,mode,retryAfterMs:readyAt-(beginAt+121000)}));
+   }
+   if(cumulative){
     const readiness=await waitFor(async()=>({
      results:await readNamed(),
      defer:await page.evaluate(id=>window.fixtureDeferred.findLast(x=>x.key.endsWith('result.'+id)&&x.retryAt>Date.now()),last),
@@ -133,15 +167,16 @@ try{
        window.fixtureNow=at;
        window.dispatchEvent(new Event('online'));
      },readiness.defer.retryAt);
-     console.log(JSON.stringify({engine,mode,deferredNamedRetryByMs:readiness.defer.retryAt-(beginAt+121000)}));
+     console.log(JSON.stringify({engine,mode,deferredNamedRetryByMs:readiness.defer.retryAt-readyAt}));
     }
    }
    const named=await waitFor(readNamed,x=>x.some(y=>y.play_id===last&&y.normalized_name==='Fixture'),mode+' named result');
    assert.deepEqual(await counted(),orig.map(r=>r.id).sort());
    assert.equal(named.filter(x=>x.play_id===last).length,1);
    const starts=posted.filter(x=>x.name!=='chinchiro_finish_v1');
-   if(mode==='cumulative'){
-    assert.deepEqual(starts.map(x=>x.name),['chinchiro_start_batch_v1']);
+   if(cumulative){
+    assert.deepEqual(starts.map(x=>x.name),Array(lose?2:1).fill('chinchiro_start_batch_v1'));
+    if(lose){assert.deepEqual(starts[1].args,starts[0].args);assert.equal(starts[1].reply.accepted_through,3);}
     assert.deepEqual(starts[0].args.p_play_ids,orig.map(x=>x.id));
     assert.deepEqual(starts[0].args.p_play_days,[day,day,day]);
    }else{
