@@ -1,0 +1,40 @@
+name: Medjed isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-medjed-receiver-browser.mjs'
+      - '.github/workflows/medjed-start-to-ranking.yml'
+      - 'docs/chameleonjp-lab/sql/medjed-start-batch-intake-v1.sql'
+      - 'package.json'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-medjed-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/medjedshin_ha_mamotteru
+          ref: 38ac887243a92525dd3520211957aea2394d087a
+          path: medjed-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise unchanged intake and the named result against disposable SQL only
+        run: |
+          test "$(git -C medjed-isolated rev-parse HEAD)" = 38ac887243a92525dd3520211957aea2394d087a
+          node scripts/test-medjed-receiver-browser.mjs ./medjed-isolated "${{ matrix.engine }}"
