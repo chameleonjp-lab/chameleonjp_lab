@@ -127,11 +127,34 @@ try{
    });
    const page=await ctx.newPage();
    page.on('pageerror',e=>errors.push(String(e)));
+   const times=name=>page.evaluate(n=>JSON.parse(sessionStorage.getItem('dispatch')??'[]')
+     .filter(e=>e.name===n).map(e=>e.at),name);
    async function open(){
+    // A connected closing document is allowed to force its first batch early.
+    // Simulate offline departure only; every new document reconnects online.
+    if(page.url()===home)await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{value:false}));
     await page.goto(home);
     // Import after pageshow so the adapter is connected explicitly, once.
     await page.evaluate(async({now,deny})=>{
      window.at=now;Date.now=()=>window.at;
+     const fetchOriginal=window.fetch;
+     window.fetch=function(...args){
+      if(String(args[0]).includes('/isolated/rpc/')){
+       const log=JSON.parse(sessionStorage.getItem('dispatch')??'[]');
+       log.push({name:String(args[0]).split('/').at(-1),at:Date.now()});
+       sessionStorage.setItem('dispatch',JSON.stringify(log));
+      }
+      return fetchOriginal.apply(this,args);
+     };
+     window.scans=[];
+     for(const [method,store,mode] of [['getAll','events','readonly'],['get','meta','readwrite']]){
+      const original=IDBObjectStore.prototype[method];
+      IDBObjectStore.prototype[method]=function(...args){
+       const tx=this.transaction;
+       if(this.name===store&&tx.mode===mode)tx.addEventListener('complete',()=>scans.push(store));
+       return original.apply(this,args);
+      };
+     }
      window.sent=[];addEventListener('mojisu-score-sent',e=>sent.push(e.detail));
      const set=Storage.prototype.setItem;
      Storage.prototype.setItem=function(k,v){
@@ -188,24 +211,46 @@ try{
    assert.equal(await total(),2,'stage-only named score must not increment the count');
    assert.deepEqual(of(legacy).map(x=>x.body.p_play_id),staged?[]:[guest.id,run.id]);
    assert.equal(of(batch).length,0);
-   optIn=false;now=record.due;await open();
+   const firstScore=now;
+   optIn=false;now=record.due-1;await open();
+   await page.waitForFunction(()=>scans.includes('events')&&scans.includes('meta'));
+   assert.deepEqual(await page.evaluate(k=>journal.get(k),resultKey),record);
+   assert.deepEqual(await page.evaluate(()=>sent),[]);
+   assert.deepEqual(await times(start),[firstScore,firstScore]);
+   for(const name of [finish,score])assert.deepEqual(await times(name),[firstScore]);
+   assert.deepEqual(await times(batch),[]);
+   now=record.due;await open();
    await page.waitForFunction(()=>sent.length>0);
    assert.deepEqual(await page.evaluate(()=>sent),[run.id]);
    assert.deepEqual(await page.evaluate(()=>journal.pending()),[]);
    assert.deepEqual(of(score).map(x=>x.reply[0].was_duplicate),[false,true]);
+   assert.deepEqual(await times(start),[firstScore,firstScore,record.due]);
+   for(const name of [finish,score])assert.deepEqual(await times(name),[firstScore,record.due]);
    const proof=of(start)[0].reply.play_id;
    assert.notEqual(proof,run.id);
    for(const e of of(start)){assert.equal(e.body.p_start_id,run.id);assert.equal(e.reply.play_id,proof)}
    assert.deepEqual(of(finish).map(e=>[e.body.p_play_id,e.reply.duplicate]),[[proof,false],[proof,true]]);
    for(const e of of(score)){assert.equal(e.body.p_play_id,proof);assert.equal(e.body.p_submission_id,run.submission)}
    if(staged){
-    now=edge+60000;await open();
+    const initial=await page.evaluate(()=>meta());
+    assert.equal(initial.due,saved.startedAt+60000);
+    now=initial.due-1;await open();
+    await page.waitForFunction(()=>scans.includes('meta'));
+    assert.deepEqual(await page.evaluate(()=>meta()),initial);
+    assert.deepEqual(await times(batch),[]);
+    assert.equal(await total(),2);
+    now=initial.due;await open();
     await page.waitForFunction(async()=>(await meta())?.failures===1);
     const held=await page.evaluate(()=>meta());
     assert.equal(held.ack,0);assert.ok(held.due>now);
     assert.equal(await total(),4);
+    now=held.due-1;await open();
+    await page.waitForFunction(()=>scans.includes('meta'));
+    assert.deepEqual(await page.evaluate(()=>meta()),held);
+    assert.deepEqual(await times(batch),[initial.due]);
     now=held.due;await open();
     await page.waitForFunction(async()=>(await meta())?.ack===2);
+    assert.deepEqual(await times(batch),[initial.due,held.due]);
     const packet={p_producer_id:held.producer,p_from:1,p_play_ids:[guest.id,run.id],p_play_days:[prior,day]};
     assert.deepEqual(of(batch).map(x=>x.body),[packet,packet]);
     assert.equal(of(legacy).length,0);
