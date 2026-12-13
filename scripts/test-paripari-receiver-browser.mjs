@@ -11,6 +11,7 @@ import {chromium,webkit} from 'playwright';
 const engine=process.argv[3];
 assert.ok(engine==='chromium'||engine==='webkit','unsupported test engine');
 const pins={
+  "scripts/fixtures/start-cutover-decisions.sql": "4dc4cedd9f6f6be760355ac63736bbc38d9bc6655e19ad8cb0a6703d376769a7",
   "play-start-backup.mjs": "68da1e20c8876856b939cdb010b097002be8e647f634bd0e343516c4392f3ef5",
   "play-start-batch.mjs": "fb9cfe96b46fdad6306b242e5701f0a28442cde437065783c5e64b5edf76d4aa",
   "play-start.js": "09e071c3a4531414871286fc531e19e44263128d77d72ac1582c86e7a90f0eba",
@@ -224,5 +225,88 @@ try{
   for(const id of ids)assert.equal(await credit(id),false);
   assert.equal(await total(),1);
   assert.deepEqual(await board(),[{display_name:'Pari',best_score:4321,play_count:1}]);
-  console.log(engine+': 2 start IDs, 1 named result; unsafe baseline 3, guarded enrollment blocked; guest pending, not counted');
+  // #177 projection only. Nothing here credits a live receiver or clears a client receipt.
+  // Observe the original device time from the retained envelope, not rank acceptance time.
+  // The name/guest association is known to this controlled test driver, NOT present on the V1 wire.
+  const packet=initial.map((p,i)=>({id:p.id,slug:p.slug,mode:p.mode,ms:p.time,
+    source:i?'guest':'named',play:i?null:proof,submission:i?null:player.submissionId}));
+  const [ranked,unproven]=packet;
+  const jst=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
+  assert.notEqual(jst(ranked.ms),jst(unproven.ms));
+  for(const {body} of of(legacy))assert.deepEqual(Object.keys(body).sort(),['p_game_slug','p_play_id']);
+  const classify=files['scripts/fixtures/start-cutover-decisions.sql'];
+  await db.exec('begin');
+  try {
+    await db.exec(`
+      create temporary table migration_authority (
+        id uuid primary key, slug text not null, day date not null,
+        disposition text not null check(disposition in ('baseline','new','waiting')));
+      create temporary table migration_settled (
+        id uuid primary key, slug text not null, day date not null, credited boolean not null);
+      create temporary table trusted (
+        id uuid primary key,slug text not null,mode text not null,ms bigint not null,
+        source text not null,play uuid,submission uuid,
+        day date generated always as ((to_timestamp(ms/1000.0) at time zone 'Asia/Tokyo')::date) stored);
+      create temporary view matched_rank as
+        select t.id,t.slug,t.day from trusted t
+        join private.game_play_sessions s on (s.start_id,s.game_slug,s.play_id,s.submission_id)
+            =(t.id,t.slug,t.play,t.submission)
+        join public.score_runs r on (r.game_slug,r.play_id,r.submission_id,r.normalized_name,r.score,r.client_version)
+            =(s.game_slug,s.play_id,s.submission_id,s.normalized_name,s.score,s.client_version)
+        join public.game_scores b on (b.game_slug,b.normalized_name,b.best_score)=(s.game_slug,s.normalized_name,s.score)
+        where t.slug='paripari' and t.mode='default' and t.source='named' and b.play_count=1
+          and s.result_type='game_over' and s.ranking_score=r.score
+          and not exists(select from private.lab_counted_starts_v1 c where c.play_id=t.id);
+    `);
+    const attest=e=>db.query('insert into trusted values ($1,$2,$3,$4,$5,$6,$7,default)',
+      [e.id,e.slug,e.mode,e.ms,e.source,e.play,e.submission]);
+    // Complete one-player snapshot in this fixture only. No inference from an unmatched UUID.
+    await attest(ranked);
+    assert.equal(await scalar("select count(*)::int from matched_rank"),1);
+    for(const table of ['private.game_play_sessions','public.score_runs','public.game_scores'])
+      assert.equal(await scalar('select count(*)::int from '+table+' where game_slug=$1',[slug]),1);
+    assert.equal(await scalar("select count(*)::int from public.game_play_events where game_slug=$1",[slug]),0);
+    await db.exec("insert into migration_authority select id,slug,day,'baseline' from matched_rank");
+    const decide=async list=>{
+      const input=[];
+      for(const p of list){
+        const [{same}={}]=await rows(`select (slug,mode,ms,source,play,submission) is not distinct from
+          ($2::text,$3::text,$4::bigint,$5::text,$6::uuid,$7::uuid) as same from trusted where id=$1`,
+          [p.id,p.slug,p.mode,p.ms,p.source,p.play,p.submission]);
+        if(same===false)return 'conflict'; // no partial settlement on a changed envelope
+        input.push({id:p.id,slug:p.slug,day:jst(p.ms)});
+      }
+      return Object.fromEntries((await rows(classify,[JSON.stringify(input)])).map(v=>[v.id,v.outcome]));
+    };
+    assert.deepEqual(await decide([unproven,ranked,ranked]),{[ranked.id]:'already-covered',[unproven.id]:'hold'});
+    assert.equal(await scalar('select count(*)::int from migration_settled'),1);
+    for(const change of [{ms:ranked.ms-1},{ms:unproven.ms},{play:ranked.id},{submission:proof},{source:'guest'},{mode:'practice'}])
+      assert.equal(await decide([{...ranked,...change}]),'conflict');
+    // Additional hypothetical proof from a trusted independent ledger. A real
+    // guest claim alone, or no matching rank, must never create this authority.
+    // Fixture-only attestation. In release this decision is missing; stop above.
+    await attest(unproven);
+    assert.deepEqual(await decide([unproven]),{[unproven.id]:'hold'});
+    const allowGuest=()=>db.query(`insert into migration_authority select id,slug,day,'new' from trusted t
+      where id=$1 and source='guest' and slug='paripari' and mode='default' and play is null and submission is null
+      and not exists(select from private.game_play_sessions s where s.start_id=t.id or s.play_id=t.id)
+      and not exists(select from private.lab_counted_starts_v1 c where c.play_id=t.id)`,[unproven.id]);
+    await db.exec('savepoint contradictory_guest');
+    const late=await scalar("select public.start_game_play_v1($1,'Late','paripari',$2)",[unproven.id,player.clientVersion]);
+    assert.equal(late.accepted,true);
+    await allowGuest();
+    assert.deepEqual(await decide([unproven]),{[unproven.id]:'hold'});
+    await db.exec('rollback to savepoint contradictory_guest');
+    await allowGuest();
+    assert.deepEqual(await decide(packet),{[ranked.id]:'already-covered',[unproven.id]:'added'});
+    assert.deepEqual(await decide([unproven,ranked,unproven]),{[ranked.id]:'already-covered',[unproven.id]:'already-credited'});
+    assert.equal(await decide([{...unproven,ms:unproven.ms+1}]),'conflict');
+    const receipts=()=>rows(`select t.id,t.slug,t.mode,t.ms::float8 as ms,t.source,t.play,t.submission,m.day::text,m.credited
+      from migration_settled m join trusted t using (id,slug,day) order by t.ms`);
+    assert.deepEqual(await receipts(),packet.map((p,i)=>({...p,day:jst(p.ms),credited:i===1})));
+    assert.equal(await total()+await scalar('select count(*)::int from migration_settled where credited'),2);
+  }finally{await db.exec('rollback')}
+  assert.equal(await total(),1);
+  assert.equal(await scalar('select count(*)::int from private.lab_counted_start_modes_v1 where game_slug=$1',[slug]),0);
+  console.log(engine+': 2 start IDs, 1 named result; unsafe baseline 3, guarded enrollment blocked; guest pending, not counted; separate #177 shadow only: proven rank +0, unproven held, hypothetical verified guest +1, repeat +0');
 }finally{await browser?.close();await db.close()}
