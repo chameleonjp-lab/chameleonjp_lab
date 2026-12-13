@@ -1,0 +1,48 @@
+name: Sandoicchi isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-sandoicchi-receiver-browser.mjs'
+      - '.github/workflows/sandoicchi-receiver-contract.yml'
+      - 'play-start*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'scripts/fixtures/common-score-receipt.sql'
+      - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-sandoicchi-receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/sandoicchi
+          ref: 2fe0145943d5fc068dc61d2b0486802786843095
+          path: sandoicchi-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Verify starts and ranking records in disposable SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C sandoicchi-isolated rev-parse HEAD)" = 2fe0145943d5fc068dc61d2b0486802786843095
+          node scripts/test-sandoicchi-receiver-browser.mjs ./sandoicchi-isolated "$START_COUNT_ENGINE"
