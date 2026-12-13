@@ -1,0 +1,48 @@
+name: Sabasaba isolated two-mode period contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-sabasaba-receiver-browser.mjs'
+      - 'scripts/test-sabasaba-start-batch.mjs'
+      - '.github/workflows/sabasaba-start-to-ranking.yml'
+      - 'scripts/fixtures/sabasaba-*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/lab-dedicated-start-v3/**'
+      - 'docs/chameleonjp-lab/sql/**'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-sabasaba:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/sabasaba
+          ref: 3389a65a677d6eb00794947d934352d55c98c413
+          path: saba-isolated
+          persist-credentials: false
+          sparse-checkout: |
+            client/src/hooks
+            client/src/game
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise both modes against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C saba-isolated rev-parse HEAD)" = 3389a65a677d6eb00794947d934352d55c98c413
+          node scripts/test-sabasaba-receiver-browser.mjs ./saba-isolated "$START_COUNT_ENGINE"
