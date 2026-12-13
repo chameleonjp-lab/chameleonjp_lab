@@ -333,3 +333,74 @@ test('a Rotation wake waits even when only already-promoted primary rows are vis
  await pending;
  assert.equal(completed,true);
 });
+
+test('an online wake joins one queued rescan, not a stream of later receipts or a close',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8').replace(/^export /gm,'');
+ const source=read('play-start.js').replace("import('./play-start-backup.mjs')","Promise.resolve(module)");
+ const backup=read('play-start-backup.mjs');
+ const tick=()=>new Promise(r=>setImmediate(r));
+ for(const scenario of ['online','closing','lost']){
+  const rows=new Map(),posts=[];
+  const gate=()=>{let release;const promise=new Promise(r=>{release=r});return {release,promise}};
+  const gates=new Map([14,17,18].map(n=>[n,gate()]));
+  const armed=new Set();
+  let clock=older+59999;
+  // Use the real reservation and settlement logic over an isolated journal.
+  const module=runInNewContext(backup.slice(backup.indexOf('const matches='))+
+    ';({saveFallback,readFallbackState,readLegacyRetry,promoteRotationLegacyRow,reserveRotationLegacyList,finishRotationLegacyList,reserveLegacyRetry,finishLegacyRetry,removeFallback})',{
+    crypto,ask:async x=>x,mutate:async(_,f)=>f({
+     get:id=>structuredClone(rows.get(id)),getAll:()=>structuredClone([...rows.values()]),delete:id=>rows.delete(id),
+     add:r=>rows.set(r.id,structuredClone(r)),put:r=>rows.set(r.id,structuredClone(r))})});
+  const snapshot=module.readFallbackState;
+  module.readFallbackState=async()=>{
+   const snap=await snapshot(),size=snap.rows.length;
+   if(gates.has(size)&&!armed.has(size)){armed.add(size);await gates.get(size).promise}
+   return snap;
+  };
+  const boot=async()=>{
+   const window=new EventTarget();window.location={origin:'https://chameleonjp.com'};
+   const tab={module,indexedDB:{},crypto,window,document:new EventTarget(),location:window.location,
+    Date:class extends Date{static now(){return clock}},navigator:{onLine:true},clearTimeout(){},setTimeout(){},
+    fetch:async(_,opts)=>{
+     const body=JSON.parse(opts.body),ids=body.p_play_ids??[body.p_play_id];posts.push(ids);
+     if(scenario==='lost'&&posts.length===1)throw Error('lost acknowledgement');
+     return {ok:true,headers:{get:()=>null},json:async()=>body.p_play_ids??true};
+    }};
+   Object.defineProperty(tab,'localStorage',{get(){throw Error('denied')}});
+   runInNewContext(source+';globalThis.submit=recordPlayStart.durable;',tab);
+   await tick();return tab;
+  };
+  let tab=await boot();
+  const add=async(n,slug='rotation_reversi')=>{
+   assert.equal(await tab.submit(slug,{id:id(n),startedAt:older}),true);await tick();
+  };
+  for(let i=1;i<=17;i++)await add(i);
+  assert.equal(rows.size,17);assert.ok(armed.has(14));assert.equal(posts.length,0);
+  clock=older+120000;
+  tab.window.dispatchEvent(new Event(scenario==='closing'?'pagehide':'online'));
+  await tick();
+  if(scenario==='closing'){
+   assert.deepEqual(posts,[Array.from({length:13},(_,i)=>id(i+1))],'close can use already available IDs without waiting');
+   assert.equal(rows.size,5,'four pending starts plus throttle');
+   continue;
+  }
+  gates.get(14).release();await tick();assert.ok(armed.has(17));
+  assert.deepEqual(posts.map(ids=>ids.length),[],'14-row snapshot must not win while the 17-row rescan is pending');
+  await add(18,'other');
+  gates.get(17).release();await tick();assert.ok(armed.has(18));
+  assert.deepEqual(posts,[Array.from({length:16},(_,i)=>id(i+1))],'do not wait for a third snapshot');
+  gates.get(18).release();await tick();
+  if(scenario==='lost'){
+   assert.equal(rows.size,19);
+   const due=rows.get('legacy-retry').due;
+   clock=due-1;tab=await boot();await tab.drainLegacy(true);assert.equal(posts.length,1);
+   clock=due;await tab.drainLegacy(false);assert.deepEqual(posts[1],posts[0]);
+  }
+  assert.equal(rows.get(id(17)).time,older);
+  clock+=60000;await tab.drainLegacy(false);assert.deepEqual(posts.at(-1),[id(18)]);
+  clock+=60000;await tab.drainLegacy(false);assert.deepEqual(posts.at(-1),[id(17)]);
+  await tick();assert.equal(rows.size,1);assert.ok(rows.has('legacy-retry'));
+ }
+});

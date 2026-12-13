@@ -511,6 +511,10 @@ async function sendOneV1(closing) {
   const recovering=shadowBusy;
   if(!closing&&recovering&&[...legacy.values()].some(play=>journalListSlugs.has(play.slug))){
     await recovering;
+    // A durable handoff can enqueue one follow-up scan behind this snapshot.
+    // Join that scan too, but never wait indefinitely for newer starts.
+    const nextScan=shadowBusy;
+    if(nextScan&&nextScan!==recovering)await nextScan;
     recover();
   }
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
