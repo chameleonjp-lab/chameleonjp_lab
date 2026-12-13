@@ -5,6 +5,7 @@ on:
       - '.github/workflows/kakomare-start-cutover.yml'
       - 'scripts/test-kakomare-start-cutover.mjs'
       - 'scripts/test-kakomare-named-hold.mjs'
+      - 'scripts/test-kakomare-hold-race.mjs'
       - 'docs/chameleonjp-lab/kakomare-start-cutover.md'
 permissions:
   contents: read
@@ -40,7 +41,9 @@ jobs:
           test "$(git -C kakomare-isolated rev-parse HEAD)" = 1467b5e83c06093dda0277a6a4418dd3da964e45
           node scripts/test-kakomare-start-cutover.mjs . ./kakomare-isolated
       - name: Reopen a local store in 18 fresh Node processes
-        run: node scripts/test-kakomare-named-hold.mjs node ./kakomare-isolated
+        run: |
+          node scripts/test-kakomare-named-hold.mjs node ./kakomare-isolated
+          node scripts/test-kakomare-hold-race.mjs node ./kakomare-isolated
   isolated-browser-storage:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -77,4 +80,6 @@ jobs:
       - name: Reopen isolated local profiles with network requests blocked
         env:
           ENGINE: ${{ matrix.engine }}
-        run: node scripts/test-kakomare-named-hold.mjs "$ENGINE" ./kakomare-isolated
+        run: |
+          node scripts/test-kakomare-named-hold.mjs "$ENGINE" ./kakomare-isolated
+          node scripts/test-kakomare-hold-race.mjs "$ENGINE" ./kakomare-isolated
