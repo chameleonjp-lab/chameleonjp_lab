@@ -141,7 +141,7 @@ try {
   const anchor="'liquid_reversi', 'mojisu_mahou'";
   assert.equal(source.split(anchor).length,2,'optional list allowlist anchor changed');
   const proposed=source.replace(anchor,"'liquid_reversi', 'porch_pirate', 'mojisu_mahou'");
-  for(const [candidate,denied,loseFirst] of [[0,false,false],[0,true,false],[1,false,false],[1,true,false],[1,false,true],[1,true,true],[2,false,false],[2,true,false],[2,true,true]]) {
+  for(const [candidate,denied,loseFirst,missingList=false] of [[0,false,false],[0,true,false],[1,false,false],[1,true,false],[1,false,true],[1,true,true],[2,false,false],[2,true,false],[2,true,true],[2,true,false,true]]) {
     const ctx=await browser.newContext({viewport:{width:402,height:700},hasTouch:true,locale:'ja-JP',serviceWorkers:'block'});
     const posted=[], errors=[];
     let drop=loseFirst;
@@ -169,6 +169,10 @@ try {
             assert.ok(ids.length>=1&&ids.length<=16);
             const isList=u.href.endsWith('_list_v1');
             assert.equal(isList,!!p.p_play_ids);
+            if(missingList&&isList){
+              posted.push({ids,missing:true,dbRoundTripMs:0,bytes:Buffer.byteLength(req.postData()),response:0});
+              return route.fulfill({status:404,headers:cors});
+            }
             const reply=isList
               ? (await db.query('select public.lab_record_play_start_list_v1($1,$2::uuid[]) as ids',
                   [p.p_game_slug,'{'+ids.join(',')+'}'])).rows[0].ids
@@ -197,6 +201,16 @@ try {
       await page.locator('#begin:enabled').waitFor({state:'visible'});
       assert.equal(posted.length,0);
       assert.deepEqual(await pending(page),[],'home is not a start');
+      if(candidate===2)assert.equal(await page.evaluate(async now=>{
+        const {reserveRotationLegacyList}=await import('/chameleonjp_lab/play-start-backup.mjs');
+        try {
+          await reserveRotationLegacyList([
+            {id:'00000000-0000-4000-8000-000000000099',slug:'porch_pirate',mode:'default',time:now-60000,batch:false},
+            {id:'00000000-0000-4000-8000-000000000100',slug:'rotation_reversi',mode:'default',time:now-60000,batch:false}
+          ],now,now+60000);
+        }catch(error){return /Invalid Rotation journal row/.test(error.message);}
+        return false;
+      },t),true,'one transaction must reject mixing games');
       const restart=page.getByRole('button',{name:'この日を最初から',exact:true});
       await page.locator('#begin').click();
       await page.locator('#controls').click();
@@ -210,6 +224,7 @@ try {
       const before=await until(()=>pending(page),x=>x.length===count,'real starts were not all persisted');
       assert.ok(before.some(([id])=>id===started[0][0]));
       const expectedGroup=candidate===2||candidate===1&&!denied?16:1;
+      const acceptedGroup=missingList?1:expectedGroup;
       assert.equal(new Set(before.map(([id])=>id)).size,count);
       assert.ok(before.every(([,time])=>time===t));
       assert.equal(posted.length,0,'offline starts must not POST');
@@ -222,7 +237,7 @@ try {
       assert.deepEqual([...after].sort(),[...before].sort());
       assert.equal(posted.length,0,'no network start before the initial window');
       let firstFlush=t+120000;
-      if(loseFirst){
+      if(loseFirst||missingList){
         await wake(page,t+120000);
         const mark=page=>page.evaluate(async ()=>{
           const {readLegacyRetry}=await import('/chameleonjp_lab/play-start-backup.mjs');
@@ -235,28 +250,30 @@ try {
         assert.equal(posted.length,1);
         assert.equal(posted[0].ids.length,expectedGroup,'first request while recovering durable starts was underfilled');
         assert.deepEqual((await pending(page)).sort(),before.toSorted());
-        assert.equal((await db.query('select count(*)::int as count from private.lab_counted_starts_v1')).rows[0].count,expectedGroup);
-        await page.close();
-        page=await ctx.newPage();
-        await page.goto(home);
+        assert.equal((await db.query('select count(*)::int as count from private.lab_counted_starts_v1')).rows[0].count,missingList?0:expectedGroup);
+        if(loseFirst){
+          await page.close();
+          page=await ctx.newPage();
+          await page.goto(home);
+        }
       }
       const remaining=new Map(before);
       for(let wave=0;remaining.size>0&&wave<count;wave++){
         await wake(page,firstFlush+wave*60000);
-        const take=Math.min(expectedGroup,remaining.size);
-        const index=wave+(loseFirst?1:0);
+        const take=Math.min(acceptedGroup,remaining.size);
+        const index=wave+(loseFirst||missingList?1:0);
         const afterAck=await until(()=>pending(page),x=>x.length===remaining.size-take,'ACK did not leave the expected durable remainder (previous request sizes '+JSON.stringify(posted.map(x=>x.ids.length))+')');
         assert.equal(posted.length,index+1,'one committed request per wave');
         const acked=posted[index].ids;
         assert.equal(acked.length,take);
         for(const id of acked) assert.ok(remaining.delete(id),'ACK must identify an original, still-pending start exactly once');
         assert.deepEqual(afterAck.toSorted(),[...remaining].toSorted(),'ACK must retire exactly its IDs and preserve every other timestamp');
-        const expectedCommitted=new Set(posted.flatMap(x=>x.ids)).size;
+        const expectedCommitted=new Set(posted.filter(x=>!x.missing).flatMap(x=>x.ids)).size;
         assert.equal((await db.query('select count(*)::int as count from private.lab_counted_starts_v1')).rows[0].count,expectedCommitted,'receiver must count each original exactly once, even mid-replay');
       }
       assert.equal(remaining.size,0);
-      const grouped=posted.slice(loseFirst?1:0);
-      assert.deepEqual(grouped.map(x=>x.ids.length),expectedGroup===16?[16,1]:Array(count).fill(1));
+      const grouped=posted.slice(loseFirst||missingList?1:0);
+      assert.deepEqual(grouped.map(x=>x.ids.length),acceptedGroup===16?[16,1]:Array(count).fill(1));
       // A reopen can change storage enumeration for starts with identical times.
       // The protocol guarantees stable individual IDs, not an identical list envelope.
       if(loseFirst)assert.ok(posted[0].ids.every(id=>grouped.some(x=>x.ids.includes(id))),'every committed ID from the lost reply must be retried');
@@ -264,7 +281,7 @@ try {
       assert.equal((await db.query('select count(*)::int as count from private.lab_counted_starts_v1')).rows[0].count,count);
       assert.deepEqual(errors,[]);
       console.log(JSON.stringify({engine,candidate,storage:denied?'indexeddb-only':'local-storage',games:count,
-        lostAck:loseFirst,postCount:posted.length,isolatedQueryMs:posted.map(x=>Number(x.dbRoundTripMs.toFixed(3))),listSizes:posted.map(x=>x.ids.length),sentJsonBytes:posted.reduce((n,x)=>n+x.bytes,0),
+        lostAck:loseFirst,missingList,postCount:posted.length,isolatedQueryMs:posted.map(x=>Number(x.dbRoundTripMs.toFixed(3))),listSizes:posted.map(x=>x.ids.length),sentJsonBytes:posted.reduce((n,x)=>n+x.bytes,0),
         receivedJsonBytes:posted.reduce((n,x)=>n+x.response,0)}));
     } catch(e){throw new AggregateError([e,...errors],denied?'indexeddb-only':'local-storage');}
     finally {await ctx.close();}
