@@ -1,0 +1,43 @@
+name: Chinchiro start-to-ranking rehearsal
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-chinchiro-game-to-ranking-browser.mjs'
+      - '.github/workflows/chinchiro-game-to-ranking.yml'
+      - 'docs/chameleonjp-lab/sql/otoshidama-chinchiro-v1.sql'
+      - 'docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql'
+
+permissions:
+  contents: read
+jobs:
+  start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/otoshidama_chinchiro
+          ref: 620cc27b824685629b4eb89d601cbda928ee25b3
+          path: chinchiro-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Compare client routes using a disposable local database
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+          CHINCHIRO_CHECKOUT: ${{ github.workspace }}/chinchiro-isolated
+        run: |
+          test "$(git -C chinchiro-isolated rev-parse HEAD)" = 620cc27b824685629b4eb89d601cbda928ee25b3
+          node scripts/test-chinchiro-game-to-ranking-browser.mjs
