@@ -1,0 +1,46 @@
+name: Rotation Reversi and Lab start integration
+on:
+  pull_request:
+    paths:
+      - 'play-start.js'
+      - 'play-start-backup.mjs'
+      - 'scripts/test-rotation-lab-start-game-browser.mjs'
+      - 'docs/chameleonjp-lab/sql/legacy-start-receipt-list-v1.sql'
+      - 'docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'
+      - '.github/workflows/rotation-lab-start-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  game-to-lab-count:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/rotation_reversi
+          ref: 760ac0ccd8c8133180b63e841dac0b485fc183b8
+          path: rotation-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Play a fixed game build against versioned isolated Lab SQL
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+          ROTATION_CHECKOUT: ${{ github.workspace }}/rotation-isolated
+        run: |
+          test "$(git -C rotation-isolated rev-parse HEAD)" = 760ac0ccd8c8133180b63e841dac0b485fc183b8
+          node scripts/test-rotation-lab-start-game-browser.mjs
