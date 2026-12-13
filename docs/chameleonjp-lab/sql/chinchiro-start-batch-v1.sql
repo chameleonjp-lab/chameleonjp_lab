@@ -98,6 +98,14 @@ begin
     return jsonb_build_object('status','retry','reason','future_day','accepted_through',accepted,'retry_after_seconds',300);
   end if;
 
+  -- Only batch-first receipts prove their original day. A new producer or slot
+  -- must not acknowledge a different day for the same play. Legacy rows stay unchanged.
+  if exists(select from unnest(p_play_ids,p_play_days) with ordinality as x(id,day,pos)
+    join private.chinchiro_batch_start_days_v1 d on d.play_id=x.id
+    where p_from + x.pos - 1 > accepted and d.play_day <> x.day) then
+    return jsonb_build_object('status','invalid','reason','receipt_conflict','accepted_through',accepted);
+  end if;
+
   select greatest(0,120-count(*))::integer into credits from private.lab_counted_starts_v1 s
     where s.game_slug=slug and s.started_at >= now() - interval '1 minute';
   for i in greatest(1,(accepted-p_from+2)::integer)..size loop

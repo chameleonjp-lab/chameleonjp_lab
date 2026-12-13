@@ -57,6 +57,13 @@ test('Chinchiro real SQL: receipt-first batches compose with original finish and
   assert.equal(await legacy(uuid(11)),true);
   assert.equal((await send(producer,2,[uuid(11),uuid(12)],[prev,current])).accepted_through,3);
   assert.equal((await send(producer,2,[uuid(12)],[prev])).reason,'slot_conflict');
+  // Different producer or later slot: the known first JST day must still match.
+  const conflict=await send(p2,1,[uuid(15),uuid(11)],[current,current]);
+  assert.deepEqual(conflict,{status:'invalid',reason:'receipt_conflict',accepted_through:0});
+  assert.equal(await named(uuid(15)),false); // no earlier slot from that request committed
+  assert.equal((await one('select count(*)::int as n from private.chinchiro_batch_slots_v1 where producer_id=$1',[p2])).n,0);
+  assert.deepEqual(await send(producer,4,[uuid(11)],[current]),
+    {status:'invalid',reason:'receipt_conflict',accepted_through:3});
   assert.equal((await send(p2,1,[uuid(11)],[prev])).accepted_through,1);
   assert.equal(await count(),3);
   assert.equal((await send(producer,4,[uuid(13)],[future])).reason,'future_day');
