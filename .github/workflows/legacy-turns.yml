@@ -1,0 +1,34 @@
+name: Legacy start fairness (isolated browser)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/legacy-turns.yml'
+      - 'scripts/test-legacy-turns-browser.mjs'
+      - 'scripts/test-legacy-turns.mjs'
+      - 'play-start.js'
+      - 'play-start-backup.mjs'
+permissions:
+  contents: read
+jobs:
+  isolated-browser-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache"
+      - name: Reopen local outboxes, interrupted claims and global Retry-After
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node scripts/test-legacy-turns-browser.mjs "$ENGINE"
