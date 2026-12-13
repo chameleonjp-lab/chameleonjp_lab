@@ -1,0 +1,46 @@
+name: Fight Flight isolated two-mode start contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-faitofuraito-receiver-browser.mjs'
+      - '.github/workflows/faitofuraito-start-to-ranking.yml'
+      - 'docs/chameleonjp-lab/sql/20260928083531_register_start_only_as_retire_v1.sql'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-faitofuraito:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/faitofuraito
+          ref: 3680fa7e6f9173c4ce0ca0702c50f7e13cad0ee6
+          path: ff-isolated
+          persist-credentials: false
+          sparse-checkout: |
+            src/ranking.ts
+            docs/sql
+            docs/staged/guest-start-batch
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise both modes against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C ff-isolated rev-parse HEAD)" = 3680fa7e6f9173c4ce0ca0702c50f7e13cad0ee6
+          node scripts/test-faitofuraito-receiver-browser.mjs ./ff-isolated "$START_COUNT_ENGINE"
