@@ -1,0 +1,47 @@
+name: Jungle Gym isolated start-to-ranking contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-junglegym-receiver-browser.mjs'
+      - '.github/workflows/junglegym-start-to-ranking.yml'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'docs/chameleonjp-lab/sql/junglegym-*.sql'
+      - 'docs/chameleonjp-lab/sql/lab-*-start*.sql'
+      - 'docs/chameleonjp-lab/sql/lab-start-receipt-jst-v1.sql'
+      - 'package-lock.json'
+      - 'docs/chameleonjp-lab/sql/20261128_lab_monthly_game_plays_v1.sql'
+      - 'docs/chameleonjp-lab/sql/20261130_lab_play_summary_v1.sql'
+      - 'docs/chameleonjp-lab/sql/chinchiro-start-batch-v1.sql'
+permissions:
+  contents: read
+jobs:
+  isolated-junglegym-start-to-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/junglegym_onigokko
+          ref: f15e17381dbce12952209cd50eaf7421b92d05bc
+          path: jungle-isolated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise independent modes against disposable SQL only
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C jungle-isolated rev-parse HEAD)" = f15e17381dbce12952209cd50eaf7421b92d05bc
+          node scripts/test-junglegym-receiver-browser.mjs ./jungle-isolated
