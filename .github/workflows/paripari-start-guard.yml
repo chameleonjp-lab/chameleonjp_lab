@@ -1,0 +1,46 @@
+name: Paripari isolated rollover guard
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-paripari-receiver-browser.mjs'
+      - '.github/workflows/paripari-start-guard.yml'
+      - 'play-start*'
+      - 'scripts/fixtures/lab-batch-foundation.sql'
+      - 'scripts/fixtures/mojisu-start-batch.sql'
+      - 'docs/chameleonjp-lab/sql/**'
+      - 'docs/chameleonjp-lab/staged/dual-start-cutover/**'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-paripari:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/paripari
+          ref: 87bb4968095bbaaf2143ab3979a6dd2421df94db
+          path: pari-isolated
+          persist-credentials: false
+          sparse-checkout: src/js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Exercise the ranking replay and existing enrollment guard
+        env:
+          START_COUNT_ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git -C pari-isolated rev-parse HEAD)" = 87bb4968095bbaaf2143ab3979a6dd2421df94db
+          node scripts/test-paripari-receiver-browser.mjs ./pari-isolated "$START_COUNT_ENGINE"
