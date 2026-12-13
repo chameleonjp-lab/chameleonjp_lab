@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/test-tomatooku-start-boundary.mjs'
+      - 'scripts/test-tomatooku-playable-witness.mjs'
       - '.github/workflows/tomatooku-start-boundary.yml'
       - 'scripts/fixtures/lab-batch-foundation.sql'
       - 'scripts/fixtures/lab-dedicated-start-v3/**'
@@ -32,3 +33,4 @@ jobs:
         run: |
           test "$(git -C tomatooku-isolated rev-parse HEAD)" = 098c04a3ba5e5068903613b4b7fd83cb05a54d70
           node scripts/test-tomatooku-start-boundary.mjs ./tomatooku-isolated
+          node scripts/test-tomatooku-playable-witness.mjs ./tomatooku-isolated
