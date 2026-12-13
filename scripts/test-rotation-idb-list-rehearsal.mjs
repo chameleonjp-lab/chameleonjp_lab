@@ -130,7 +130,7 @@ test('current sender vs rehearsal: same 3 IndexedDB receipts, request/response b
  let clock=now;
  const backupAPI=new Function('mutate','ask',methods+';return {reserveLegacyRetry,finishLegacyRetry,LEGACY_ITEM_BACKOFF};')(
   (_,work)=>work({get:key=>fallback.get(key),put:value=>fallback.set(value.id,value)}),async request=>request);
- const scope={legacy,legacyCooldown,shadowBusy,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',
+ const scope={legacy,legacyCooldown,shadowBusy,minute:60_000,navigator:{onLine:true},ROTATION_REVERSI:'rotation_reversi',journalListSlugs:new Set(['rotation_reversi','porch_pirate']),
   journalLegacy,disputedStarts:new Set(),deferredPrimary:new Set(),deferredLocalPair:new Set(),recover(){},
   Date:{now:()=>clock,parse:Date.parse},openFallback:()=>backupAPI,backupRow:r=>r,
   delayLegacy:(due,attempts)=>Object.assign(legacyCooldown,{due,attempts,initial:false}),
@@ -320,7 +320,7 @@ test('a Rotation wake waits even when only already-promoted primary rows are vis
  let unblock,completed=false;
  const shadowBusy=new Promise(resolve=>{unblock=resolve;});
  const legacy=new Map([[id(1),row(1)]]),journalLegacy=new Set();
- const scope={legacy,journalLegacy,shadowBusy,ROTATION_REVERSI:'rotation_reversi',recover(){}};
+ const scope={legacy,journalLegacy,shadowBusy,ROTATION_REVERSI:'rotation_reversi',journalListSlugs:new Set(['rotation_reversi','porch_pirate']),recover(){}};
  const send=new Function(...Object.keys(scope),source.slice(start,end)+'\n}\nreturn sendOneV1;')(...Object.values(scope));
  const pending=send(false).then(()=>{completed=true;});
  await new Promise(resolve=>setImmediate(resolve));
