@@ -155,7 +155,7 @@ export async function promoteRotationLegacyRow(row,now,copyAndVerify){
   const value=await ask(s.get(throttleId));
   if(value?.due>now&&Array.isArray(value.expected)&&value.expected.some(x=>x.id.toLowerCase()===row.id.toLowerCase()))
    return 'leased';
-  if(copyAndVerify(entry)!==true)return 'retained';
+  if(copyAndVerify(entry,value)!==true)return 'retained';
   await ask(s.delete(row.id));
   return 'promoted';
  });

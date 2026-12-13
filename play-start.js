@@ -124,6 +124,35 @@ function primaryMatches(row){
       (!Number.isSafeInteger(row.retryNotBefore)||(r.retryNotBefore??0)>=row.retryNotBefore);
   });
 }
+// Persist a future deadline before giving LocalStorage ownership. Re-read the
+// shared outbox in case another tab wrote a stricter floor after our IDB read.
+function restoreJournalRetryFloor(retry) {
+  if(!Number.isSafeInteger(retry?.due)||retry.due<=Date.now())return true;
+  const read=()=>{
+    try{
+      const state=JSON.parse(localStorage.getItem(retryKey)||'null');
+      if(Number.isSafeInteger(state?.due)&&Number.isSafeInteger(state?.attempts)&&
+          state.attempts>=0&&state.attempts<=8)return state;
+    }catch{}
+    return null;
+  };
+  const local=read();
+  const required=Math.max(retry.due,legacyCooldown.due,local?.due??0);
+  const normalize=value=>Number.isSafeInteger(value)&&value>=0&&value<=8?value:0;
+  const attempts=Math.max(retry.due===required?normalize(retry.attempts):0,
+    legacyCooldown.due===required?normalize(legacyCooldown.attempts):0,
+    local?.due===required?local.attempts:0);
+  if(local?.due===required&&local.attempts===attempts&&local.initial!==true){
+    legacyCooldown=local;return true;
+  }
+  delayLegacy(required,attempts);
+  const savedFloor=read();
+  if(savedFloor&&savedFloor.initial!==true&&
+      (savedFloor.due>required||(savedFloor.due===required&&savedFloor.attempts>=attempts))){
+    legacyCooldown=savedFloor;return true;
+  }
+  return false;
+}
 function recoverFallback(){
   if(shadowBusy)return shadowBusy;
   shadowBusy=(async()=>{
@@ -139,7 +168,8 @@ function recoverFallback(){
     for(const id of deferredPrimary){
       if(!journalIds.has(id)&&primaryKeysReadable(id)){deferredPrimary.delete(id);wake=true;}
     }
-    if(!rows.length){
+    const guardedRotation=typeof module.promoteRotationLegacyRow==='function';
+    if(!rows.length&&!guardedRotation){
       startupJournalChecked=true;
       armPrimaryRetry();
       if(wake)pump();
@@ -147,7 +177,8 @@ function recoverFallback(){
     }
     recover();
     const retry=await module.readLegacyRetry();
-    if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
+    if(guardedRotation)restoreJournalRetryFloor(retry);
+    else if(retry?.due>legacyCooldown.due)delayLegacy(retry.due,retry.attempts);
     for(const row of rows){
       if(disputedStarts.has(row.id))continue;
       if(!uuidV4.test(row?.id)||typeof row.slug!=='string'||!validSegment.test(row.slug)||
@@ -167,8 +198,9 @@ function recoverFallback(){
       const {batch,...play}=row;
       const keep=same&&(!Number.isSafeInteger(play.retryNotBefore)||
         (same.retryNotBefore??0)>=play.retryNotBefore)?same:play;
-      if(!batch&&row.slug===ROTATION_REVERSI&&typeof module.promoteRotationLegacyRow==='function'){
-        const handoff=await module.promoteRotationLegacyRow(row,Date.now(),entry=>{
+      if(!batch&&row.slug===ROTATION_REVERSI&&row.mode==='default'&&guardedRotation){
+        const handoff=await module.promoteRotationLegacyRow(row,Date.now(),(entry,currentRetry)=>{
+          if(!restoreJournalRetryFloor(currentRetry))return false;
           const replay={...keep,...entry};
           return primaryMatches(entry)||(save(replay,false,false)&&primaryMatches(entry));
         });
