@@ -151,7 +151,8 @@ try{
   const page=await ctx.newPage();
   const boot=async(p,t,previous=false)=>p.evaluate(async({t,previous})=>{
     window.at=t;Date.now=()=>window.at;Math.random=()=>0;
-    window.fired=[];
+    window.fired=[];window.warnings=[];
+    for(const type of ['goriragouu-count-warning','lab-play-count-warning'])window.addEventListener(type,e=>warnings.push(e.detail.code));
     const send=window.fetch.bind(window);
     window.fetch=(url,opts)=>{fired.push([String(url).split('/').pop(),at]);return send(url,opts)};
     await import(location.origin+'/goriragouu/src/score-queue.js');
@@ -204,9 +205,20 @@ try{
     await s.submitGameScore(0,s.scoreSubmissionRunId);
     await handoff.flush();return id;
   });
-  await waitForCommitted(()=>page.evaluate(async()=>window.ready?.()&&localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')==='1'
+  try {
+    await waitForCommitted(()=>page.evaluate(async()=>window.ready?.()&&localStorage.getItem('chameleonjp-lab:play-start-batch-used:v2')==='1'
     &&!Object.keys(localStorage).some(k=>k.startsWith('chameleonjp-lab:play-start-batch-ingress:v2:'))
     &&(await readAll('buckets'))[0]?.total===2),'two starts have been committed');
+  } catch(e) {
+    const diag=await page.evaluate(async()=>({
+      clock:at, online:navigator.onLine, ready:window.ready?.(), warnings,
+      gameMode:s.mode, pending:s.pendingPlayStart,
+      journalKinds:Object.keys(localStorage).filter(k=>/play-start/.test(k)).map(k=>k.replace(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/ig,'<uuid>')),
+      buckets:(await readAll('buckets')).map(({day,total,attempts})=>({day,total,attempts})),
+      starts:(await readAll('starts',true)).length, calls:fired
+    }));
+    throw Error(e.message+': '+JSON.stringify(diag));
+  }
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('goriragouu:play-start-handoff:v1:'))),false);
   const getIdentitySnapshot=async p=>p.evaluate(()=>new Promise((ok,fail)=>{
     const request=indexedDB.open('chameleonjp-lab-play-start-batch-v2');
