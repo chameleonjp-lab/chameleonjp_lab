@@ -27,6 +27,12 @@ jobs:
           ref: 88c68d110e2fed7bfbb67ff9263a4d68bb1bdf02
           path: ironarabe-isolated
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/ironarabe
+          ref: 3bf7d50c4cb0ef0d2ea5807980675975d97ff667
+          path: ironarabe-linked-isolated
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -34,4 +40,5 @@ jobs:
       - name: Confirm legacy identity and dates in isolated SQL without cutover
         run: |
           test "$(git -C ironarabe-isolated rev-parse HEAD)" = 88c68d110e2fed7bfbb67ff9263a4d68bb1bdf02
-          node scripts/test-ironarabe-start-identity.mjs ./ironarabe-isolated
+          test "$(git -C ironarabe-linked-isolated rev-parse HEAD)" = 3bf7d50c4cb0ef0d2ea5807980675975d97ff667
+          node scripts/test-ironarabe-start-identity.mjs ./ironarabe-isolated ./ironarabe-linked-isolated

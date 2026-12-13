@@ -1,4 +1,5 @@
-// Node 24: node scripts/test-ironarabe-start-identity.mjs <local-ironarabe>
+// Node 24: node scripts/test-ironarabe-start-identity.mjs <original-game-root> <candidate-game-root>
+// Candidate Ironarabe 3bf7d50c4cb0ef0d2ea5807980675975d97ff667
 // Game claude/ironarabe-new-game-wlys30 88c68d110e2fed7bfbb67ff9263a4d68bb1bdf02
 // Lab 52f62dc363f32f2e57e28c51e4abbea6d782034c. No network, enrollment or browser.
 // Counterexample: a named ranking receipt cannot identify which common start it covers.
@@ -31,14 +32,18 @@ for(const [file,digest] of Object.entries(pins)){
 
 
 
-const html=files['game/index.html'];
+const original=files['game/index.html'];
+assert.ok(process.argv[3], 'supply the local Ironarabe candidate root');
+const updated=await readFile(resolve(process.argv[3],'index.html'),'utf8');
+assert.equal(createHash('sha256').update(updated).digest('hex'),'e83ce9b929413fda5a9e3da809a48bb54fb4974b9b26bee4ec688c136bcb436c');
+function build(html){
 const section=(a,b)=>{
   const i=html.indexOf(a),j=html.indexOf(b,i+1);
   assert.ok(i>=0&&j>i,a);
   return html.slice(i,j);
 };
 const one=name=>section('  function '+name+'(', '\n');
-const game=[
+return [
   files['game/js/guest-plays.js'], files['game/js/score-queue.js'],
   section('  const GAME_SLUG=', '\n'),
   ...['preparePlay','currentClientVersion','replay','retire','elapsedMsToScore','isValidScore'].map(one),
@@ -48,6 +53,8 @@ const game=[
   section('  function submitScoreForCurrentPlay(', '  function setRankingState('),
   '({preparePlay,beginPlaying,replay,retire,submitScoreForCurrentPlay,IronarabeGuests,CommonScoreQueue})'
 ].join('\n');
+}
+let game=build(original);
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const starts='chameleonjp-lab:play-start:v1:';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -160,9 +167,23 @@ try{
   assert.notEqual(a.covered,b.covered);
   assert.deepEqual(a.records,[{id:id(1),slug,time:edge-1000},{id:id(2),slug,time:edge+1000}]);
   assert.ok(a.records.every(r=>r.id!==a.payload.p_submission_id));
+  game=build(updated);
+  const again=tab(edge,[id(10),id(11)]);
+  again.begin('same');
+  again.ctx.state.phase='result';again.api.replay();
+  assert.equal(again.journals().length,1);
+  again.begin('same');
+  assert.deepEqual(again.journals().map(r=>r.id),[id(10),id(11)]);
+  const c=await world(0),d=await world(1);
+  assert.deepEqual(c.payload,a.payload);
+  assert.deepEqual(d.payload,a.payload);
+  assert.deepEqual(c.records,[{id:id(5),slug,time:edge-1000},{id:id(6),slug,time:edge+1000}]);
+  assert.deepEqual(d.records,[{id:id(6),slug,time:edge-1000},{id:id(5),slug,time:edge+1000}]);
+  assert.equal(c.covered,c.payload.p_submission_id);
+  assert.equal(d.covered,d.payload.p_submission_id);
   const stats=()=>rows('select total_play_count::int, player_count::int from public.get_game_play_stats($1)',[slug]);
   for(const r of a.records)assert.equal(await receive(legacy,{p_play_id:r.id,p_game_slug:slug}),false);
-  const reloaded=tab(edge+30000,[],a.disk);
+  const reloaded=tab(edge+30000,[],c.disk);
   const run=(send)=>reloaded.api.CommonScoreQueue.createScoreQueue({gameSlug:slug,storage:reloaded.storage,send});
   const attempts=[];
   for(const lost of [true,false]){
@@ -179,6 +200,22 @@ try{
   assert.deepEqual(attempts,[a.payload,a.payload]);
   assert.deepEqual(await stats(),[{total_play_count:1,player_count:1}]);
 
+  // Compare archived original journals with the actual stored named receipt. Read-only proof:
+  // old split identity cannot become a join simply by restoring the old score.
+  const linked=async records=>rows(`select j.id::text, (to_timestamp(j.time/1000) at time zone 'Asia/Tokyo')::date::text as day
+    from jsonb_to_recordset($1::jsonb) j(id uuid,slug text,time bigint)
+    join private.common_score_receipts_v1 r on r.submission_id=j.id and r.request_payload->>'game_slug'=j.slug
+    where r.response_payload->>'accepted'='true'`,[JSON.stringify(records)]);
+  assert.deepEqual(await linked(a.records),[]);
+  assert.deepEqual(await linked(c.records),[{id:id(5),day:yesterday}]);
+  assert.deepEqual(await linked(d.records),[{id:id(5),day:today}]);
+  const oldRound=tab(edge+60000,[],a.disk);
+  const oldOnly=oldRound.api.CommonScoreQueue.createScoreQueue({gameSlug:slug,storage:oldRound.storage,
+    send:async p=>{assert.deepEqual(clone(p),a.payload);return receive(score,p);}});
+  await oldOnly.drain();
+  assert.equal(oldOnly.get(id(5)).state,'submitted');
+  assert.deepEqual(oldRound.journals(),[a.records[0]]);
+  assert.deepEqual(await stats(),[{total_play_count:1,player_count:1}]);
   // A fresh guest shares the start UUID, but only its common journal carries the day.
   // The dedicated request is sent after reopening; its SQL dates the receipt, not the start.
   const guestTab=tab(edge-500,[id(3)]);
@@ -210,5 +247,5 @@ try{
   assert.equal(new Date(journal.time+9*3600000).toISOString().slice(0,10),yesterday);
   assert.deepEqual(await stats(),[{total_play_count:2,player_count:1}]);
   assert.equal(await scalar('select count(*)::int from private.lab_counted_start_modes_v1'),0);
-  console.log('OFF: named clear + named retirement + guest = 3 playable starts; legacy total 2, players 1. Identical journals and score, different covered start. Guest previous JST day accepted today. Both replays deduplicated.');
+  console.log('OFF: named clear + named retirement + guest = 3 playable starts; legacy total 2, players 1. Legacy join 0. Candidate exact UUID+slug join 1 in each world (opposite JST dates). Guest previous JST day accepted today. Both replays deduplicated.');
 }finally{await db.close();}
