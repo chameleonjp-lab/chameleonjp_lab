@@ -36,7 +36,7 @@
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
   <script src="./i18n/games-3.js?v=8a8e8cd5fe98"></script>
-  <script src="./i18n/extras.js?v=20261212-records"></script>
+  <script src="./i18n/extras.js?v=20261215-summary-snapshot"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
   <link rel="stylesheet" href="./lab-directory.css?v=20261213-home" />
@@ -79,11 +79,11 @@
         <div><dt>ランキング登録者</dt><dd><span data-count="ranked_players">—</span> <small>人</small></dd></div>
         <div><dt>総プレイ回数</dt><dd><span data-count="total_plays">—</span> <small>回</small></dd></div>
         <div><dt>今日</dt><dd><span data-count="today_plays">—</span> <small>回</small></dd></div>
-        <div><dt>直近7日</dt><dd><span data-count="last_7_plays">—</span> <small>回</small></dd></div>
-        <div><dt>直近30日</dt><dd><span data-count="last_30_plays">—</span> <small>回</small></dd></div>
+        <div><dt>直近7日</dt><dd aria-describedby="summaryBasis"><span data-count="last_7_plays">—</span> <small>回</small></dd></div>
+        <div><dt>直近30日</dt><dd aria-describedby="summaryBasis"><span data-count="last_30_plays">—</span> <small>回</small></dd></div>
       </dl>
       <div class="summary-feedback">
-        <span id="summaryStatus" role="status">読み込み中…</span>
+        <span id="summaryStatus" role="status"><span id="summaryMessage">読み込み中…</span><span id="summaryBasis" hidden><span>最終集計</span> <time id="summaryTime" translate="no"></time></span></span>
         <button id="summaryRetry" type="button" hidden>再試行</button>
       </div>
     </section>
@@ -1666,27 +1666,76 @@
       })().finally(() => { countSnapshotRequest = null; });
       return countSnapshotRequest;
     }
+    function summarySnapshotTime(asOf) {
+      if (typeof asOf !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:[0-5]\d)$/.test(asOf)) return null;
+      const day = asOf.slice(0, 10);
+      const wall = Date.parse(day + "T00:00:00Z");
+      const time = Date.parse(asOf);
+      return Number.isFinite(wall) && new Date(wall).toISOString().slice(0, 10) === day &&
+        Number.isFinite(time) && time <= Date.now() ? time : null;
+    }
+
     function currentWindow(snapshot) {
       return snapshot && tokyoDay(Date.now()) === tokyoDay(Date.parse(snapshot.asOf));
     }
 
+    function summaryCurrentWindow(snapshot) {
+      const time = summarySnapshotTime(snapshot?.asOf);
+      return time !== null && tokyoDay(Date.now()) === tokyoDay(time);
+    }
+
     const summaryList = document.getElementById("playSummary");
-    const summaryStatus = document.getElementById("summaryStatus");
+    const summaryMessage = document.getElementById("summaryMessage");
+    const summaryBasis = document.getElementById("summaryBasis");
+    const summaryTime = document.getElementById("summaryTime");
     const summaryRetry = document.getElementById("summaryRetry");
     const summaryValues = summaryList.querySelectorAll("[data-count]");
+    const summaryToday = summaryList.querySelector('[data-count="today_plays"]');
     const tokyoDay = time => Math.floor((time + 9 * 3600000) / 86400000);
+    const validSummaryCount = n => Number.isSafeInteger(n) && n >= 0;
     let summaryLoading = false;
     let summaryRequestedAt = 0;
     let summaryMidnightTimer;
+    let summaryDisplayedAsOf = null;
+    let lastPublishedSummary = null;
 
-    function displaySummary(row, asOf, showPeriods = true) {
+    function setSummaryValue(el, n) {
+      const valid = validSummaryCount(n);
+      el.textContent = valid ? formatNumber(n) : publishedStats && el === summaryToday ? "未集計" : "—";
+      el.nextElementSibling.hidden = !valid;
+    }
+
+    function updateSummaryBasis() {
+      const time = summarySnapshotTime(summaryDisplayedAsOf);
+      summaryBasis.hidden = time === null;
+      if (time === null) {
+        summaryTime.removeAttribute("datetime");
+        summaryTime.textContent = "";
+        return;
+      }
+      summaryTime.setAttribute("datetime", summaryDisplayedAsOf);
+      summaryTime.textContent = new Date(time).toLocaleString(document.documentElement.lang || "ja", {
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+        hourCycle: "h23", timeZone: "Asia/Tokyo"
+      }) + " JST";
+    }
+
+    function displaySummary(row, asOf, live = false) {
+      const hasBasis = summarySnapshotTime(asOf) !== null;
+      const hasToday = live || summaryCurrentWindow({asOf});
       for (const el of summaryValues) {
         const field = el.dataset.count;
-        const cumulative = field === "total_plays" || field === "ranked_players";
+        const value = row?.[field];
         const extra = field === "total_plays" && !publishedStats ? rotationReportedPlays + liquidUnmeasuredPlays : 0;
-        el.textContent = showPeriods || cumulative ? formatNumber(row[field] + extra) : "—";
+        const cumulative = field === "ranked_players" || field === "total_plays";
+        const showPeriod = (publishedStats && el !== summaryToday) || hasToday;
+        const available = (hasBasis || live) && (cumulative || showPeriod) && validSummaryCount(value);
+        setSummaryValue(el, available ? value + extra : null);
       }
-      summaryStatus.textContent = asOf ? new Date(asOf).toLocaleString(undefined, { timeZone: "Asia/Tokyo" }) + " JST" : "";
+      summaryDisplayedAsOf = hasBasis ? asOf : null;
+      updateSummaryBasis();
+      summaryMessage.textContent = "";
     }
 
     async function loadPlaySummary() {
@@ -1695,23 +1744,36 @@
       summaryRequestedAt = Date.now();
       summaryList.setAttribute("aria-busy", "true");
       summaryRetry.hidden = true;
-      summaryStatus.textContent = "読み込み中…";
+      summaryMessage.textContent = "読み込み中…";
+      // The previous interval's basis remains visible while the next read is pending.
+      if (summaryDisplayedAsOf && !summaryCurrentWindow({asOf: summaryDisplayedAsOf})) setSummaryValue(summaryToday, null);
       try {
         const snapshot = await publicCounts();
-        const fromSnapshot = currentWindow(snapshot);
-        const rows = fromSnapshot ? [snapshot.summary] : await requestGameStats("lab_play_summary_v1");
-        if (!Array.isArray(rows) || rows.length !== 1 ||
-            !Array.from(summaryValues).every(el => {
-              const n = rows[0]?.[el.dataset.count];
-              return Number.isSafeInteger(n) && n >= 0;
-            })) throw new Error("Invalid play summary");
-        displaySummary(rows[0], snapshot && (fromSnapshot || publishedStats) ? snapshot.asOf : null, !publishedStats || currentWindow(snapshot));
-      } catch {
-        if (countSnapshot) {
-          displaySummary(countSnapshot.summary, countSnapshot.asOf, currentWindow(countSnapshot));
+        if (publishedStats) {
+          const time = summarySnapshotTime(snapshot?.asOf);
+          if (time !== null && (!lastPublishedSummary || time >= Date.parse(lastPublishedSummary.asOf))) {
+            lastPublishedSummary = snapshot;
+          }
+          if (summarySnapshotTime(lastPublishedSummary?.asOf) === null) throw new Error("Invalid statistics timestamp");
+          displaySummary(lastPublishedSummary.summary, lastPublishedSummary.asOf);
+          summaryRetry.hidden = summaryCurrentWindow(lastPublishedSummary) &&
+            ["today_plays", "last_7_plays", "last_30_plays"].every(field => validSummaryCount(lastPublishedSummary.summary?.[field]));
         } else {
-          for (const el of summaryValues) el.textContent = "—";
-          summaryStatus.textContent = "取得できませんでした";
+          const fromSnapshot = summaryCurrentWindow(snapshot);
+          const rows = fromSnapshot ? [snapshot.summary] : await requestGameStats("lab_play_summary_v1");
+          if (!Array.isArray(rows) || rows.length !== 1 ||
+              !Array.from(summaryValues).every(el => validSummaryCount(rows[0]?.[el.dataset.count]))) {
+            throw new Error("Invalid play summary");
+          }
+          displaySummary(rows[0], fromSnapshot ? snapshot.asOf : null, !fromSnapshot);
+        }
+      } catch {
+        const fallback = publishedStats ? lastPublishedSummary : countSnapshot;
+        if (summarySnapshotTime(fallback?.asOf) !== null) {
+          displaySummary(fallback.summary, fallback.asOf);
+        } else {
+          displaySummary(null, null);
+          summaryMessage.textContent = "取得できませんでした";
         }
         summaryRetry.hidden = false;
       } finally {
@@ -1724,6 +1786,7 @@
       }
     }
     summaryRetry.addEventListener("click", () => { snapshotPromise = null; void loadPlaySummary(); });
+    document.addEventListener("lab-language-change", updateSummaryBasis);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && (Date.now() - summaryRequestedAt >= 3600000 ||
           tokyoDay(Date.now()) !== tokyoDay(summaryRequestedAt))) loadPlaySummary();
