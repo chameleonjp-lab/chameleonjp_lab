@@ -30,6 +30,33 @@ alter table private.chinchiro_batch_start_days_v1 enable row level security;
 revoke all on private.chinchiro_batch_policy_v1, private.chinchiro_batch_cursor_v1,
   private.chinchiro_batch_slots_v1, private.chinchiro_batch_start_days_v1 from public,anon,authenticated,service_role;
 
+-- The shared period function is SECURITY INVOKER. Its two production
+-- wrappers read as their own SECURITY DEFINER owner, not as the installer or
+-- the HTTP caller. Do not patch it if either owner cannot read the new RLS
+-- table. With no row policy, require the known same-owner path; never grant
+-- more access, change ownership, or rely on the OFF flag to hide read errors.
+do $reader_owner$
+declare
+  days record;
+  period_reader regprocedure := pg_catalog.to_regprocedure('lab_ranking_private.game_plays_between(timestamptz,timestamptz)');
+begin
+  select c.oid,c.relnamespace,c.relowner,c.relrowsecurity,c.relforcerowsecurity into strict days
+  from pg_catalog.pg_class c
+  where c.oid='private.chinchiro_batch_start_days_v1'::pg_catalog.regclass and c.relkind='r';
+  if period_reader is null or not days.relrowsecurity or days.relforcerowsecurity or exists (
+    select 1 from (values ('lab_ranking_private.play_summary_v1()'),
+                          ('public.lab_monthly_game_plays_v1()')) as required(signature)
+    left join pg_catalog.pg_proc p on p.oid=pg_catalog.to_regprocedure(required.signature)
+    where p.oid is null or p.prokind<>'f' or not p.prosecdef or p.proowner<>days.relowner
+      or not pg_catalog.has_schema_privilege(p.proowner,days.relnamespace,'usage')
+      or not pg_catalog.has_table_privilege(p.proowner,days.oid,'select')
+      or not pg_catalog.has_function_privilege(p.proowner,period_reader,'execute')
+  ) then
+    raise exception 'Reconcile Chinchiro period reader owners and permissions before adding the receipt source';
+  end if;
+end;
+$reader_owner$;
+
 create function public.chinchiro_start_batch_v1(p_producer_id uuid,p_from bigint,p_play_ids uuid[],p_play_days date[])
 returns jsonb language plpgsql security definer set search_path='' set lock_timeout='100ms' as $f$
 declare
@@ -165,7 +192,7 @@ revoke all on function private.set_chinchiro_batch_v1(boolean) from public,anon,
 -- of the shared reader or remove branches introduced for other games.
 do $patch$
 declare
-  reader regprocedure := 'lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure;
+  reader regprocedure := pg_catalog.to_regprocedure('lab_ranking_private.game_plays_between(timestamptz,timestamptz)');
   body text;
   definition text;
   source_anchor constant text := $source$
@@ -187,9 +214,25 @@ $source$;
     where m.lo < m.hi group by 1
 $source$;
 begin
-  select prosrc into strict body from pg_catalog.pg_proc where oid=reader and not prosecdef and prolang=(select oid from pg_catalog.pg_language where lanname='sql');
+  select p.prosrc into body from pg_catalog.pg_proc p where p.oid=reader and p.prokind='f' and p.proretset and p.prorettype='pg_catalog.record'::regtype
+    and p.prolang=(select oid from pg_catalog.pg_language where lanname='sql')
+    and p.prosqlbody is null and p.provolatile='s' and p.proparallel='u'
+    and not p.prosecdef and not p.proisstrict and not p.proleakproof and p.pronargdefaults=0
+    and p.proconfig=array['search_path=""']
+    and p.proargnames=array['p_from','p_until','game_slug','play_count']
+    and p.proargmodes='{i,i,t,t}'::pg_catalog."char"[]
+    and p.proallargtypes=array['pg_catalog.timestamptz'::regtype::oid,'pg_catalog.timestamptz'::regtype::oid,'pg_catalog.text'::regtype::oid,'pg_catalog.int8'::regtype::oid];
   definition := pg_catalog.pg_get_functiondef(reader);
-  if to_regclass('private.lab_play_batch_days_v1') is null
+  -- Only the three known period readers after the common batch source was added.
+  if body is null or pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(body,'UTF8')),'hex') not in (
+    '62a801fb35525695cbfaa7bb8045823bb01f2486542644d8d860724b82905214',
+    'a678a48c2c7cd00771fd8a0019d2d940324b8727e98f273e26848ccf364920e9',
+    '1309f4902b322d3272246296172dff04d21ae81b2ada46b1e1b65193cad3dcae'
+  )
+    or pg_catalog.has_function_privilege('anon', reader, 'execute')
+    or pg_catalog.has_function_privilege('authenticated', reader, 'execute')
+    or pg_catalog.has_function_privilege('service_role', reader, 'execute')
+    or to_regclass('private.lab_play_batch_days_v1') is null
     or pg_catalog.strpos(body,'private.lab_play_batch_days_v1')=0
     or pg_catalog.length(body)-pg_catalog.length(pg_catalog.replace(body,source_anchor,''))
       <> pg_catalog.length(source_anchor)

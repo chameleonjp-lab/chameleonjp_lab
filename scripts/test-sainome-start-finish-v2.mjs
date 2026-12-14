@@ -53,8 +53,14 @@ test('actual Sainome legacy procedures and exact v2 receipts coexist',async()=>{
   const j=await read('../docs/chameleonjp-lab/sql/junglegym-start-batch-v1.sql'), g=await read('../docs/chameleonjp-lab/sql/lab-play-start-batch-v1.sql');
   const dateSig='create or replace function lab_ranking_private.game_plays_between';
   await db.exec(j.slice(j.indexOf(dateSig),j.indexOf('notify pgrst')));
-  // This fixture imports lifetime totals, not the common reader installation.
-  const statsStart=g.indexOf('create or replace function public.get_game_play_stats');
+  // Reproduce the real reviewed lifetime predecessor before the guard. This
+  // is still a lifetime-only fixture; don't reinstall its different dated reader.
+  const counted=await read('../docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql');
+  const originalStart=counted.indexOf('create or replace function public.get_game_play_stats');
+  const originalEnd=counted.indexOf('\n$function$;',originalStart);
+  assert.ok(originalStart>=0&&originalEnd>originalStart,'reviewed lifetime predecessor');
+  await db.exec(counted.slice(originalStart,originalEnd+'\n$function$;'.length));
+  const statsStart=g.indexOf('do $lifetime_patch$');
   const statsEnd=g.indexOf('do $period_patch$',statsStart);
   assert.ok(statsStart>=0&&statsEnd>statsStart,'shared lifetime SQL section boundaries');
   const lifetimeSql=g.slice(statsStart,statsEnd);

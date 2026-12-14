@@ -160,39 +160,51 @@ end
 $control$;
 revoke all on function private.set_lab_play_batch_v1(text,boolean) from public, anon, authenticated, service_role;
 
--- These two exact existing readers are extended additively (Lab 1d740d7).
-create or replace function public.get_game_play_stats(p_game_slug text)
-returns table(total_play_count bigint, player_count bigint)
-language sql
-stable
-security definer
-set search_path = ''
-as $function$
-  with game as (
-    select pg_catalog.lower(pg_catalog.btrim(coalesce(p_game_slug, ''))) as slug
-  ), named as (
-    select coalesce(sum(pc.play_count), 0)::bigint as total, count(*)::bigint as players
-    from private.get_game_player_counts_v1(p_game_slug) as pc
-  )
-  select coalesce(
-    (select m.legacy_play_count + (select count(*) from private.lab_counted_starts_v1 s
-                                  where s.game_slug = m.game_slug)
-     from private.lab_counted_start_modes_v1 m where m.game_slug = game.slug),
-    named.total + case game.slug
-      when 'takkeu' then (select count(*) from private.takkeu_guest_plays_v1)
-      when 'iroate' then (select count(*) from private.iroate_guest_plays_v1)
-      when 'ironarabe' then (select count(*) from private.ironarabe_guest_plays_v1)
-      else 0::bigint end)
+-- Extend only a known lifetime reader, keeping either its original receipt
+-- count or the archived accepted_count. Reported baselines are added by the
+-- snapshot, not by this reader. Fingerprints are from the pinned SQL files.
+do $lifetime_patch$
+declare
+  reader regprocedure := pg_catalog.to_regprocedure('public.get_game_play_stats(text)');
+  body text;
+  definition text;
+  anchor constant text := 'else 0::bigint end)';
+  addition constant text := $counts$
     + coalesce((select sum(b.play_count)::bigint from private.lab_play_batch_days_v1 b
-                where b.game_slug = game.slug), 0::bigint),
-    named.players
-  from game cross join named;
-$function$;
+                where b.game_slug = game.slug), 0::bigint)$counts$;
+begin
+  select p.prosrc into body from pg_catalog.pg_proc p where p.oid=reader and p.prokind='f' and p.proretset and p.prorettype='pg_catalog.record'::regtype
+    and p.prolang=(select oid from pg_catalog.pg_language where lanname='sql')
+    and p.prosqlbody is null and p.provolatile='s' and p.proparallel='u'
+    and p.prosecdef and not p.proisstrict and not p.proleakproof and p.pronargdefaults=0
+    and p.proconfig=array['search_path=""']
+    and p.proargnames=array['p_game_slug','total_play_count','player_count']
+    and p.proargmodes='{i,t,t}'::pg_catalog."char"[]
+    and p.proallargtypes=array['pg_catalog.text'::regtype::oid,'pg_catalog.int8'::regtype::oid,'pg_catalog.int8'::regtype::oid];
+  -- lab-counted-starts-v1.sql and lab-counted-totals-v1.sql respectively.
+  if body is null or pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(body,'UTF8')),'hex') not in (
+    '24e9e6b09eab89065f34c38b1ad69d9cbfcdd3bf5dc2a37167ed6d8b5e7c35de',
+    '560bc7a597229cc14e22db6d38409c08465e503dceb3c655fe2aebebb2efd5a2'
+  ) then
+    raise exception 'Reconcile the changed lifetime reader before installing shared batch starts';
+  end if;
+  definition := pg_catalog.pg_get_functiondef(reader);
+  if pg_catalog.length(body)-pg_catalog.length(pg_catalog.replace(body,anchor,'')) <> pg_catalog.length(anchor)
+    or pg_catalog.length(definition)-pg_catalog.length(pg_catalog.replace(definition,anchor,'')) <> pg_catalog.length(anchor) then
+    raise exception 'Reconcile the changed lifetime reader before installing shared batch starts';
+  end if;
+  execute pg_catalog.replace(definition,anchor,anchor || addition);
+  if (select prosrc from pg_catalog.pg_proc where oid=reader)
+    is distinct from pg_catalog.replace(body,anchor,anchor || addition) then
+    raise exception 'Unexpected lifetime reader after adding shared batch starts';
+  end if;
+end;
+$lifetime_patch$;
 
 -- Preserve any previously applied reported-game branches and other dated sources.
 do $period_patch$
 declare
-  reader regprocedure := 'lab_ranking_private.game_plays_between(timestamptz,timestamptz)'::regprocedure;
+  reader regprocedure := pg_catalog.to_regprocedure('lab_ranking_private.game_plays_between(timestamptz,timestamptz)');
   body text;
   definition text;
   insertion constant text := $anchor$
@@ -209,9 +221,25 @@ $anchor$;
       where m.lo < m.hi group by m.slug
     union all$source$;
 begin
-  select prosrc into strict body from pg_catalog.pg_proc where oid=reader and not prosecdef;
+  select p.prosrc into body from pg_catalog.pg_proc p where p.oid=reader and p.prokind='f' and p.proretset and p.prorettype='pg_catalog.record'::regtype
+    and p.prolang=(select oid from pg_catalog.pg_language where lanname='sql')
+    and p.prosqlbody is null and p.provolatile='s' and p.proparallel='u'
+    and not p.prosecdef and not p.proisstrict and not p.proleakproof and p.pronargdefaults=0
+    and p.proconfig=array['search_path=""']
+    and p.proargnames=array['p_from','p_until','game_slug','play_count']
+    and p.proargmodes='{i,i,t,t}'::pg_catalog."char"[]
+    and p.proallargtypes=array['pg_catalog.timestamptz'::regtype::oid,'pg_catalog.timestamptz'::regtype::oid,'pg_catalog.text'::regtype::oid,'pg_catalog.int8'::regtype::oid];
   definition := pg_catalog.pg_get_functiondef(reader);
-  if pg_catalog.strpos(body,'private.lab_play_batch_days_v1')<>0
+  -- 20261130 reader, then its Rotation-only and Rotation+Liquid report variants.
+  if body is null or pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(body,'UTF8')),'hex') not in (
+    '1d8372a54a426b7edd50112b2c7f653588c8b2157b438a1fbcf9e17d21cb8ed3',
+    '4bcbe79dc8a9f47850ed72dfd26612156468d5f30ce7c6ccbe3dd02d67cdff02',
+    'f782896f1cf2a46cc4137f4bf80161c3d3be1f1f7f935f4570422c61d21d4170'
+  )
+    or pg_catalog.has_function_privilege('anon', reader, 'execute')
+    or pg_catalog.has_function_privilege('authenticated', reader, 'execute')
+    or pg_catalog.has_function_privilege('service_role', reader, 'execute')
+    or pg_catalog.strpos(body,'private.lab_play_batch_days_v1')<>0
     or pg_catalog.length(body)-pg_catalog.length(pg_catalog.replace(body,insertion,''))
       <> pg_catalog.length(insertion)
     or pg_catalog.length(definition)-pg_catalog.length(pg_catalog.replace(definition,insertion,''))
