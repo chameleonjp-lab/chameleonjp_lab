@@ -400,13 +400,18 @@ function storedIdentityMatches(play) {
   return matching.length > 0 && matching.every(row => row.slug === play.slug && row.time === play.time &&
     (row.mode??'default') === (play.mode??'default'));
 }
+function legacyListInSourceOrder(slug, journalOwned, defaultOnly) {
+  // Keep the selected route and the old inspection order for equal times.
+  return [...legacy.values()].filter(play=>play.slug===slug&&journalLegacy.has(play.id)===journalOwned&&
+    (!defaultOnly||(play.mode??'default')==='default')).sort((a,b)=>a.time-b.time);
+}
 function matchingStarts(first, now) {
   if(first.slug===PORCH_PIRATE&&(first.mode??'default')!=='default')return [first];
   if (first.slug !== ROTATION_REVERSI &&
       (!optionalListModes.has(first.slug) || now < listUnavailableUntil)) return [first];
   if (journalLegacy.has(first.id) || !storedIdentityMatches(first)) return [first];
   const group = [first], ids = new Set([first.id.toLowerCase()]);
-  for (const play of legacy.values()) {
+  for (const play of legacyListInSourceOrder(first.slug, false, first.slug===PORCH_PIRATE)) {
     if (group.length === 16) break;
     if (play.slug !== first.slug || (first.slug===PORCH_PIRATE&&(play.mode??'default')!=='default') || ids.has(play.id.toLowerCase()) || journalLegacy.has(play.id) || disputedStarts.has(play.id) || deferredPrimary.has(play.id) || deferredLocalPair.has(play.id) ||
         play.retryNotBefore > now || !storedIdentityMatches(play)) continue;
@@ -441,7 +446,7 @@ function rotationJournalList(first,now) {
     now >= play.time+minute && !(play.retryNotBefore>now);
   if (!eligible(first)) return null;
   const list=[first], seen=new Set([first.id.toLowerCase()]);
-  for (const play of legacy.values()) {
+  for (const play of legacyListInSourceOrder(first.slug, true, true)) {
     if(list.length===16)break;
     if(seen.has(play.id.toLowerCase())||!eligible(play))continue;
     seen.add(play.id.toLowerCase());list.push(play);

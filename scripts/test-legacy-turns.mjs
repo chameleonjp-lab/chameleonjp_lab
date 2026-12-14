@@ -206,3 +206,160 @@ for(const interrupted of [false,true])test('journal single and list survive '+(i
     assert.equal(rows.get(id(1)).time,origin-3);
   }
 });
+
+for (const useJournal of [false,true]) {
+  const game=useJournal?'rotation_reversi':'liquid_reversi';
+  async function fixture(decide,{withLocalStorage=false}={}) {
+    if (!useJournal) {
+      const c=client(decide);
+      return {...c,raw(n,time){c.disk.set(shadow+id(n),JSON.stringify({id:id(n),slug:game,time}));}};
+    }
+    const rows=new Map(),calls=[],disk=new Map(),blockedHandoff=new Set();
+    const journal=(await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8')).replace(/^export /gm,'');
+    const request=result=>{
+      const req={result};queueMicrotask(()=>req.onsuccess());return req;
+    };
+    const store={
+      get:k=>request(structuredClone(rows.get(k))),
+      getAll:()=>request(structuredClone([...rows.values()])),
+      put:r=>request(rows.set(r.id,structuredClone(r))),
+      delete:k=>request(rows.delete(k)),
+    };
+    const indexedDB={open:()=>request({transaction(){
+      const tx={objectStore:()=>store};setImmediate(()=>tx.oncomplete());return tx;
+    }})};
+    let now=origin;
+    function add(slug,n,time=origin,mode='default',batch=false) {
+      rows.set(id(n),{id:id(n),slug,time,batch,mode});
+    }
+    const addLocal=(slug,n,time,mode='default')=>disk.set(shadow+id(n),JSON.stringify({id:id(n),slug,time,mode}));
+    const localRow=n=>JSON.parse(disk.get(shadow+id(n))??'null');
+    const localStorage={get length(){return disk.size},key:i=>[...disk.keys()][i],
+      getItem:k=>disk.get(k)??null,removeItem:k=>disk.delete(k),
+      setItem(k,v){if(blockedHandoff.has(k))throw Error('local copy unavailable for this ID');disk.set(k,v);}};
+    async function boot(delta) {
+      now=origin+delta;
+      const tab={indexedDB,...(withLocalStorage?{localStorage}:{}),navigator:{onLine:false},AbortSignal,crypto:{randomUUID:()=>id(9000)},
+        location:{origin:'https://chameleonjp.com'},Date:class extends Date{static now(){return now}},
+        Math:Object.assign(Object.create(Math),{random:()=>0}),setTimeout(){},clearTimeout(){},
+        fetch:async(_url,options)=>{
+          const body=JSON.parse(options.body);
+          calls.push({at:now,slug:body.p_game_slug,ids:body.p_play_ids??[body.p_play_id],isList:Array.isArray(body.p_play_ids)});
+          return {ok:true,json:async()=>decide(calls.at(-1),calls.length)};
+        }};
+      tab.journal=runInNewContext(journal+';({readFallbackState,readLegacyRetry,removeFallback,reserveLegacyRetry,finishLegacyRetry,LEGACY_ITEM_BACKOFF,reserveRotationLegacyList,finishRotationLegacyList,promoteRotationLegacyRow})',tab);
+      runInNewContext(source.replace(/import\('\.\/play-start-backup\.mjs[^)]*\)/g,'Promise.resolve(journal)'),tab);
+      await tab.recoverFallback();
+      return tab;
+    }
+    async function slot(delta,closing=false) {
+      const tab=await boot(delta);tab.navigator.onLine=true;
+      const before=calls.length;
+      await Promise.all([tab.drainLegacy(closing),tab.drainLegacy(closing)]);
+      await runInNewContext('fallbackWrites',tab);
+      assert.ok(calls.length-before<=1,'two wakes share a dispatch slot');
+    }
+    async function claim(n,from,due) {
+      const tab=await boot(from);
+      return tab.journal.reserveRotationLegacyList([rows.get(id(n))],origin+from,origin+due);
+    }
+    return {calls,add,slot,claim,addLocal,localRow,row:n=>rows.get(id(n))??null,raw:(n,time)=>add(game,n,time),
+      preventPromotion:n=>blockedHandoff.add(shadow+id(n)),allowPromotion:n=>blockedHandoff.delete(shadow+id(n))};
+  }
+  test(game+': late starts fill each 16-entry list in original time order across partial receipt and reopen',async()=>{
+    const c=await fixture((p,n)=>p.slug==='other'||(!useJournal&&p.ids.length===1)?true:n===1?[id(1),id(3)]:p.ids);
+    const sequence=Array.from({length:19},(_,k)=>k+1);
+    for(const n of [...sequence].reverse())c.add(game,n,origin-20+n);
+    c.add('other',20,origin);
+    c.reopen?.();
+    await c.slot(minute);
+    assert.deepEqual(c.calls[0].ids,sequence.slice(0,16).map(id));
+    assert.equal(c.row(1),null);assert.equal(c.row(3),null);
+    for(const n of sequence.filter(n=>n!==1&&n!==3))assert.equal(c.row(n).time,origin-20+n);
+    c.reopen?.();await c.slot(2*minute-1,true);
+    assert.equal(c.calls.length,1);await c.slot(2*minute);assert.equal(c.row(20),null);
+    c.reopen?.();await c.slot(3*minute);
+    assert.deepEqual(c.calls.map(p=>p.slug),[game,'other',game]);
+    const pending=sequence.filter(n=>n!==1&&n!==3);
+    assert.deepEqual(c.calls[2].ids,pending.slice(0,16).map(id));
+    assert.equal(c.row(19).time,origin-1);
+    c.reopen?.();await c.slot(4*minute);
+    assert.deepEqual(c.calls[3].ids,[id(19)]);
+    c.reopen?.();await c.slot(5*minute,true);assert.equal(c.calls.length,4);
+  });
+  test(game+': same-time IDs keep the old storage order without sending malformed time rows',async()=>{
+    for(const order of [[32,31],[31,32]]){
+      const c=await fixture(p=>p.ids);
+      for(const n of order)c.add(game,n,origin-10);
+      c.raw(40,-1);c.raw(41,'1');c.raw(42,null);
+      c.reopen?.();await c.slot(minute);
+      assert.deepEqual(c.calls.map(p=>p.ids),[order.map(id)]);
+      assert.deepEqual([c.row(40)?.time,c.row(41)?.time,c.row(42)?.time],[-1,'1',null]);
+    }
+  });
+  if(useJournal) {
+    test('equal-time journal ID cannot steal or enter the first retained LocalStorage list',async()=>{
+      const c=await fixture(p=>p.ids,{withLocalStorage:true});
+      const time=origin-25;
+      c.addLocal(game,208,time);c.addLocal(game,211,time);
+      c.add(game,202,time);c.preventPromotion(202);
+      c.add(game,201,time,'default',true);
+      await c.slot(minute);
+      assert.deepEqual(c.calls.map(p=>p.ids),[[id(208),id(211)]]);
+      assert.equal(c.localRow(208),null);assert.equal(c.localRow(211),null);
+      assert.equal(c.row(202).time,time);assert.equal(c.localRow(202),null);
+      assert.equal(c.row(201).batch,true);
+      await c.slot(2*minute-1,true);assert.equal(c.calls.length,1);
+      c.allowPromotion(202);await c.slot(2*minute);
+      assert.deepEqual(c.calls.map(p=>p.ids),[[id(208),id(211)],[id(202)]]);
+      assert.equal(c.row(202),null);assert.equal(c.localRow(202),null);
+      assert.equal(c.row(201).time,time);
+    });
+    test('active journal lease blocks LocalStorage promotion and dispatch until its exact deadline',async()=>{
+      const c=await fixture(p=>p.ids,{withLocalStorage:true});
+      const time=origin-25;
+      c.addLocal(game,208,time);c.addLocal(game,211,time);
+      c.add(game,202,time);c.preventPromotion(202);
+      const lease=(await c.claim(202,minute,2*minute)).claim;
+      assert.deepEqual(Array.from(lease.rows,r=>r.id),[id(202)]);
+      c.allowPromotion(202);
+      await c.slot(2*minute-1,true);
+      assert.equal(c.calls.length,0);
+      assert.equal(c.localRow(202),null);assert.equal(c.row(202).time,time);
+      assert.equal(c.localRow(208).time,time);assert.equal(c.localRow(211).time,time);
+      await c.slot(2*minute);
+      assert.deepEqual(c.calls.map(p=>p.ids),[[id(208),id(211),id(202)]]);
+      assert.equal(c.localRow(202),null);assert.equal(c.row(202),null);
+    });
+    test('older journal-owned list wins without taking later LocalStorage or unripe journal rows',async()=>{
+      const c=await fixture(p=>p.ids,{withLocalStorage:true});
+      const time=origin-25;
+      c.add(game,225,time);c.add(game,217,time+1);c.preventPromotion(225);c.preventPromotion(217);
+      c.addLocal(game,214,time+5);
+      c.add(game,219,origin+1);c.preventPromotion(219);
+      await c.slot(minute);
+      assert.deepEqual(c.calls.map(p=>p.ids),[[id(225),id(217)]]);
+      assert.equal(c.row(225),null);assert.equal(c.row(217),null);
+      assert.equal(c.localRow(214).time,time+5);assert.equal(c.row(219).time,origin+1);
+    });
+    test('Porch Pirate still selects first mode before assembling only default-mode lists',async()=>{
+      const slug='porch_pirate', c=await fixture(p=>p.isList?p.ids:true,{withLocalStorage:true});
+      const time=origin-25;
+      c.addLocal(slug,250,time,'night');
+      c.addLocal(slug,249,time);c.addLocal(slug,248,time+1);
+      c.addLocal(slug,246,time+2,'night');
+      await c.slot(minute);await c.slot(2*minute);await c.slot(3*minute);
+      assert.deepEqual(c.calls.map(({ids,isList})=>[ids,isList]),[
+        [[id(250)],false],[[id(249),id(248)],true],[[id(246)],false],
+      ]);
+    });
+  }
+}
+
+test('equal times across games do not change which game gets the first turn',async()=>{
+  const c=client(p=>p.slug==='liquid_reversi'?p.ids:true);
+  c.add('other',80,origin-10);
+  c.add('liquid_reversi',32,origin-10);c.add('liquid_reversi',31,origin-10);
+  c.reopen();await c.slot(minute);c.reopen();await c.slot(2*minute);
+  assert.deepEqual(c.calls.map(p=>[p.slug,p.ids]),[['other',[id(80)]],['liquid_reversi',[id(32),id(31)]]]);
+});
