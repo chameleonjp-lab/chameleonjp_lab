@@ -26,13 +26,14 @@ export async function saveFallback(r){
 }
 export const LEGACY_ITEM_BACKOFF = 1;
 const throttleId='legacy-retry';
+const turnId='legacy-turn-v2';
 const batchUsedId='batch-used';
 export async function readFallbackState(){
  return mutate('readonly',async s=>{
   const all=await ask(s.getAll());
   return {
    batchUsed:all.some(r=>r.id===batchUsedId&&r.used===true),
-   rows:all.filter(r=>r.id!==throttleId&&r.id!==batchUsedId),
+   rows:all.filter(r=>r.id!==throttleId&&r.id!==batchUsedId&&r.id!==turnId),
   };
  });
 }
@@ -42,7 +43,15 @@ export async function markBatchUsed(){
   if(!(await ask(s.get(batchUsedId)))?.used) await ask(s.put({id:batchUsedId,used:true}));
  });
 }
-export async function readLegacyRetry(){return mutate('readonly',s=>ask(s.get(throttleId)));}
+export async function readLegacyRetry(){
+ const retry=await mutate('readonly',s=>ask(s.get(throttleId)));
+ if(!retry)return retry; // An advisory hint cannot recreate missing retry state.
+ try{
+  const separate=await mutate('readonly',s=>ask(s.get(turnId)));
+  const picked=turnFields(retry,Date.now(),separate?.turn);
+  return picked.turn&&(picked.turn.at!==retry.turn?.at||picked.turn.slug!==retry.turn?.slug)?{...retry,...picked}:retry;
+ }catch{return retry;}
+}
 // A reservation replaces the throttle row. Carry the last confirmed turn
 // through crashes, and reject stale or malformed hints from another tab.
 function turnFields(previous,now,candidate){
@@ -51,6 +60,20 @@ function turnFields(previous,now,candidate){
  const old=previous?.turn;
  const chosen=valid(old)&&(!valid(candidate)||old.at>=candidate.at)?old:candidate;
  return valid(chosen)?{turn:{at:chosen.at,slug:chosen.slug}}:{};
+}
+// Old modules can replace legacy-retry, but do not use this non-receipt key.
+// Update only after an owned settlement committed. Hint I/O must not affect it.
+async function rememberLegacyTurn(turn,now){
+ const value=turnFields(null,now,turn).turn;
+ if(!value)return;
+ try{
+  await mutate('readwrite',async s=>{
+   const saved=await ask(s.get(turnId));
+   const existing=turnFields(null,Math.max(now,Date.now()),saved?.turn).turn;
+   if(existing?.at>=value.at)return;
+   await ask(s.put({id:turnId,turn:value}));
+  });
+ }catch{} // Best effort: the scope is order, not receipt ownership or retry eligibility.
 }
 // Claim only a receipt still in the journal, in the same write transaction.
 export async function reserveLegacyRetry(row, now, due){
@@ -65,7 +88,7 @@ export async function reserveLegacyRetry(row, now, due){
  });
 }
 export async function finishLegacyRetry(claim,due,attempts,parked,turn){
- return mutate('readwrite',async s=>{
+ const result=await mutate('readwrite',async s=>{
   const value=await ask(s.get(throttleId));
   if(value?.startedAt!==claim.startedAt||value?.due!==claim.due||value.owner)return false;
   if(parked){
@@ -77,6 +100,8 @@ export async function finishLegacyRetry(claim,due,attempts,parked,turn){
   await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts,...turnFields(value,value.startedAt,turn)}));
   return true;
  });
+ if(result)void rememberLegacyTurn(turn,claim.startedAt);
+ return result;
 }
 export async function removeFallback(r){
  return mutate('readwrite',async s=>{
@@ -125,7 +150,7 @@ export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=
  if(!Number.isSafeInteger(due)||due<claim.due||!Number.isSafeInteger(attempts)||attempts<0||attempts>8)
   throw new Error('Invalid Rotation settlement');
  const accepted=new Set(ack), pauses=new Map(parked.map(p=>[p.id,p]));
- return mutate('readwrite',async s=>{
+ const result=await mutate('readwrite',async s=>{
   const value=await ask(s.get(throttleId));
   if(!claim.owner||value?.owner!==claim.owner||value?.due!==claim.due||value?.startedAt!==claim.startedAt)
    return {owned:false,removed:[]};
@@ -152,6 +177,8 @@ export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=
   await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts:persistedAttempts,...turnFields(value,value.startedAt,turn)}));
   return {owned:true,removed,attempts:persistedAttempts};
  });
+ if(result.owned)void rememberLegacyTurn(turn,claim.startedAt);
+ return result;
 }
 
 // Promotion and reservation share the same transaction ordering. A tab

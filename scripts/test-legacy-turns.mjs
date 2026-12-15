@@ -363,3 +363,98 @@ test('equal times across games do not change which game gets the first turn',asy
   c.reopen();await c.slot(minute);c.reopen();await c.slot(2*minute);
   assert.deepEqual(c.calls.map(p=>[p.slug,p.ids]),[['other',[id(80)]],['liquid_reversi',[id(32),id(31)]]]);
 });
+
+
+// Private regression candidate: prove a previous bundle cannot erase new order metadata.
+test('IDB advisory turn survives a legacy writer without changing retry authority',async()=>{
+  const journalSource=(await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8')).replace(/^export /gm,'');
+  const key='legacy-turn-v2', lease='legacy-retry', epoch=Date.parse('2027-01-01T00:00:00+09:00');
+  const first={id:id(901),slug:'first_game',mode:'default',batch:false,time:epoch-120000};
+  const next={id:id(902),slug:'second_game',mode:'default',batch:false,time:epoch-110000};
+  const saved=new Map([[first.id,first],[next.id,next]]);
+  let now=epoch, failSideGet=false, failSidePut=false, failPrimary=false, abortCount=0;
+  const req=(action,fail=false)=>{
+    const r={};
+    queueMicrotask(()=>{
+      if(fail){r.error=Error('simulated IDB request fault');r.onerror?.();return;}
+      r.result=action();r.onsuccess?.();
+    });
+    return r;
+  };
+  const store={
+    get:k=>req(()=>structuredClone(saved.get(k)),(k===key&&failSideGet)||(k===lease&&failPrimary)),
+    getAll:()=>req(()=>structuredClone([...saved.values()])),
+    put:r=>req(()=>saved.set(r.id,structuredClone(r)),r.id===key&&failSidePut),
+    delete:k=>req(()=>saved.delete(k))
+  };
+  const indexedDB={open:(name,version)=>{
+    assert.equal(name,'chameleonjp-lab-play-start-fallback-v1');assert.equal(version,1);
+    return req(()=>({transaction(){
+      let cancelled=false;
+      const tx={objectStore:()=>store,abort(){cancelled=true;abortCount++;queueMicrotask(()=>tx.onabort?.());}};
+      setImmediate(()=>{if(!cancelled)tx.oncomplete?.();});
+      return tx;
+    }}));
+  }};
+  const j=runInNewContext(journalSource+';({readFallbackState,readLegacyRetry,reserveLegacyRetry,finishLegacyRetry,reserveRotationLegacyList,finishRotationLegacyList})',
+    {indexedDB,crypto:{randomUUID:()=>id(998)},Date:class extends Date{static now(){return now;}}});
+  const idle=async()=>{for(let i=0;i<3;i++)await new Promise(setImmediate);};
+  const aa={at:epoch,slug:first.slug};
+  const one=(await j.reserveLegacyRetry(first,now,now+minute)).claim;
+  assert.equal((await j.readLegacyRetry()).turn,undefined,'an entirely fresh store stays FIFO');
+  assert.equal(await j.finishLegacyRetry(one,now+minute,0,undefined,aa),true);await idle();
+  assert.deepEqual(saved.get(key),{id:key,turn:aa});
+  assert.deepEqual(Array.from((await j.readFallbackState()).rows.map(r=>r.id)),[first.id,next.id]);
+
+  now+=minute;
+  // Archival v1 writer replaces the lease with exactly these fields, omitting turn.
+  const oldLease={id:lease,startedAt:now,due:now+minute,attempts:3};
+  saved.set(lease,oldLease);
+  assert.deepEqual(structuredClone((await j.readLegacyRetry()).turn),aa);
+  saved.set(lease,{...oldLease,turn:{at:aa.at,slug:'invalid slug'}});
+  assert.deepEqual(structuredClone((await j.readLegacyRetry()).turn),aa,'invalid inline hint cannot mask a valid separate hint at the same time');
+  saved.set(lease,oldLease);
+  const blocked=(await j.reserveLegacyRetry(next,now,now+minute)).retry;
+  assert.deepEqual(blocked,oldLease,'a sidecar is never used to bypass an active lease');
+  assert.equal(await j.finishLegacyRetry(one,now+minute,0,undefined,aa),false);
+  assert.deepEqual(saved.get(key).turn,aa,'a stale settlement cannot change the hint');
+
+  failSideGet=true;
+  assert.deepEqual(await j.readLegacyRetry(),oldLease,'optional read failure leaves the original lease');
+  failSideGet=false;
+  failPrimary=true;
+  await assert.rejects(j.readLegacyRetry(),'a mandatory read failure is not masked by a hint');
+  failPrimary=false;
+  now+=minute;
+  const two=(await j.reserveLegacyRetry(next,now,now+minute)).claim;
+  const bb={at:now,slug:next.slug};
+  failSidePut=true;
+  assert.equal(await j.finishLegacyRetry(two,now+minute,0,undefined,bb),true);
+  await idle();
+  assert.ok(abortCount>=3);
+  assert.deepEqual(saved.get(key).turn,aa);
+  assert.deepEqual(structuredClone((await j.readLegacyRetry()).turn),bb,'newer authoritative turn wins over an older hint');
+  assert.equal(saved.get(lease).due,now+minute);
+  assert.deepEqual(saved.get(first.id),first);assert.deepEqual(saved.get(next.id),next);
+
+  saved.delete(lease);
+  assert.equal(await j.readLegacyRetry(),undefined,'orphaned advisory metadata never recreates a lease');
+  failSidePut=false;
+  const three=(await j.reserveLegacyRetry(next,now,now+minute)).claim;
+  saved.set(key,{id:key,turn:{at:now+1,slug:'future_hint'}});
+  assert.equal((await j.readLegacyRetry()).turn,undefined,'a future hint is ignored');
+  assert.equal(await j.finishLegacyRetry(three,now+minute,0,undefined,bb),true);await idle();
+  assert.deepEqual(saved.get(key).turn,bb);
+  now+=minute;
+  const r1={...first,id:id(903),slug:'rotation_reversi'};
+  const r2={...next,id:id(904),slug:'rotation_reversi'};
+  saved.set(r1.id,r1);saved.set(r2.id,r2);
+  const list=(await j.reserveRotationLegacyList([r1,r2],now,now+minute)).claim;
+  const cc={at:now,slug:r1.slug};
+  const wrong=await j.finishRotationLegacyList({...list,owner:id(999)},now+minute,0,[r1.id],[],cc);
+  assert.equal(wrong.owned,false);assert.equal(saved.has(r1.id),true);
+  const ok=await j.finishRotationLegacyList(list,now+minute,0,[r2.id],[],cc);
+  assert.equal(ok.owned,true);assert.deepEqual(Array.from(ok.removed),[r2.id]);await idle();
+  assert.equal(saved.has(r2.id),false);assert.deepEqual(saved.get(r1.id),r1);
+  assert.deepEqual(saved.get(key).turn,cc);
+});
