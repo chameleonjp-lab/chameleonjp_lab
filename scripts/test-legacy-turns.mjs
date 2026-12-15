@@ -458,3 +458,132 @@ test('IDB advisory turn survives a legacy writer without changing retry authorit
   assert.equal(saved.has(r2.id),false);assert.deepEqual(saved.get(r1.id),r1);
   assert.deepEqual(saved.get(key).turn,cc);
 });
+
+function queuedJournal(source, initial, epoch) {
+  let saved=new Map(initial.map(row=>[row.id,structuredClone(row)]));
+  let tail=Promise.resolve(), hold, failDelete=false;
+  const turnKey='legacy-turn-v2', retryKey='legacy-retry';
+  const mutate=(_mode, work)=>{
+    const op=tail.then(async()=>{
+      const draft=structuredClone(saved);
+      const value=await work({
+        get:key=>structuredClone(draft.get(key)),
+        async getAll() {
+          const values=structuredClone([...draft.values()]);
+          if(hold){const gate=hold;hold=undefined;gate.entered=true;await gate.released;}
+          return values;
+        },
+        add:row=>draft.set(row.id,structuredClone(row)),
+        put:row=>draft.set(row.id,structuredClone(row)),
+        delete:key=>{
+          if(key===turnKey&&failDelete)throw Error('advisory-only write failure');
+          draft.delete(key);
+        }
+      });
+      saved=draft;return value;
+    });
+    tail=op.catch(()=>{});
+    return op;
+  };
+  let next=700;
+  const journal=runInNewContext(source.slice(source.indexOf('const matches='))+
+    ';({saveFallback,readLegacyRetry,removeFallback,finishLegacyRetry,reserveLegacyRetry,reserveRotationLegacyList,finishRotationLegacyList,promoteRotationLegacyRow})',
+    {ask:async value=>value,mutate,Date:class extends Date{static now(){return epoch+10*minute;}},crypto:{randomUUID:()=>id(next++)}});
+  return {
+    journal, retryKey, turnKey, get:key=>structuredClone(saved.get(key)),
+    keys:()=>[...saved.keys()], wait:async()=>{await new Promise(setImmediate);await tail;},
+    injectLegacy:async row=>mutate('readwrite', s=>s.put(row)),
+    failHintDelete:(yes)=>{failDelete=yes;},
+    holdSnapshot() {
+      let release;const released=new Promise(r=>{release=r;});
+      const gate={released,release,entered:false};hold=gate;return gate;
+    }
+  };
+}
+const cleanupInput=async()=>{
+  const body=(await readFile(new URL('../play-start-backup.mjs',import.meta.url),'utf8')).replace(/^export /gm,'');
+  const t=Date.parse('2027-01-01T00:00:00+09:00');
+  const row=(n,slug='rotation_reversi',extra={})=>({id:id(n),slug,time:t-2*minute+n,mode:'default',batch:false,...extra});
+  return {body,t,row};
+};
+test('an IDB close with only Rotation left does not create a second housekeeping key',async()=>{
+  const {body,t,row}=await cleanupInput();
+  const [a,b,c]=[row(701),row(702),row(703)];
+  const q=queuedJournal(body,[a,b,c],t), j=q.journal;
+  const {claim}=await j.reserveRotationLegacyList([a,b],t,t+minute);
+  const done=await j.finishRotationLegacyList(claim,t+minute,0,[a.id,b.id],[],{at:t,slug:a.slug});
+  assert.equal(done.owned,true);assert.deepEqual(Array.from(done.removed),[a.id,b.id]);await q.wait();
+  assert.deepEqual(q.keys(),[c.id,q.retryKey]);
+  assert.deepEqual(q.get(c.id),c);assert.equal(q.get(q.retryKey).due,t+minute);
+});
+test('last exact legacy deletion retires only turn metadata; rejected or replacement rows still protect the queue',async()=>{
+  const {body,t,row}=await cleanupInput();
+  const a=row(711,'a_older'),b=row(712,'z_sibling'),batch=row(713,'batch_only',{batch:true});
+  const marker={id:'batch-used',used:true}, malformed={id:'not-a-receipt',batch:false};
+  const q=queuedJournal(body,[a,b,batch,marker,malformed],t),j=q.journal;
+  const claim=(await j.reserveLegacyRetry(a,t,t+minute)).claim;
+  assert.equal(await j.finishLegacyRetry(claim,t+minute,0,undefined,{at:t,slug:a.slug}),true);await q.wait();
+  assert.deepEqual(q.get(q.turnKey)?.turn,{at:t,slug:a.slug});
+  await q.injectLegacy({id:q.retryKey,startedAt:t,due:t+600_000,attempts:1});
+  assert.deepEqual(structuredClone((await j.readLegacyRetry()).turn),{at:t,slug:a.slug});
+  const blocked=await j.reserveLegacyRetry(b,t+599_999,t+659_999);
+  assert.equal(blocked.retry.due,t+600_000);
+  const actual=(await j.reserveLegacyRetry(b,t+600_000,t+660_000)).claim;
+  const replacement={...b,time:b.time+1};await q.injectLegacy(replacement);
+  assert.equal(await j.finishLegacyRetry(claim,t+minute,0,undefined,{at:t,slug:'wrong'}),false);
+  await j.removeFallback(b);await q.wait();
+  assert.deepEqual(q.get(b.id),replacement);
+  const removed=await j.removeFallback(a);assert.equal(removed,undefined);await q.wait();
+  assert.ok(q.get(q.turnKey),'one exact legacy record still needs its persisted history');
+  q.failHintDelete(true);
+  await j.removeFallback(replacement);await q.wait();
+  assert.equal(q.get(b.id),undefined,'optional deletion failure cannot restore or stall the receipt');
+  assert.ok(q.get(q.turnKey));assert.equal(q.get(q.retryKey).due,actual.due);
+  q.failHintDelete(false);
+  const other=row(714,'other');
+  await j.saveFallback(other);await j.removeFallback(other);await q.wait();
+  assert.equal(q.get(q.turnKey),undefined);
+  assert.deepEqual(q.get(batch.id),batch);assert.deepEqual(q.get(marker.id),marker);
+  assert.deepEqual(q.get(malformed.id),malformed);
+  assert.equal(q.get(q.retryKey).due,t+660_000);
+});
+test('advisory cleanup observes write ordering without erasing a concurrent receipt or another lease',async()=>{
+  const {body,t,row}=await cleanupInput();
+  const a=row(721,'a_older'),b=row(722,'other'),incoming=row(723,'later');
+  const state={id:'legacy-retry',startedAt:t+minute,due:t+2*minute,attempts:2,owner:id(999)};
+  const hint={id:'legacy-turn-v2',turn:{at:t,slug:'a_older'}};
+  const q=queuedJournal(body,[a,state,hint],t),j=q.journal;
+  const rm=j.removeFallback(a), added=j.saveFallback(b);await Promise.all([rm,added]);await q.wait();
+  assert.deepEqual(q.get(b.id),b);
+  assert.deepEqual(q.get(q.turnKey),hint,'addition committed before the cleanup sees a live queue');
+  assert.deepEqual(q.get(q.retryKey),state);
+  const gate=q.holdSnapshot();
+  await j.removeFallback(b);
+  await new Promise(setImmediate);
+  assert.equal(gate.entered,true,'cleanup must read the roster inside the same write transaction');
+  const push=j.saveFallback(incoming);gate.release();await push;await q.wait();
+  assert.deepEqual(q.get(incoming.id),incoming,'a new receipt that follows the empty transaction survives');
+  assert.deepEqual(q.get(q.retryKey),state,'the last receipt does not authorize deleting another owner’s lease');
+  assert.equal(q.get(q.turnKey),undefined);
+});
+test('bulk ACK and promotion of the last legacy rows clear only idle hints',async()=>{
+  const {body,t,row}=await cleanupInput();
+  const a=row(731),b=row(732),hint={id:'legacy-turn-v2',turn:{at:t-1,slug:'other'}};
+  const q=queuedJournal(body,[a,b,hint],t),j=q.journal;
+  const {claim}=await j.reserveRotationLegacyList([a,b],t,t+minute);
+  const stale=await j.finishRotationLegacyList({...claim,owner:id(998)},t+minute,0,[a.id,b.id],[],{at:t,slug:a.slug});
+  assert.equal(stale.owned,false);await q.wait();
+  assert.deepEqual(q.get(q.turnKey),hint);assert.deepEqual(q.get(a.id),a);
+  const done=await j.finishRotationLegacyList(claim,t+minute,0,[a.id,b.id],[],{at:t,slug:a.slug});
+  assert.equal(done.owned,true);assert.deepEqual(Array.from(done.removed),[a.id,b.id]);await q.wait();
+  assert.deepEqual(q.keys(),[q.retryKey]);assert.equal(q.get(q.retryKey).due,t+minute);
+
+  const lease={id:q.retryKey,due:t+minute,startedAt:t,attempts:0,owner:id(996),expected:[a]};
+  const p=queuedJournal(body,[a,hint,lease],t);let calls=0;
+  assert.equal(await p.journal.promoteRotationLegacyRow(a,t+minute-1,()=>{calls++;return true;}),'leased');
+  assert.equal(calls,0);assert.deepEqual(p.get(p.turnKey),hint);
+  assert.equal(await p.journal.promoteRotationLegacyRow(a,t+minute,()=>false),'retained');await p.wait();
+  assert.deepEqual(p.get(a.id),a);assert.deepEqual(p.get(p.turnKey),hint);
+  assert.equal(await p.journal.promoteRotationLegacyRow(a,t+minute,(copy)=>{assert.deepEqual(copy,a);return true;}),'promoted');await p.wait();
+  assert.deepEqual(p.keys(),[p.retryKey]);assert.deepEqual(p.get(p.retryKey),lease);
+});

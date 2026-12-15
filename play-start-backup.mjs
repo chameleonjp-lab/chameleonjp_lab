@@ -27,6 +27,7 @@ export async function saveFallback(r){
 export const LEGACY_ITEM_BACKOFF = 1;
 const throttleId='legacy-retry';
 const turnId='legacy-turn-v2';
+const legacySegment=/^[a-z0-9][a-z0-9_-]{0,79}$/;
 const batchUsedId='batch-used';
 export async function readFallbackState(){
  return mutate('readonly',async s=>{
@@ -56,24 +57,36 @@ export async function readLegacyRetry(){
 // through crashes, and reject stale or malformed hints from another tab.
 function turnFields(previous,now,candidate){
  const valid=t=>Number.isSafeInteger(t?.at)&&t.at>=0&&t.at<=now&&
-  typeof t.slug==='string'&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(t.slug);
+  typeof t.slug==='string'&&legacySegment.test(t.slug);
  const old=previous?.turn;
  const chosen=valid(old)&&(!valid(candidate)||old.at>=candidate.at)?old:candidate;
  return valid(chosen)?{turn:{at:chosen.at,slug:chosen.slug}}:{};
 }
 // Old modules can replace legacy-retry, but do not use this non-receipt key.
-// Update only after an owned settlement committed. Hint I/O must not affect it.
-async function rememberLegacyTurn(turn,now){
+// Only a committed journal mutation may trigger this advisory write. Check
+// the live queue inside the same write transaction as any hint deletion/put.
+async function maintainLegacyTurn(turn,now=Date.now()){
  const value=turnFields(null,now,turn).turn;
- if(!value)return;
  try{
   await mutate('readwrite',async s=>{
    const saved=await ask(s.get(turnId));
+   if(!saved&&!value)return;
+   const pending=(await ask(s.getAll())).filter(row=>row?.batch===false&&
+    typeof row.id==='string'&&rotationUuid.test(row.id)&&
+    typeof row.slug==='string'&&legacySegment.test(row.slug)&&
+    typeof row.mode==='string'&&legacySegment.test(row.mode)&&
+    Number.isSafeInteger(row.time)&&row.time>=0);
+   if(!pending.length){
+    if(saved)await ask(s.delete(turnId));
+    return;
+   }
+   // A queue with no other game does not need a new round-robin hint.
+   if(!value||!pending.some(row=>row.slug!==value.slug))return;
    const existing=turnFields(null,Math.max(now,Date.now()),saved?.turn).turn;
    if(existing?.at>=value.at)return;
    await ask(s.put({id:turnId,turn:value}));
   });
- }catch{} // Best effort: the scope is order, not receipt ownership or retry eligibility.
+ }catch{} // An advisory fault never rolls back a receipt, deadline or lease.
 }
 // Claim only a receipt still in the journal, in the same write transaction.
 export async function reserveLegacyRetry(row, now, due){
@@ -100,13 +113,15 @@ export async function finishLegacyRetry(claim,due,attempts,parked,turn){
   await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts,...turnFields(value,value.startedAt,turn)}));
   return true;
  });
- if(result)void rememberLegacyTurn(turn,claim.startedAt);
+ if(result)void maintainLegacyTurn(turn,claim.startedAt);
  return result;
 }
 export async function removeFallback(r){
- return mutate('readwrite',async s=>{
-  if(matches(await ask(s.get(r.id)),r))await ask(s.delete(r.id));
+ const removed=await mutate('readwrite',async s=>{
+  if(!matches(await ask(s.get(r.id)),r))return false;
+  await ask(s.delete(r.id));return true;
  });
+ if(removed&&r.batch===false)void maintainLegacyTurn();
 }
 
 
@@ -177,7 +192,7 @@ export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=
   await ask(s.put({id:throttleId,startedAt:value.startedAt,due,attempts:persistedAttempts,...turnFields(value,value.startedAt,turn)}));
   return {owned:true,removed,attempts:persistedAttempts};
  });
- if(result.owned)void rememberLegacyTurn(turn,claim.startedAt);
+ if(result.owned)void maintainLegacyTurn(turn,claim.startedAt);
  return result;
 }
 
@@ -186,7 +201,7 @@ export async function finishRotationLegacyList(claim,due,attempts,ack=[],parked=
 export async function promoteRotationLegacyRow(row,now,copyAndVerify){
  if(!validRotationRow(row)||!Number.isSafeInteger(now)||now<0||typeof copyAndVerify!=='function')
   throw new TypeError('invalid Rotation journal promotion');
- return mutate('readwrite',async s=>{
+ const result=await mutate('readwrite',async s=>{
   const entry=await ask(s.get(row.id));
   if(!matches(entry,row))return 'missing';
   const value=await ask(s.get(throttleId));
@@ -196,4 +211,6 @@ export async function promoteRotationLegacyRow(row,now,copyAndVerify){
   await ask(s.delete(row.id));
   return 'promoted';
  });
+ if(result==='promoted')void maintainLegacyTurn();
+ return result;
 }
