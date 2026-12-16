@@ -29,6 +29,18 @@ test('publishes the public fields and fails before marking an incomplete build',
   for(const file of ['boards/game.json','public-stats.json','ranking-index.json']) assert.doesNotMatch(await readFile(join(dir,file),'utf8'),/internal|private_field/);
   assert.match(await readFile(join(dir,'ranking.html'),'utf8'),/lab-public-statistics/);
   assert.doesNotMatch(await readFile(join(dir,'index.html'),'utf8'),/cdn.jsdelivr.net/);
+  const spinner=await fixture();
+  data.games.push({game_slug:'head_spinner',title:'ヘッドスピナー',is_active:true,game_url:'https://chameleonjp.com/head_spinner/'});
+  stats.head_spinner={total_play_count:0};
+  await publishStatistics(spinner,request);
+  const published=JSON.parse(await readFile(join(spinner,'public-stats.json'),'utf8'));
+  assert.deepEqual(published.stats.head_spinner,{total_play_count:0});
+  assert.doesNotMatch(await readFile(join(spinner,'ranking-index.json'),'utf8'),/head_spinner/);
+  await assert.rejects(readFile(join(spinner,'boards/head_spinner.json')), {code:'ENOENT'});
+  stats.head_spinner.player_count=0;
+  await assert.rejects(publishStatistics(await fixture(),request),/invalid public statistics/);
+  delete stats.head_spinner;
+  data.games.pop();
   const incomplete=await fixture();
   data.games.push({...data.games[0],game_slug:'missing'});
   stats.missing=stats.game;

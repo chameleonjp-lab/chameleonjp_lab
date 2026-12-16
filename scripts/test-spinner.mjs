@@ -39,5 +39,28 @@ try {
   assert.equal(output.monthly[0].play_count,15);
   doc.stats[slug].total_play_count=1;
   await assert.rejects(read,/overlapping reader/);
-  console.log('Head Spinner isolated rollup PASS');
+  const {candidate}=await import('../docs/chameleonjp-lab/staged/head-spinner/candidate.mjs');
+  // Exercise the generated refresh, with unrelated games' readers isolated.
+  await db.exec(`
+    alter table private.lab_counted_start_modes_v1 add legacy_play_count bigint default 0;
+    create table private.lab_counted_starts_v1(game_slug text);
+    alter table public.games add title text, add game_url text, add description text, add share_text text,
+      add release_date date, add display_order int;
+    create table private.lab_reported_play_baselines_v1(game_slug text, meaning text, quantity bigint);
+    insert into private.lab_reported_play_baselines_v1 values('liquid_reversi','unmeasured_addition',580000);
+    create function lab_ranking_private.play_summary_v1()
+      returns table(total_plays int, today_plays int,last_7_plays int,last_30_plays int,ranked_players int)
+      language sql as $$select 40,0,0,0,2$$;
+    create function public.lab_monthly_game_plays_v1() returns table(game_slug text,play_count int)
+      language sql as $$select 'other',5$$;
+  `);
+  await db.exec(await candidate());
+  await assert.rejects(db.exec("insert into private.lab_counted_starts_v1 values('head_spinner')"),/spinner_batch_only/);
+  await db.exec("insert into private.lab_counted_starts_v1 values('other');select private.refresh_lab_public_stats_v1()");
+  const published=(await db.query("select public.lab_public_stats_v1() as d")).rows[0].d;
+  assert.deepEqual(published.stats.head_spinner,{total_play_count:18});
+  assert.equal(published.summary.total_plays,58);
+  assert.equal(published.summary.ranked_players,2);
+  assert.deepEqual(published.monthly[0],{game_slug:'other',play_count:5});
+  console.log('Head Spinner isolated rollup and snapshot PASS');
 } finally { await db.close(); }

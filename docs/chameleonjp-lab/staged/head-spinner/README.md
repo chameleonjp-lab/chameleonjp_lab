@@ -10,3 +10,6 @@ npm ci 後に node scripts/test-spinner.mjs、node scripts/test-spinner-browser.
 2. counts.sql は新規受付のみを想定。既存の lab-public-stats-snapshot-v1.sql の refresh 内で insert 直前に result := private.spinner_document(result); を追加する案。既に合算する読取関数とは併用禁止。個別・期間とも他作品を含め差分を検査し、順位書き出しから除外。旧単発受付でこの作品を拒否することを確認してから有効化。公式時刻は日別累計から復元できない。
 3. 匿名ロールへの既存バッチRPC実行権限、対象モードだけの accepting=true、play-start.js の spinnerSince に同じ確定時刻のUNIXミリ秒を入れる変更を別途審査。公開側で再固定する。受信と集計の確認前に切り替えない。
 4. 停止は当該モードだけ accepting=false、続いて起点を null に戻す。集計は旧 refresh を復元して既存の承認済みスナップショットへ戻す。控え、受理上限、日別表を削除しない。再開で起点を変更しない。
+
+## 生成する差分
+同じディレクトリで `node candidate.mjs > /tmp/review-spinner.sql`。既存のスナップショットSQLを照合し、上記手順2の差分と単発経路に対する対象作品だけの制約を含む候補を生成する。DBには接続しない。counts.sql と併せて確認する。既存の単発履歴があれば制約の検証が失敗するため履歴を残して中止する。旧 refresh を復元する場合も単発への移行は許可しない。制約の解除は対象モードが無効で従来経路からも隔離されていることを別途確認した場合に限る。

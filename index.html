@@ -1607,7 +1607,13 @@
             if (!response.ok) throw new Error("Statistics unavailable");
             const data = await response.json();
             if (data?.schema_version !== 1 || !data.summary || !data.stats || !Number.isFinite(Date.parse(data.generated_at)) || !Array.isArray(data.games)) throw new Error("Invalid statistics");
-            if (previousSnapshot && Date.parse(data.generated_at) < Date.parse(previousSnapshot.generated_at)) throw Error("Older snapshot");
+            if (Date.parse(data.generated_at) > Date.now() + 60000) throw Error("Future snapshot");
+            if (previousSnapshot) {
+              const previous = normalizeStats(previousSnapshot.stats.head_spinner, true);
+              const next = normalizeStats(data.stats.head_spinner, true);
+              if (Date.parse(data.generated_at) < Date.parse(previousSnapshot.generated_at) ||
+                  (previous && (!next || next.totalPlayCount < previous.totalPlayCount))) throw Error("Older snapshot");
+            }
             previousSnapshot = data;
             return data;
           }).catch(error => {
@@ -1879,6 +1885,7 @@
       if (game?.slug === "head_spinner") {
         try {
           const doc = publishedStats ? await readPublishedStats() : await requestGameStats("lab_public_stats_v1", {});
+          if (doc?.stats && !Object.hasOwn(doc.stats, "head_spinner")) return {unmeasured:true};
           const stats = normalizeStats(doc?.stats?.head_spinner, true);
           if (!stats) return null;
           const time = Date.parse(doc.generated_at);
@@ -1921,8 +1928,15 @@
       const playersEl = document.getElementById(`players-${game.slug}`);
       if (!playsEl || !stats) return false;
       if (game.slug === "head_spinner") {
+        if (stats.unmeasured) {
+          playsEl.textContent = "未集計";
+          return true;
+        }
         playsEl.textContent = formatNumber(stats.totalPlayCount) + "回";
-        if (stats.stale) playsEl.textContent += " (" + tokyoDay(Date.parse(stats.asOf)) + " JST)";
+        if (stats.stale) {
+          const asOf = new Date(Date.parse(stats.asOf) + 9 * 3600000).toISOString().slice(0,16).replace("T"," ");
+          playsEl.textContent += " (" + asOf + " JST)";
+        }
         return true;
       }
       if (!playersEl) return false;

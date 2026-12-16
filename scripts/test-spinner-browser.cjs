@@ -17,9 +17,9 @@ async function run(engine) {
     if(!file.includes('..') && fs.existsSync(file))return r.fulfill({path:file})
     return r.abort()
   })
-  for(const n of [null,0,3,7]) {
+  for(const n of [null,'missing',0,3,7]) {
     snapshot=n===null?null:{schema_version:1,generated_at:new Date(Date.now()-(n===7?86400000:0)).toISOString(),
-      stats:{head_spinner:{total_play_count:n}},summary:{},monthly:[],
+      stats:n==='missing'?{}:{head_spinner:{total_play_count:n}},summary:{},monthly:[],
       games:[{game_slug:'head_spinner',title:'old',game_url:'invalid',is_active:true}]}
     await p.goto(base)
     await p.waitForSelector('#game-head_spinner')
@@ -28,9 +28,20 @@ async function run(engine) {
     assert.equal(await p.locator('#game-head_spinner').getAttribute('data-area'),'action')
     await p.fill('#gameSearch','Head Spinner')
     await p.click('#game-head_spinner button.accordion-toggle')
-    await p.waitForFunction(n=>document.querySelector('#plays-head_spinner').textContent.includes(n===null?'取得できません':n+'回'),n)
+    await p.waitForFunction(n=>document.querySelector('#plays-head_spinner').textContent.includes(n===null?'取得できません':n==='missing'?'未集計':n+'回'),n)
     assert.equal((await p.textContent('#plays-head_spinner')).includes('JST'),n===7)
     assert.equal(await p.locator('#game-head_spinner .live-cover').getAttribute('src'),'https://chameleonjp.com/head_spinner/assets/head-spinner-share.jpg')
+    if(n===7) {
+      const text=await p.textContent('#plays-head_spinner')
+      assert.match(text,/7回 .*\d{4}-\d{2}-\d{2} \d{2}:\d{2} JST/)
+      snapshot={...snapshot,generated_at:new Date().toISOString(),stats:{head_spinner:{total_play_count:1}}}
+      const stale=await p.evaluate(async()=>{
+        snapshotPromise=null
+        return fetchGameStats({slug:'head_spinner'})
+      })
+      assert.equal(stale.totalPlayCount,7)
+      assert.equal(stale.stale,true)
+    }
     console.log(engine,n,'PASS')
   }
  } finally {await browser.close()}
