@@ -11,7 +11,9 @@ test('every public catalog title maps to a repository and each archived counting
   read('docs/chameleonjp-lab/27_start_batch_title_inventory.md')
  ]);
  const visible=[...html.matchAll(/<h3 id="title-([^"]+)"><a[^>]+href="\/([a-zA-Z0-9_-]+)\/"/g)];
- assert.equal(visible.length,(html.match(/<h3 id="title-/g)||[]).length,'every game heading has a local path');
+ // The archived portfolio predates this separate play-only candidate.
+ assert.equal((html.match(/<h3 id="title-head_spinner"><a itemprop="url" href="https:\/\/chameleonjp\.com\/head_spinner\/"/g)||[]).length,1);
+ assert.equal(visible.length+1,(html.match(/<h3 id="title-/g)||[]).length,'only Head Spinner uses its canonical absolute path');
  assert.ok(visible.length>0,'catalog headings and repository URLs must remain parseable');
  assert.equal(new Set(visible.map(m=>m[1])).size,visible.length);
  const list=inventory.split('\n').flatMap(line=>{
