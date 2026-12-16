@@ -10,6 +10,8 @@ const officialOrigin = 'https://chameleonjp-lab.github.io';
 const officialOrigins = new Set([officialOrigin, 'https://chameleonjp.com']);
 // Every game is off until its actual start hooks, mode mapping, receipts and the
 // accepting receiver have been proved. Existing V1 receipts never move to V2.
+// Closed until the reviewed receiver is enabled. Unix milliseconds, inclusive.
+const spinnerSince = null;
 const BATCH_MODES = Object.freeze({});
 const legacy = new Map();
 const ingress = new Map();
@@ -682,6 +684,9 @@ function identifyStart(slug,options) {
   if(requireBatch&&(options?.legacyOwned===true||typeof options?.id!=='string'||!Number.isSafeInteger(options?.startedAt))){
     emit('batch_handoff_identity_required');return false;
   }
+  const spinner=slug==='head_spinner';
+  if(spinner&&(!requireBatch||mode!=='default'||!Number.isSafeInteger(spinnerSince)||
+    spinnerSince<=0||options.startedAt<spinnerSince||location.origin!=='https://chameleonjp.com'))return false;
   const id=options?.id??globalThis.crypto?.randomUUID?.();
   if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return false;}
   const now=Date.now(), startedAt=options?.startedAt??now;
@@ -704,7 +709,7 @@ function identifyStart(slug,options) {
   // and gone. Only replay that UUID via legacy, never as another scalar
   // credit. A still-present legacy copy keeps its existing timestamp.
   // Receipt acknowledgements still mean local ownership, not server acceptance.
-  const batched=!legacyOwned&&(previous?!!batchPrevious:Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
+  const batched=!legacyOwned&&(previous?!!batchPrevious:spinner||Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
   // A caller already committed to the batched path cannot silently move its
   // pending receipt to V1 when a mode is disabled or a cached policy is stale.
   if(requireBatch&&!batched){
@@ -740,6 +745,8 @@ async function recordPlayStartDurable(slug,options) {
     if(!ok)emit('fallback_identity_conflict');
     return ok;
   });
+  // false is an identity conflict. Missing journal access affects every row.
+  if(slug==='head_spinner'&&committed==null)throw new Error('Journal unavailable');
   if(committed!==true)return false;
   // Wait for any earlier recovery snapshot, then rescan to include this row.
   // Do not queue an uncommitted receipt in a per-tab in-memory sender.
@@ -751,6 +758,7 @@ async function recordPlayStartDurable(slug,options) {
 // Callers must check this capability before relying on requireBatch.
 // Older modules may ignore the option and choose the legacy transport.
 Object.defineProperties(recordPlayStart,{
+  spinnerSince:{value:spinnerSince},
   batchOnlyProtocol:{value:1},
   durable:{value:recordPlayStartDurable},
 });

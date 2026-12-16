@@ -26,6 +26,14 @@ const LabCatalog = (() => {
 
   // Curated games that show a play counter without a score ranking.
   const PLAY_ONLY_GAMES = [{
+    slug: "head_spinner",
+    title: "ヘッドスピナー",
+    url: "https://chameleonjp.com/head_spinner/",
+    description: "左右にスワイプしてヘッドスピンを開始。加速しながら傾きと反対側の円をタップして、20秒で何回転できるかに挑戦！ 100回転ごとに5秒延長。",
+    displayOrder: 78,
+    isActive: true,
+    playOnly: true
+  }, {
     slug: "rotation_reversi",
     title: "回転リバーシ",
     url: "https://chameleonjp-lab.github.io/rotation_reversi/",
@@ -37,6 +45,8 @@ const LabCatalog = (() => {
   }];
 
   function withPlayOnlyGames(games) {
+    // Always use reviewed copy, even if an old snapshot contains duplicates.
+    games = games.filter(game => game.slug !== "head_spinner");
     const exists = new Set(games.map(game => game.slug));
     const countOnly = new Set(PLAY_ONLY_GAMES.map(game => game.slug));
     return [...games.map(game => countOnly.has(game.slug) ? {...game, playOnly:true} : game),
@@ -88,6 +98,7 @@ const LabCatalog = (() => {
   ]);
 
   function withVerifiedPlayUrl(game) {
+    if (game.slug === "head_spinner") return game;
     const original = game.url;
     // Keep lookup keys stable if a new catalog outlives a rollback.
     const key = typeof original === "string"
@@ -224,7 +235,7 @@ const LabCatalog = (() => {
   }
 
   const areas = {
-    action: { label: "アクション", symbol: "ϟ", games: "bekutoru faitofuraito galaxy_shark goriragouu haken_no_santaclaus himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu tsunawataru uchikaeru yume_wo_mitandakedosa".split(" ") },
+    action: { label: "アクション", symbol: "ϟ", games: "head_spinner bekutoru faitofuraito galaxy_shark goriragouu haken_no_santaclaus himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu tsunawataru uchikaeru yume_wo_mitandakedosa".split(" ") },
     puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi liquid_reversi rotation_reversi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
     timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou elevator_jump hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari porch_pirate saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }
   };
