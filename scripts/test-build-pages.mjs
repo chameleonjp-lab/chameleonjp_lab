@@ -236,16 +236,16 @@ test('static directory follows active modes, moved URLs and escaped catalog text
     { ...tiger, game_slug: 'songen_wo_kakeyouka3' },
     { ...tiger, game_slug: 'missing_url', game_url: '' }];
   const html = renderGuide(guide, index, rows);
-  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 4);
+  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 3);
   assert.match(html, /A &amp; B/);
   assert.match(html, /&lt;example&gt;/);
   assert.match(html, /href="\/toraniyasashiku\/"/);
   assert.match(html, /href="\/chameleonjp_lab\/ranking.html\?game=sabasaba"/);
-  assert.doesNotMatch(html, /hidden_game|songen_wo_kakeyouka3|missing_url/);
+  assert.doesNotMatch(html, /hidden_game|songen_wo_kakeyouka3|missing_url|title-head_spinner/);
   assert.equal(html, renderGuide(html, index, rows));
   const noRanked = renderGuide(html, index, []);
-  assert.equal((noRanked.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 2);
-  assert.match(noRanked, /title-head_spinner/);
+  assert.equal((noRanked.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 1);
+  assert.doesNotMatch(noRanked, /title-head_spinner/);
   assert.doesNotMatch(noRanked, /rank-head_spinner/);
   assert.match(noRanked, /title-rotation_reversi/);
   assert.doesNotMatch(noRanked, /ranking\.html\?game=rotation_reversi/);

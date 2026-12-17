@@ -41,6 +41,25 @@ async function checkCatalog(browser,engine) {
   const {publicPage,customOrigin} = await import('./public-origin.mjs')
   const index = publicPage('index.html',fs.readFileSync('index.html','utf8'),customOrigin)
     .replace('</head>','<meta name="lab-public-statistics" content="1"></head>')
+  const catalog = fs.readFileSync('lab-catalog.js','utf8')
+  const guide = fs.readFileSync('games.html','utf8')
+  const held = 'game.slug !== "head_spinner" && isVisibleGame(game, hasLiveGamesCatalog)'
+  assert.equal(index.split(held).length,2)
+  assert.match(catalog,/HIDDEN_GAME_CARD_SLUGS = new Set\(\[\n    "head_spinner",/)
+  // Exercise the existing share/image/locale and count contracts in an explicit
+  // display-enabled fixture, independently of the actual non-listed pages.
+  const listedIndex = index.replace(held,'isVisibleGame(game, hasLiveGamesCatalog)')
+  const listedCatalog = catalog.replace(/(HIDDEN_GAME_CARD_SLUGS = new Set\(\[\n)    "head_spinner",\n/,'$1')
+  const dataModule = bytes => 'data:text/javascript;base64,' + Buffer.from(bytes,'utf8').toString('base64')
+  const source = fs.readFileSync('scripts/game-guide.mjs','utf8')
+  const importLine = "import catalog from '../lab-catalog.js';"
+  assert.equal(source.split(importLine).length,2)
+  const loadGuide = bytes => import(dataModule(source.replace(importLine,
+    'import catalog from ' + JSON.stringify(dataModule(bytes + '\nexport default LabCatalog;')) + ';')))
+  const {renderGuide} = await loadGuide(catalog)
+  const {renderGuide:renderListedGuide} = await loadGuide(listedCatalog)
+  const controlGuide = renderListedGuide(guide,listedIndex,[])
+  let displayFixture = false, regenerateGuide = false
   const p = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
   p.setDefaultTimeout(7000)
   await p.clock.setFixedTime(new Date(now))
@@ -54,12 +73,24 @@ async function checkCatalog(browser,engine) {
     if (!url.startsWith(base)) return r.abort()
     const file = url.slice(base.length).split('?')[0] || 'index.html'
     if (file === 'public-stats.json') return snapshot ? r.fulfill({json:snapshot}) : r.abort()
-    if (file === 'index.html') return r.fulfill({contentType:'text/html',body:index})
+    if (file === 'index.html') return r.fulfill({contentType:'text/html',body:displayFixture ? listedIndex : index})
+    if (file === 'games.html') return r.fulfill({contentType:'text/html',
+      body:displayFixture ? controlGuide : regenerateGuide ? renderGuide(guide,index,snapshot?.games || []) : guide})
+    if (file === 'lab-catalog.js') return r.fulfill({contentType:'application/javascript',body:displayFixture ? listedCatalog : catalog})
     if (/^(i18n\/)?[\w-]+\.(js|css|webp|html|mp3)$/.test(file) && fs.existsSync(file)) return r.fulfill({path:file})
     return r.abort()
   })
+  const assertHeldGuide = async () => {
+    assert.equal(await p.locator('#title-head_spinner, #rank-head_spinner, a[href*="/head_spinner/"]').count(),0)
+    assert.equal(await p.locator('#title-rotation_reversi').count(),1)
+    assert.equal(new URL(await p.locator('#title-rotation_reversi a').getAttribute('href'),base).pathname,'/rotation_reversi/')
+  }
+  await p.goto(base + 'games.html')
+  await assertHeldGuide()
+  displayFixture = true
   await p.goto(base + 'games.html')
   assert.equal(await p.locator('#title-head_spinner').count(),1)
+  displayFixture = false
   const entry = p.locator('section[aria-labelledby="action"] #title-head_spinner a')
   assert.equal(await entry.getAttribute('href'),game)
   assert.equal(await entry.locator('img').getAttribute('src'),cover)
@@ -76,6 +107,32 @@ async function checkCatalog(browser,engine) {
       stats:n === 'missing' ? {} : {head_spinner:{total_play_count:n}},
       summary:{},monthly:[],games:n === 'missing' ? [puzzle] : [old,puzzle,old]
     }
+    // Exercise the unmodified candidate and actual guide generator against
+    // the same unsuccessful, missing, old/duplicated and stale snapshots.
+    displayFixture = false
+    for (const generated of [false,true]) {
+      regenerateGuide = generated
+      await p.goto(base + 'games.html')
+      await assertHeldGuide()
+    }
+    regenerateGuide = false
+    await p.goto(base)
+    if (snapshot) await p.waitForFunction(() => hasLiveGamesCatalog)
+    const other = p.locator('#game-binkarabin')
+    await other.waitFor()
+    const withheldCards = p.locator('#game-head_spinner, #title-head_spinner, #plays-head_spinner')
+    assert.equal(await withheldCards.count(),0)
+    for (const query of ['Head Spinner','ヘッドスピナー']) {
+      await p.fill('#gameSearch',query)
+      assert.equal(await withheldCards.count(),0)
+    }
+    await p.fill('#gameSearch','')
+    await p.click('.map-pin[data-area=action]')
+    assert.equal(await withheldCards.count(),0)
+    await p.click('.map-pin[data-area=puzzle]')
+    await other.waitFor()
+    assert.equal(await withheldCards.count(),0)
+    displayFixture = true
     await p.goto(base)
     if (snapshot) await p.waitForFunction(() => hasLiveGamesCatalog)
     const card = p.locator('#game-head_spinner')
