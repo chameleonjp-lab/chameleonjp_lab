@@ -115,6 +115,9 @@
     if ((m = source.match(/^([\d,.]+)人目$/))) {
       return locale === 'ko' ? m[1] + templatePart('人目') : '#' + m[1] + ' ' + templatePart('人目');
     }
+    if ((m = source.match(/^([\d,.]+回)( \(\d{4}-\d{2}-\d{2} \d{2}:\d{2} JST\))$/))) {
+      return templatePart(m[1]) + m[2];
+    }
     if ((m = source.match(/^([\d,.]+)(回|人|棟|点|秒|波|階|ゲーム)$/))) {
       return m[1] + (['zh-Hans','zh-Hant','ja','ko'].includes(locale) ? '' : ' ') + templatePart(m[2]);
     }
