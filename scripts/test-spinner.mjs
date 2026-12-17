@@ -77,3 +77,41 @@ try {
   assert.deepEqual(published.monthly[0],{game_slug:'other',play_count:5});
   console.log('Head Spinner isolated rollup and snapshot PASS');
 } finally { await db.close(); }
+
+// Rehearse setup before registration, including a failure partway through the transaction.
+const {PGlite}=await import('@electric-sql/pglite');
+const {prepare}=await import('../docs/chameleonjp-lab/staged/head-spinner/prepare.mjs');
+const setup=await prepare();
+const isolated=await PGlite.create();
+try {
+  const sql=async file=>readFile(new URL(file,import.meta.url),'utf8');
+  await isolated.exec(await sql('./fixtures/lab-batch-foundation.sql'));
+  await isolated.exec(await sql('../docs/chameleonjp-lab/sql/lab-counted-starts-v1.sql'));
+  const original=await sql('../docs/chameleonjp-lab/sql/lab-public-stats-snapshot-v1.sql');
+  await isolated.exec(original.replace('manual_rotation bigint;', 'manual_rotation bigint; -- changed'));
+  const reject=async(reason)=>{
+    await assert.rejects(isolated.exec(setup),reason);
+    await isolated.exec('rollback');
+    assert.equal((await isolated.query("select to_regclass('private.lab_play_batch_modes_v1') as v")).rows[0].v,null);
+  };
+  await reject(/Review current stats refresh/);
+  await isolated.exec(original);
+  await isolated.exec("insert into public.games values('head_spinner',false)");
+  await reject(/Existing Head Spinner state/);
+  await isolated.exec(`delete from public.games where game_slug='head_spinner';
+    create function private.spinner_document(doc jsonb) returns jsonb language sql as $$select doc$$`);
+  await reject(/already exists/);
+  await isolated.exec('drop function private.spinner_document(jsonb)');
+  await isolated.exec(setup);
+  const state=async()=> (await isolated.query(`
+    select (select count(*)::int from private.lab_play_batch_modes_v1) as modes,
+      (select count(*)::int from public.games where game_slug='head_spinner') as games,
+      has_function_privilege('anon','public.lab_record_play_start_batch_v1(uuid,text,date,bigint)','execute') as enabled,
+      (select count(*)::int from private.lab_public_stats_snapshot_v1) as snapshots`)).rows[0];
+  const closed={modes:0,games:0,enabled:false,snapshots:0};
+  assert.deepEqual(await state(),closed);
+  await assert.rejects(isolated.exec(setup),/Review current stats refresh|Existing batch intake/);
+  await isolated.exec('rollback');
+  assert.deepEqual(await state(),closed);
+  console.log('Head Spinner closed setup, drift, collision, rollback and repeat PASS');
+} finally {await isolated.close()}
