@@ -99,13 +99,14 @@ async function checkCatalog(browser,engine) {
 
   const old = {game_slug:'head_spinner',title:'old',game_url:'https://invalid.example/',is_active:true,release_date:'2025-01-01'}
   const puzzle = {game_slug:'binkarabin',title:'Puzzle',game_url:'https://chameleonjp.com/binkarabin/',is_active:true}
+  const otherAction = {game_slug:'inubo',title:'Inubo',game_url:'https://chameleonjp.com/inubo/',is_active:true}
   for (const n of [null,'missing',0,3,7]) {
     const age = n === 7 ? 3*3600000+1 : n === 3 ? 3*3600000 : 0
     const suffix = n === 7 ? ' (2026-01-31 23:59 JST)' : ''
     snapshot = n === null ? null : {
       schema_version:1,generated_at:new Date(now-age).toISOString(),
       stats:n === 'missing' ? {} : {head_spinner:{total_play_count:n}},
-      summary:{},monthly:[],games:n === 'missing' ? [puzzle] : [old,puzzle,old]
+      summary:{},monthly:[],games:n === 'missing' ? [puzzle] : [old,puzzle,...(n === 3 ? [otherAction] : []),old]
     }
     // Exercise the unmodified candidate and actual guide generator against
     // the same unsuccessful, missing, old/duplicated and stale snapshots.
@@ -126,11 +127,26 @@ async function checkCatalog(browser,engine) {
       await p.fill('#gameSearch',query)
       assert.equal(await withheldCards.count(),0)
     }
-    await p.fill('#gameSearch','')
-    await p.click('.map-pin[data-area=action]')
+    const search = p.locator('#gameSearch')
+    const actionPin = p.locator('.map-pin[data-area=action]')
+    // A held game cannot enable an otherwise empty area. A live snapshot
+    // with unrelated Inubo provides the independent enabled control.
+    assert.equal(await actionPin.isEnabled(),n === null || n === 3)
+    if (n === null || n === 3) {
+      await actionPin.click()
+      assert.equal(await actionPin.getAttribute('aria-pressed'),'true')
+      assert.equal(await search.inputValue(),'')
+      assert.equal(await other.isVisible(),false)
+      if (n === 3) await p.locator('#game-inubo').waitFor()
+    } else {
+      assert.equal(await actionPin.getAttribute('aria-pressed'),'false')
+      assert.equal(await search.inputValue(),'ヘッドスピナー')
+    }
     assert.equal(await withheldCards.count(),0)
     await p.click('.map-pin[data-area=puzzle]')
+    assert.equal(await search.inputValue(),'')
     await other.waitFor()
+    if (n === 3) assert.equal(await p.locator('#game-inubo').isVisible(),false)
     assert.equal(await withheldCards.count(),0)
     displayFixture = true
     await p.goto(base)
