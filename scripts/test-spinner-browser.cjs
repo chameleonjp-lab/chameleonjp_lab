@@ -1,49 +1,138 @@
-const pw=require('playwright')
-const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const base='https://chameleonjp.com/chameleonjp_lab/'
-async function run(engine) {
- const browser=await pw[engine].launch(engine==='webkit'&&process.env.WK?{executablePath:process.env.WK}:{})
- try {
-  const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+const pw = require('playwright')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const base = 'https://chameleonjp.com/chameleonjp_lab/'
+const game = 'https://chameleonjp.com/head_spinner/'
+const cover = game + 'assets/head-spinner-share.jpg'
+const languages = ['ja','en','es','pt-BR','zh-Hans','fr','de','ko','ru','it','zh-Hant','id','tr','vi','th']
+const now = Date.parse('2026-01-31T18:00:00Z')
+
+async function checkLanguages(page, value, suffix) {
+  // Compare rendered values with the actual locale columns, including the JST suffix.
+  const rows = await page.evaluate(languages => {
+    const text = selector => document.querySelector(selector).textContent
+    const dictionary = new Map(window.LabI18nRows.map(row => [row[0],row]))
+    const description = text('#game-head_spinner .game-description')
+    const rows = languages.map((language,i) => {
+      window.LabI18n.setLanguage(language)
+      return {
+        language: document.documentElement.lang, title: text('#title-head_spinner'),
+        description: text('#game-head_spinner .game-description'), expected: dictionary.get(description)?.[i],
+        count: text('#plays-head_spinner'), unit: dictionary.get('回')[i],
+        missing: dictionary.get('未集計')[i], unavailable: dictionary.get('取得できませんでした')[i]
+      }
+    })
+    window.LabI18n.setLanguage('ja')
+    return rows
+  }, languages)
+  for (const [i,row] of rows.entries()) {
+    assert.equal(row.language, languages[i])
+    assert.equal(row.title, i ? 'Head Spinner' : 'ヘッドスピナー')
+    assert.equal(row.description, row.expected, row.language)
+    assert.match(row.description, /20/)
+    if (i) assert.notEqual(row.description, rows[0].description)
+    const space = ['ja','zh-Hans','zh-Hant','ko'].includes(row.language) ? '' : ' '
+    const expected = value === null ? row.unavailable : value === 'missing' ? row.missing : value + space + row.unit + suffix
+    assert.equal(row.count, expected, row.language + ' count')
+  }
+}
+
+async function checkCatalog(browser,engine) {
+  const {publicPage,customOrigin} = await import('./public-origin.mjs')
+  const index = publicPage('index.html',fs.readFileSync('index.html','utf8'),customOrigin)
+    .replace('</head>','<meta name="lab-public-statistics" content="1"></head>')
+  const p = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
   p.setDefaultTimeout(7000)
+  await p.clock.setFixedTime(new Date(now))
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator,'share',{value:async data => { window.shared = data.text }})
+  })
   let snapshot
-  await p.route('**/*',r=>{
-    const url=r.request().url()
-    if(!url.startsWith(base))return r.abort()
-    const file=url.slice(base.length).split('?')[0]||'index.html'
-    if(file==='public-stats.json')return snapshot?r.fulfill({json:snapshot}):r.abort()
-    if(file==='index.html')return r.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8').replace('</head>','<meta name="lab-public-statistics" content="1"></head>')})
-    if(!file.includes('..') && fs.existsSync(file))return r.fulfill({path:file})
+  await p.context().route('**/*', r => {
+    const url = r.request().url()
+    if (url === cover) return r.fulfill({contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>'})
+    if (!url.startsWith(base)) return r.abort()
+    const file = url.slice(base.length).split('?')[0] || 'index.html'
+    if (file === 'public-stats.json') return snapshot ? r.fulfill({json:snapshot}) : r.abort()
+    if (file === 'index.html') return r.fulfill({contentType:'text/html',body:index})
+    if (/^(i18n\/)?[\w-]+\.(js|css|webp|html|mp3)$/.test(file) && fs.existsSync(file)) return r.fulfill({path:file})
     return r.abort()
   })
-  for(const n of [null,'missing',0,3,7]) {
-    snapshot=n===null?null:{schema_version:1,generated_at:new Date(Date.now()-(n===7?86400000:0)).toISOString(),
-      stats:n==='missing'?{}:{head_spinner:{total_play_count:n}},summary:{},monthly:[],
-      games:[{game_slug:'head_spinner',title:'old',game_url:'invalid',is_active:true}]}
+  await p.goto(base + 'games.html')
+  assert.equal(await p.locator('#title-head_spinner').count(),1)
+  const entry = p.locator('section[aria-labelledby="action"] #title-head_spinner a')
+  assert.equal(await entry.getAttribute('href'),game)
+  assert.equal(await entry.locator('img').getAttribute('src'),cover)
+  assert.equal(await p.locator('#rank-head_spinner').count(),0)
+  console.log(engine,'static action listing and share image PASS')
+
+  const old = {game_slug:'head_spinner',title:'old',game_url:'https://invalid.example/',is_active:true,release_date:'2025-01-01'}
+  const puzzle = {game_slug:'binkarabin',title:'Puzzle',game_url:'https://chameleonjp.com/binkarabin/',is_active:true}
+  for (const n of [null,'missing',0,3,7]) {
+    const age = n === 7 ? 3*3600000+1 : n === 3 ? 3*3600000 : 0
+    const suffix = n === 7 ? ' (2026-01-31 23:59 JST)' : ''
+    snapshot = n === null ? null : {
+      schema_version:1,generated_at:new Date(now-age).toISOString(),
+      stats:n === 'missing' ? {} : {head_spinner:{total_play_count:n}},
+      summary:{},monthly:[],games:n === 'missing' ? [puzzle] : [old,puzzle,old]
+    }
     await p.goto(base)
-    await p.waitForSelector('#game-head_spinner')
-    assert.equal(await p.locator('#game-head_spinner').count(),1)
+    if (snapshot) await p.waitForFunction(() => hasLiveGamesCatalog)
+    const card = p.locator('#game-head_spinner')
+    await card.waitFor()
+    assert.equal(await card.count(),1)
     assert.equal(await p.locator('#detail-head_spinner,#players-head_spinner,#game-head_spinner time').count(),0)
-    assert.equal(await p.locator('#game-head_spinner').getAttribute('data-area'),'action')
+    assert.equal(await card.getAttribute('data-area'),'action')
+    if (n === 0) {
+      await p.click('.map-pin[data-area=puzzle]')
+      assert.equal(await card.isVisible(),false)
+      await p.click('.map-pin[data-area=action]')
+      assert.equal(await card.isVisible(),true)
+      await p.fill('#gameSearch','not-a-spinner-title')
+      assert.equal(await card.isVisible(),false)
+      await p.fill('#gameSearch','ヘッドスピナー')
+      assert.equal(await card.isVisible(),true)
+    }
     await p.fill('#gameSearch','Head Spinner')
-    await p.click('#game-head_spinner button.accordion-toggle')
-    await p.waitForFunction(n=>document.querySelector('#plays-head_spinner').textContent.includes(n===null?'取得できません':n==='missing'?'未集計':n+'回'),n)
-    assert.equal((await p.textContent('#plays-head_spinner')).includes('JST'),n===7)
-    assert.equal(await p.locator('#game-head_spinner .live-cover').getAttribute('src'),'https://chameleonjp.com/head_spinner/assets/head-spinner-share.jpg')
-    if(n===7) {
-      const text=await p.textContent('#plays-head_spinner')
-      assert.match(text,/7回 .*\d{4}-\d{2}-\d{2} \d{2}:\d{2} JST/)
-      snapshot={...snapshot,generated_at:new Date().toISOString(),stats:{head_spinner:{total_play_count:1}}}
-      const stale=await p.evaluate(async()=>{
-        snapshotPromise=null
-        return fetchGameStats({slug:'head_spinner'})
-      })
+    await card.locator('button.accordion-toggle').click()
+    await p.waitForFunction(expected => document.querySelector('#plays-head_spinner').textContent === expected,
+      n === null ? '取得できませんでした' : n === 'missing' ? '未集計' : n+'回'+suffix)
+    assert.equal(await card.locator('.actions a').getAttribute('href'),game)
+    assert.equal(await card.locator('.live-cover').getAttribute('src'),cover)
+    await card.locator('.game-thumbnail').waitFor()
+    assert.equal(await card.locator('.game-thumbnail img').getAttribute('src'),cover)
+    await card.locator('.share-button').click()
+    assert.deepEqual(await p.evaluate(() => window.shared.match(/https?:\/\/\S+/g)),[game])
+    await checkLanguages(p,n,suffix)
+    const refresh = () => p.evaluate(() => {
+      snapshotPromise = null
+      return fetchGameStats({slug:'head_spinner'})
+    })
+    if (n === 'missing') {
+      for (const bad of [-1,0.5,Number.MAX_SAFE_INTEGER+1,'<b>7</b>']) {
+        snapshot.stats = {head_spinner:{total_play_count:bad}}
+        assert.equal(await refresh(),null)
+      }
+      console.log(engine,'malformed totals rejected PASS')
+    }
+    if (n === 7) {
+      snapshot = {...snapshot,generated_at:new Date(now).toISOString(),stats:{head_spinner:{total_play_count:1}}}
+      const stale = await refresh()
       assert.equal(stale.totalPlayCount,7)
       assert.equal(stale.stale,true)
+      snapshot.stats.head_spinner.total_play_count = 8
+      assert.equal((await refresh()).totalPlayCount,8)
     }
-    console.log(engine,n,'PASS')
+    console.log(engine,'catalog, share and 15 languages',n,'PASS')
   }
- } finally {await browser.close()}
+  await p.close()
 }
-run(process.argv[2]||'chromium')
+
+async function run(engine) {
+  const browser = await pw[engine].launch(engine === 'webkit' && process.env.WK ? {executablePath:process.env.WK} : {})
+  try {
+    await checkCatalog(browser,engine)
+    await require('./fixtures/spinner-starts.cjs')(browser,engine)
+  } finally { await browser.close() }
+}
+run(process.argv[2] || 'chromium')

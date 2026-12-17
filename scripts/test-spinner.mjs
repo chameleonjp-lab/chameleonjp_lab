@@ -1,9 +1,12 @@
-import {PGlite} from '@electric-sql/pglite';
+import spinnerDb from './fixtures/spinner-db.cjs';
+import {renderGuide} from './game-guide.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import catalog from '../lab-catalog.js';
 import {tokyoPlayDay} from '../play-start-batch.mjs';
 const slug='head_spinner';
+const index=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const guide=await readFile(new URL('../games.html',import.meta.url),'utf8');
 for (const n of [0,1,2]) {
   const games=catalog.withPlayOnlyGames(Array(n).fill({slug,url:'invalid'}));
   const rows=games.filter(g=>g.slug===slug).map(catalog.withVerifiedPlayUrl);
@@ -11,26 +14,36 @@ for (const n of [0,1,2]) {
   assert.equal(rows[0].url,'https://chameleonjp.com/head_spinner/');
   assert(rows[0].playOnly && !rows[0].releaseDate);
   assert.equal(catalog.areaByGame.get(slug),'action');
+  const generated=renderGuide(guide,index,Array(n).fill({
+    game_slug:slug,is_active:true,title:'obsolete',game_url:'https://invalid.example/'
+  }));
+  assert.equal(generated.match(/id="title-head_spinner"/g)?.length,1);
+  const section=generated.match(/<section aria-labelledby="action">([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(section?.includes('id="title-head_spinner"><a itemprop="url" href="https://chameleonjp.com/head_spinner/"'));
+  assert.ok(section.includes('src="https://chameleonjp.com/head_spinner/assets/head-spinner-share.jpg"'));
+  assert.doesNotMatch(generated,/rank-head_spinner|obsolete|invalid\.example/);
 }
-const db=await PGlite.create();
-const sql=path=>readFile(new URL('../docs/chameleonjp-lab/staged/'+path,import.meta.url),'utf8');
+const db=await spinnerDb();
 try {
-  await db.exec(await readFile(new URL('fixtures/lab-batch-foundation.sql',import.meta.url),'utf8'));
-  await db.exec(`create table private.lab_counted_start_modes_v1(game_slug text primary key);
-    insert into public.games values ('head_spinner',true);
-    insert into private.lab_counted_start_modes_v1 values ('head_spinner');`);
-  await db.exec(await sql('fresh-batch-receiver/receiver-only.sql'));
-  await db.exec(await sql('head-spinner/counts.sql'));
-  await db.exec("insert into private.lab_play_batch_modes_v1 values ('head_spinner','2025-01-01',true)");
+  const producer=crypto.randomUUID();
+  const send=async(day,total,id=producer)=> (await db.query(
+    'select public.lab_record_play_start_batch_v1($1,$2,$3,$4) as result',[id,slug,day,total])).rows[0].result;
+  assert.equal((await send('2025-01-01',1)).status,'disabled');
+  await db.exec("update private.lab_play_batch_modes_v1 set accepting=true where game_slug='head_spinner'");
+  assert.equal((await send('2024-12-31',1)).reason,'day_before_rollout');
+  assert.equal((await send('9999-01-01',1)).reason,'clock_skew');
+  for (const bad of [null,0,-1,2147483648]) assert.equal((await send('2025-01-01',bad)).reason,'invalid_input');
+  assert.equal((await send('2025-01-01',1,'00000000-0000-0000-0000-000000000000')).reason,'invalid_input');
+  assert.equal((await db.query('select * from private.lab_play_batch_highwater_v1')).rows.length,0);
+  console.log('Head Spinner closed receiver, invalid day / producer / count PASS');
   const summary={today_plays:0,last_7_plays:0,last_30_plays:0,total_plays:0,ranked_players:2};
   const doc={generated_at:'2026-01-31T15:00Z',stats:{[slug]:{total_play_count:0}},monthly:[],summary,measured_summary:summary};
   const read=async()=> (await db.query('select private.spinner_document($1) as d',[JSON.stringify(doc)])).rows[0].d;
   assert.deepEqual((await read()).stats[slug],{total_play_count:0});
-  const producer=crypto.randomUUID();
   for (const days of [30,29,7,6,1,0]) {
     const day=tokyoPlayDay(Date.parse(doc.generated_at)-days*86400000);
     for(const total of [3,3,1])
-      await db.query('select public.lab_record_play_start_batch_v1($1,$2,$3,$4)',[producer,slug,day,total]);
+      assert.equal((await send(day,total)).accepted_total,3);
   }
   const output=await read();
   assert.deepEqual(output.summary,{...summary,total_plays:18,today_plays:3,last_7_plays:9,last_30_plays:15});

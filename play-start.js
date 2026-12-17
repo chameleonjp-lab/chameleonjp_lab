@@ -687,8 +687,10 @@ function identifyStart(slug,options) {
   const spinner=slug==='head_spinner';
   if(spinner&&(!requireBatch||mode!=='default'||!Number.isSafeInteger(spinnerSince)||
     spinnerSince<=0||options.startedAt<spinnerSince||location.origin!=='https://chameleonjp.com'))return false;
-  const id=options?.id??globalThis.crypto?.randomUUID?.();
-  if(typeof id!=='string'||!uuidV4.test(id)){emit('start_identity_invalid');return false;}
+  const suppliedId=options?.id??globalThis.crypto?.randomUUID?.();
+  if(typeof suppliedId!=='string'||!uuidV4.test(suppliedId)){emit('start_identity_invalid');return false;}
+  // The spinner receiver gets only totals. Deduplicate UUID spellings before local storage.
+  const id=spinner ? suppliedId.toLowerCase() : suppliedId;
   const now=Date.now(), startedAt=options?.startedAt??now;
   // A game may have kept a local receipt while this module or the network
   // was unavailable. Carry its original day, not the day of redistribution.
