@@ -5,8 +5,10 @@ does not dispatch or publish it. Existing automated Pages jobs may proceed
 only after the active release and their own package prove the non-listing.
 """
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 import json
 import os
 import re
@@ -24,6 +26,9 @@ WORKFLOWS = {
 }
 SOURCE = re.compile(r'[a-f0-9]{40}')
 DIGEST = re.compile(r'[a-f0-9]{64}')
+SLUG = re.compile(r'[a-z0-9][a-z0-9_]{0,95}')
+HELD_SLUG = 'head_spinner'
+SUMMARY_FIELDS = {'ranked_players', 'total_plays', 'today_plays', 'last_7_plays', 'last_30_plays'}
 approved_listing_paths = ('index.html', 'games.html', 'lab-catalog.js')
 LIMIT = 32 * 1024 * 1024
 
@@ -109,19 +114,116 @@ def approve_first(before, after, display_hashes, expected_active, seen_active,
     return True
 
 
+def parse_counts(raw):
+    def unique(pairs):
+        values = {}
+        for key, value in pairs:
+            if key in values:
+                raise ReleaseRefusal('Duplicate JSON member in count evidence')
+            values[key] = value
+        return values
+
+    def not_number(_value):
+        raise ReleaseRefusal('Invalid JSON number in count evidence')
+
+    if len(raw) > LIMIT:
+        raise ReleaseRefusal('Count evidence too large')
+    value = json.loads(raw, object_pairs_hook=unique, parse_constant=not_number)
+    if not isinstance(value, dict):
+        raise ReleaseRefusal('Invalid count evidence')
+    return value
+
+
+def safe_count(value):
+    return type(value) is int and 0 <= value <= 2**53 - 1
+
+
+def valid_count_stamp(value):
+    if not isinstance(value, str) or 'T' not in value:
+        return False
+    try:
+        stamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return stamp.tzinfo is not None and stamp.utcoffset() is not None
+    except ValueError:
+        return False
+
+
+def check_game_rows(rows, *, monthly=False):
+    if not isinstance(rows, list):
+        raise ReleaseRefusal('Missing game rows in count evidence')
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ReleaseRefusal('Invalid game row in count evidence')
+        slug = row.get('game_slug')
+        if not isinstance(slug, str) or not SLUG.fullmatch(slug) or slug in seen:
+            raise ReleaseRefusal('Invalid or duplicate game slug in count evidence')
+        if slug == HELD_SLUG:
+            raise ReleaseRefusal('Held game in ordinary count evidence')
+        if monthly and (set(row) != {'game_slug', 'play_count'} or not safe_count(row['play_count'])):
+            raise ReleaseRefusal('Invalid monthly count evidence')
+        seen.add(slug)
+
+
+def visible_snapshot(raw):
+    doc = parse_counts(raw)
+    stats = doc.get('stats')
+    summary = doc.get('summary')
+    if (set(doc) != {'schema_version', 'generated_at', 'games', 'stats', 'monthly', 'summary'}
+            or type(doc.get('schema_version')) is not int or doc['schema_version'] != 1
+            or not valid_count_stamp(doc.get('generated_at'))
+            or not isinstance(summary, dict) or set(summary) != SUMMARY_FIELDS
+            or not all(map(safe_count, summary.values()))
+            or not isinstance(stats, dict) or HELD_SLUG in stats
+            or not all(SLUG.fullmatch(slug) for slug in stats)):
+        raise ReleaseRefusal('Missing or held per-game statistics')
+    check_game_rows(doc.get('games'))
+    check_game_rows(doc.get('monthly'), monthly=True)
+    return doc
+
+
+def approve_compat_counts(compat_raw, public_raw=None):
+    """Validate independently of Pages deployment history or availability.
+
+    Never call this as a first listing-only release permission. That mode
+    permits no counts write at all, and uses the frozen tip/content witness.
+    """
+    doc = parse_counts(compat_raw)
+    summary = doc.get('summary')
+    if (set(doc) != {'version', 'asOf', 'summary', 'monthly', 'liquid'}
+            or type(doc['version']) is not int or doc['version'] != 1
+            or not valid_count_stamp(doc['asOf'])
+            or not isinstance(summary, dict) or set(summary) != SUMMARY_FIELDS
+            or not all(map(safe_count, summary.values())) or not safe_count(doc['liquid'])):
+        raise ReleaseRefusal('Unrecognized compatibility count document')
+    check_game_rows(doc['monthly'], monthly=True)
+    if public_raw is not None:
+        public = visible_snapshot(public_raw)
+        if (type(public.get('schema_version')) is not int or public['schema_version'] != 1
+                or public.get('generated_at') != doc['asOf'] or public['monthly'] != doc['monthly']):
+            raise ReleaseRefusal('Count documents are not from the same snapshot')
+    return True
+
+
 def may_publish_ordinary(files):
     try:
-        stats = json.loads(files['public-stats.json'])
+        visible_snapshot(files['public-stats.json'])
+        if any(f'{prefix}/{HELD_SLUG}.json' in files for prefix in ('boards', 'special')):
+            raise ReleaseRefusal('Unexpected ranking path for held game')
+        ranking = parse_counts(files['ranking-index.json'])
+        data = ranking.get('data')
+        if (ranking.get('path') != 'ranking-index.json' or not isinstance(data, dict)
+                or set(data) != {'games', 'stats'} or not isinstance(data.get('stats'), dict)
+                or HELD_SLUG in data['stats']):
+            raise ReleaseRefusal('Missing or held ranking index')
+        check_game_rows(data['games'])
         hidden = re.search(rb'HIDDEN_GAME_CARD_SLUGS\s*=\s*new Set\(\[([\s\S]*?)\]\);',
                            files['lab-catalog.js'])
         return bool(hidden and b'"head_spinner"' in hidden[1]
                     and b'game.slug !== "head_spinner" && isVisibleGame(game, hasLiveGamesCatalog)' in files['index.html']
                     and b'id="title-head_spinner"' not in files['games.html']
-                    and b'const spinnerSince = null;' in files['play-start.js']
-                    and isinstance(stats['stats'], dict) and 'head_spinner' not in stats['stats']
-                    and isinstance(stats['games'], list)
-                    and not any(g['game_slug'] == 'head_spinner' for g in stats['games']))
-    except (KeyError, ValueError, TypeError):
+                    and b'const spinnerSince = null;' in files['play-start.js'])
+    except (KeyError, ValueError, TypeError, ReleaseRefusal):
         return False
 
 
@@ -222,10 +324,18 @@ def guard_ordinary(run_id, source):
 if __name__ == '__main__':
     try:
         source = os.environ['GITHUB_SHA']
-        if (sys.argv[1:] != ['ordinary'] or os.environ.get('GITHUB_REPOSITORY') != REPO
+        if (os.environ.get('GITHUB_REPOSITORY') != REPO
                 or os.environ.get('GITHUB_REF') != 'refs/heads/main' or not SOURCE.fullmatch(source)):
             raise ReleaseRefusal('No permission to check an unapproved deployment route')
-        guard_ordinary(int(os.environ['GITHUB_RUN_ID']), source)
+        args = sys.argv[1:]
+        if args == ['ordinary']:
+            guard_ordinary(int(os.environ['GITHUB_RUN_ID']), source)
+        elif args and args[0] == 'ordinary-counts' and len(args) in (2, 3):
+            if os.environ.get('GITHUB_EVENT_NAME') not in ('schedule', 'workflow_dispatch'):
+                raise ReleaseRefusal('No counts write on this event')
+            approve_compat_counts(Path(args[1]).read_bytes(), Path(args[2]).read_bytes() if len(args) == 3 else None)
+        else:
+            raise ReleaseRefusal('No permission to check an unapproved deployment route')
     except (ReleaseRefusal, KeyError, ValueError, TypeError, OSError, zipfile.BadZipFile,
             tarfile.TarError, subprocess.SubprocessError) as exc:
         print(str(exc) if isinstance(exc, ReleaseRefusal) else 'Unverified Pages evidence', file=sys.stderr)
