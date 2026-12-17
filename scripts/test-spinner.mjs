@@ -7,6 +7,19 @@ import {tokyoPlayDay} from '../play-start-batch.mjs';
 const slug='head_spinner';
 const index=await readFile(new URL('../index.html',import.meta.url),'utf8');
 const guide=await readFile(new URL('../games.html',import.meta.url),'utf8');
+// Retain the canonical card, artwork and no-ranking contract in a positive
+// listing-enabled fixture, not by weakening the current non-listing check.
+const script=await readFile(new URL('./game-guide.mjs',import.meta.url),'utf8');
+const catalogSource=await readFile(new URL('../lab-catalog.js',import.meta.url),'utf8');
+const hold=/(HIDDEN_GAME_CARD_SLUGS = new Set\(\[\n)    "head_spinner",\n/;
+const importLine="import catalog from '../lab-catalog.js';";
+assert.match(catalogSource,hold);
+assert.equal(script.split(importLine).length,2);
+const dataJavaScript=s=>'data:text/javascript;base64,'+Buffer.from(s,'utf8').toString('base64');
+const fixtureCatalog=dataJavaScript(catalogSource.replace(hold,'$1')+'\nexport default LabCatalog;');
+const {renderGuide: renderListedGuide}=await import(dataJavaScript(script.replace(importLine,
+  'import catalog from '+JSON.stringify(fixtureCatalog)+';')));
+assert.doesNotMatch(guide,/title-head_spinner|rank-head_spinner|href="[^"]*\/head_spinner\//);
 for (const n of [0,1,2]) {
   const games=catalog.withPlayOnlyGames(Array(n).fill({slug,url:'invalid'}));
   const rows=games.filter(g=>g.slug===slug).map(catalog.withVerifiedPlayUrl);
@@ -14,9 +27,13 @@ for (const n of [0,1,2]) {
   assert.equal(rows[0].url,'https://chameleonjp.com/head_spinner/');
   assert(rows[0].playOnly && !rows[0].releaseDate);
   assert.equal(catalog.areaByGame.get(slug),'action');
-  const generated=renderGuide(guide,index,Array(n).fill({
+  const staleRows=Array(n).fill({
     game_slug:slug,is_active:true,title:'obsolete',game_url:'https://invalid.example/'
-  }));
+  });
+  const held=renderGuide(guide,index,staleRows);
+  assert.doesNotMatch(held,/title-head_spinner|rank-head_spinner|href="[^"]*\/head_spinner\//);
+  assert.match(held,/id="title-rotation_reversi"/);
+  const generated=renderListedGuide(guide,index,staleRows);
   assert.equal(generated.match(/id="title-head_spinner"/g)?.length,1);
   const section=generated.match(/<section aria-labelledby="action">([\s\S]*?)<\/section>/)?.[1];
   assert.ok(section?.includes('id="title-head_spinner"><a itemprop="url" href="https://chameleonjp.com/head_spinner/"'));

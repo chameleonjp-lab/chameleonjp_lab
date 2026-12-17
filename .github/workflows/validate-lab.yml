@@ -75,22 +75,42 @@ jobs:
         with:
           path: dist
 
+  validate-listing-release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B scripts/test_lab_listing_release.py
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: validate
+    needs: [validate, validate-listing-release]
     concurrency:
       group: lab-pages-production
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
+      deployments: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current and proposed Pages artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/verify_lab_listing_release.py ordinary
       - name: Refuse a superseded commit
         env:
           GH_TOKEN: ${{ github.token }}

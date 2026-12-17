@@ -41,24 +41,74 @@ async function checkCatalog(browser,engine) {
   const {publicPage,customOrigin} = await import('./public-origin.mjs')
   const index = publicPage('index.html',fs.readFileSync('index.html','utf8'),customOrigin)
     .replace('</head>','<meta name="lab-public-statistics" content="1"></head>')
-  const p = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
-  p.setDefaultTimeout(7000)
-  await p.clock.setFixedTime(new Date(now))
-  await p.addInitScript(() => {
-    Object.defineProperty(navigator,'share',{value:async data => { window.shared = data.text }})
-  })
+  const catalog = fs.readFileSync('lab-catalog.js','utf8')
+  const guide = fs.readFileSync('games.html','utf8')
+  const held = 'game.slug !== "head_spinner" && isVisibleGame(game, hasLiveGamesCatalog)'
+  assert.equal(index.split(held).length,2)
+  assert.match(catalog,/HIDDEN_GAME_CARD_SLUGS = new Set\(\[\n    "head_spinner",/)
+  // Exercise the existing share/image/locale and count contracts in an explicit
+  // display-enabled fixture, independently of the actual non-listed pages.
+  const listedIndex = index.replace(held,'isVisibleGame(game, hasLiveGamesCatalog)')
+  const listedCatalog = catalog.replace(/(HIDDEN_GAME_CARD_SLUGS = new Set\(\[\n)    "head_spinner",\n/,'$1')
+  const dataModule = bytes => 'data:text/javascript;base64,' + Buffer.from(bytes,'utf8').toString('base64')
+  const source = fs.readFileSync('scripts/game-guide.mjs','utf8')
+  const importLine = "import catalog from '../lab-catalog.js';"
+  assert.equal(source.split(importLine).length,2)
+  const loadGuide = bytes => import(dataModule(source.replace(importLine,
+    'import catalog from ' + JSON.stringify(dataModule(bytes + '\nexport default LabCatalog;')) + ';')))
+  const {renderGuide} = await loadGuide(catalog)
+  const {renderGuide:renderListedGuide} = await loadGuide(listedCatalog)
+  const controlGuide = renderListedGuide(guide,listedIndex,[])
   let snapshot
-  await p.context().route('**/*', r => {
-    const url = r.request().url()
-    if (url === cover) return r.fulfill({contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>'})
-    if (!url.startsWith(base)) return r.abort()
-    const file = url.slice(base.length).split('?')[0] || 'index.html'
-    if (file === 'public-stats.json') return snapshot ? r.fulfill({json:snapshot}) : r.abort()
-    if (file === 'index.html') return r.fulfill({contentType:'text/html',body:index})
-    if (/^(i18n\/)?[\w-]+\.(js|css|webp|html|mp3)$/.test(file) && fs.existsSync(file)) return r.fulfill({path:file})
-    return r.abort()
-  })
-  await p.goto(base + 'games.html')
+  // These pages have different browser contexts and immutable HTML/catalog
+  // routes. Reusing a context for both could reuse the other profile's code.
+  const profilePage = async listed => {
+    const profile = listed ? 'listed-control' : 'held-candidate'
+    const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+    page.setDefaultTimeout(7000)
+    await page.clock.setFixedTime(new Date(now))
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator,'share',{value:async data => { window.shared = data.text }})
+    })
+    await page.context().route('**/*', r => {
+      const url = r.request().url()
+      if (url === cover) return r.fulfill({contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>'})
+      if (!url.startsWith(base)) return r.abort()
+      const file = url.slice(base.length).split('?')[0] || 'index.html'
+      const headers = {'x-lab-test-profile':profile,'cache-control':'no-store'}
+      if (file === 'public-stats.json') return snapshot ? r.fulfill({json:snapshot}) : r.abort()
+      if (file === 'index.html') return r.fulfill({headers,contentType:'text/html',body:listed ? listedIndex : index})
+      if (file === 'games.html') {
+        const generated = !listed && new URL(url).searchParams.get('lab-fixture-guide') === 'generated'
+        return r.fulfill({headers:{...headers,'x-lab-test-guide':listed ? 'control' : generated ? 'generated' : 'fixed'},
+          contentType:'text/html',body:listed ? controlGuide : generated ? renderGuide(guide,index,snapshot?.games || []) : guide})
+      }
+      if (file === 'lab-catalog.js') return r.fulfill({headers,contentType:'application/javascript',body:listed ? listedCatalog : catalog})
+      if (/^(i18n\/)?[\w-]+\.(js|css|webp|html|mp3)$/.test(file) && fs.existsSync(file)) return r.fulfill({path:file})
+      return r.abort()
+    })
+    return page
+  }
+  const heldPage = await profilePage(false), p = await profilePage(true)
+  assert.notEqual(heldPage.context(),p.context())
+  const home = async (page, listed, state) => {
+    const response = await page.goto(base + '?lab-fixture-state=' + encodeURIComponent(String(state)))
+    const profile = listed ? 'listed-control' : 'held-candidate'
+    assert.equal(response?.headers()['x-lab-test-profile'],profile)
+    assert.equal(await page.evaluate(() => LabCatalog.isVisibleGame({slug:'head_spinner',isActive:true},true)),listed,
+      profile + ' must actually load its matching catalog script')
+  }
+  const assertHeldGuide = async (kind,state) => {
+    const response = await heldPage.goto(base + 'games.html?lab-fixture-guide=' + kind + '&state=' + encodeURIComponent(String(state)))
+    assert.equal(response?.headers()['x-lab-test-profile'],'held-candidate')
+    assert.equal(response?.headers()['x-lab-test-guide'],kind)
+    assert.equal(await heldPage.locator('#title-head_spinner, #rank-head_spinner, a[href*="/head_spinner/"]').count(),0)
+    assert.equal(await heldPage.locator('#title-rotation_reversi').count(),1)
+    assert.equal(new URL(await heldPage.locator('#title-rotation_reversi a').getAttribute('href'),base).pathname,'/rotation_reversi/')
+  }
+  await assertHeldGuide('fixed','initial')
+  const positiveGuide = await p.goto(base + 'games.html')
+  assert.equal(positiveGuide?.headers()['x-lab-test-guide'],'control')
   assert.equal(await p.locator('#title-head_spinner').count(),1)
   const entry = p.locator('section[aria-labelledby="action"] #title-head_spinner a')
   assert.equal(await entry.getAttribute('href'),game)
@@ -68,15 +118,50 @@ async function checkCatalog(browser,engine) {
 
   const old = {game_slug:'head_spinner',title:'old',game_url:'https://invalid.example/',is_active:true,release_date:'2025-01-01'}
   const puzzle = {game_slug:'binkarabin',title:'Puzzle',game_url:'https://chameleonjp.com/binkarabin/',is_active:true}
+  const otherAction = {game_slug:'inubo',title:'Inubo',game_url:'https://chameleonjp.com/inubo/',is_active:true}
   for (const n of [null,'missing',0,3,7]) {
     const age = n === 7 ? 3*3600000+1 : n === 3 ? 3*3600000 : 0
     const suffix = n === 7 ? ' (2026-01-31 23:59 JST)' : ''
     snapshot = n === null ? null : {
       schema_version:1,generated_at:new Date(now-age).toISOString(),
       stats:n === 'missing' ? {} : {head_spinner:{total_play_count:n}},
-      summary:{},monthly:[],games:n === 'missing' ? [puzzle] : [old,puzzle,old]
+      summary:{},monthly:[],games:n === 'missing' ? [puzzle] : [old,puzzle,...(n === 3 ? [otherAction] : []),old]
     }
-    await p.goto(base)
+    // Exercise the unmodified candidate and actual guide generator against
+    // the same unsuccessful, missing, old/duplicated and stale snapshots.
+    for (const kind of ['fixed','generated']) await assertHeldGuide(kind,n)
+    await home(heldPage,false,n)
+    if (snapshot) await heldPage.waitForFunction(() => hasLiveGamesCatalog)
+    const other = heldPage.locator('#game-binkarabin')
+    await other.waitFor()
+    const withheldCards = heldPage.locator('#game-head_spinner, #title-head_spinner, #plays-head_spinner')
+    assert.equal(await withheldCards.count(),0)
+    for (const query of ['Head Spinner','ヘッドスピナー']) {
+      await heldPage.fill('#gameSearch',query)
+      assert.equal(await withheldCards.count(),0)
+    }
+    const search = heldPage.locator('#gameSearch')
+    const actionPin = heldPage.locator('.map-pin[data-area=action]')
+    // A held game cannot enable an otherwise empty area. A live snapshot
+    // with unrelated Inubo provides the independent enabled control.
+    assert.equal(await actionPin.isEnabled(),n === null || n === 3)
+    if (n === null || n === 3) {
+      await actionPin.click()
+      assert.equal(await actionPin.getAttribute('aria-pressed'),'true')
+      assert.equal(await search.inputValue(),'')
+      assert.equal(await other.isVisible(),false)
+      if (n === 3) await heldPage.locator('#game-inubo').waitFor()
+    } else {
+      assert.equal(await actionPin.getAttribute('aria-pressed'),'false')
+      assert.equal(await search.inputValue(),'ヘッドスピナー')
+    }
+    assert.equal(await withheldCards.count(),0)
+    await heldPage.click('.map-pin[data-area=puzzle]')
+    assert.equal(await search.inputValue(),'')
+    await other.waitFor()
+    if (n === 3) assert.equal(await heldPage.locator('#game-inubo').isVisible(),false)
+    assert.equal(await withheldCards.count(),0)
+    await home(p,true,n)
     if (snapshot) await p.waitForFunction(() => hasLiveGamesCatalog)
     const card = p.locator('#game-head_spinner')
     await card.waitFor()
@@ -125,6 +210,7 @@ async function checkCatalog(browser,engine) {
     }
     console.log(engine,'catalog, share and 15 languages',n,'PASS')
   }
+  await heldPage.close()
   await p.close()
 }
 
