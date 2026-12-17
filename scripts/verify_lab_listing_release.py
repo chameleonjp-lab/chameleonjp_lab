@@ -321,6 +321,127 @@ def guard_ordinary(run_id, source):
         raise ReleaseRefusal('Pages package would open the listing or lacks this commit')
 
 
+
+# This is an offline fixture model. It never reads GitHub, acquires a lock, or
+# grants publication authority. The test driver supplies separate admission
+# truth and a provider observation from the same synthetic checkpoint.
+REHEARSAL_WORKFLOW = '.github/workflows/public-play-counts.yml'
+REHEARSAL_LOCKS = ('public-play-counts', 'lab-pages-production')
+
+
+def _fixture_run_key(value):
+    return (type(value) is tuple and len(value) == 2
+            and all(type(item) is int and item > 0 for item in value))
+
+
+def _rehearsal_old_runs(intake, observed):
+    if len(intake) < 2 or intake[0] != (1, 'open', None):
+        raise ReleaseRefusal('Missing complete fixture intake')
+    cutoff = len(intake)
+    if intake[-1] != (cutoff, 'closed', None):
+        raise ReleaseRefusal('Old fixture intake is not closed')
+    admitted = set()
+    for sequence, item in enumerate(intake[1:-1], 2):
+        cursor, state, key = item
+        if cursor != sequence or state != 'accepted' or not _fixture_run_key(key) or key in admitted:
+            raise ReleaseRefusal('Unknown, late, or duplicate old-run acceptance')
+        admitted.add(key)
+    if (observed['workflow'] != REHEARSAL_WORKFLOW or observed['coverage_through'] != cutoff
+            or type(observed['reported_total']) is not int or observed['reported_total'] != len(admitted)):
+        raise ReleaseRefusal('Incomplete or unrelated old-run list')
+    pages = observed['pages']
+    if not pages:
+        raise ReleaseRefusal('Empty response is not proof of old-run absence')
+    seen, cursors, after = {}, set(), None
+    for i, page in enumerate(pages):
+        if page['after'] != after:
+            raise ReleaseRefusal('Missing, repeated or out-of-order old-run page')
+        after = page['next']
+        if i == len(pages) - 1:
+            if after is not None:
+                raise ReleaseRefusal('Truncated old-run list')
+        elif not isinstance(after, str) or not after or after in cursors:
+            raise ReleaseRefusal('Invalid or repeated old-run cursor')
+        cursors.add(after)
+        for run_id, attempt, status in page['runs']:
+            key = (run_id, attempt)
+            if not _fixture_run_key(key) or key not in admitted or key in seen:
+                raise ReleaseRefusal('Unbound or duplicate old run/attempt')
+            seen[key] = status
+    if set(seen) != admitted or not no_old_writers(seen.values()):
+        raise ReleaseRefusal('Old fixture writers are unresolved')
+    return {run_id for run_id, _ in admitted}
+
+
+def _rehearsal_locks(lock_read, epoch, checkpoint, candidate, old_ids):
+    acquisitions = lock_read['acquisitions']
+    if tuple(lock['group'] for lock in acquisitions) != REHEARSAL_LOCKS:
+        raise ReleaseRefusal('Fixture locks must be acquired outer then inner')
+    previous = 0
+    for lock in acquisitions:
+        at = lock['acquired']
+        if (lock['epoch'] != epoch or lock['owner'] != candidate or type(at) is not int
+                or not previous < at < checkpoint or lock['released'] is not None):
+            raise ReleaseRefusal('Fixture lock ownership was not held through the final read')
+        previous = at
+        before, after = lock['pending_before'], lock['pending_after']
+        if any(type(run_id) is not int or run_id <= 0 for run_id in (*before, *after)):
+            raise ReleaseRefusal('Unknown fixture pending job identity')
+        if (lock['queue'] != 'max' or len(set(before)) != len(before) or len(set(after)) != len(after)
+                or not set(before) <= set(after) or old_ids & set(after) or candidate[0] in after):
+            raise ReleaseRefusal('Fixture queue may replace a pending job or let an old run return')
+
+
+def rehearse_first_listing(fixture, observation):
+    """Return an isolated match, never a production permit or publish action."""
+    try:
+        if observation['kind'] != 'isolated-fixture':
+            raise ReleaseRefusal('This check accepts isolated fixtures only')
+        epoch, checkpoint = fixture['epoch'], fixture['checkpoint']
+        candidate, source = fixture['candidate'], fixture['source']
+        if (not isinstance(epoch, str) or not epoch or type(checkpoint) is not int or checkpoint < 4
+                or not _fixture_run_key(candidate) or not SOURCE.fullmatch(source)
+                or observation['epoch'] != epoch or observation['candidate'] != candidate):
+            raise ReleaseRefusal('Unbound fixture checkpoint or candidate')
+        for name in ('locks', 'old_listing', 'active', 'candidate_package', 'compat'):
+            read = observation[name]
+            if read['epoch'] != epoch or read['checkpoint'] != checkpoint:
+                raise ReleaseRefusal('Stale or mixed fixture observation: ' + name)
+        if len(fixture['old_intake']) >= checkpoint:
+            raise ReleaseRefusal('Old fixture intake had not closed at the final read')
+        old_ids = _rehearsal_old_runs(fixture['old_intake'], observation['old_listing'])
+        if candidate[0] in old_ids:
+            raise ReleaseRefusal('Candidate fixture run appears in old writer enrollment')
+        _rehearsal_locks(observation['locks'], epoch, checkpoint, candidate, old_ids)
+
+        active, proposed = observation['active'], observation['candidate_package']
+        if active['repository'] != REPO or active['environment'] != 'github-pages':
+            raise ReleaseRefusal('Unrelated fixture deployment')
+        seen = reconcile_active(active['status'], active['run'], active['jobs'],
+                                active['artifacts'], active['logs'])
+        if (seen.run_id == candidate[0] or active['deployment_source'] != seen.source
+                or seen != fixture['active_pin']
+                or digest(active['package']) != seen.sha256 or proposed['owner'] != candidate
+                or digest(proposed['package']) != fixture['candidate_digest']):
+            raise ReleaseRefusal('Unbound fixture artifact or Pages payload')
+        counts = observation['compat']
+        if not SOURCE.fullmatch(counts['ref']) or counts['writes'] != ():
+            raise ReleaseRefusal('A listing-only fixture must not request a data write')
+        witnessed = CountWitness(counts['ref'], digest(counts['content']))
+        if witnessed != fixture['counts_pin']:
+            raise ReleaseRefusal('Compatibility reference or digest moved at the fixture checkpoint')
+        approve_compat_counts(counts['content'])
+        before, after = map(read_pages_zip, (active['package'], proposed['package']))
+        approve_first(before, after, fixture['display_hashes'], fixture['active_pin'], seen,
+                      fixture['counts_pin'], witnessed, source, fenced=True, write_counts=False)
+        if not may_publish_ordinary(after):
+            raise ReleaseRefusal('Fixture must prove non-listing and held counting/ranking state')
+        return 'ISOLATED_MATCH_ONLY'
+    except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError,
+            zipfile.BadZipFile, tarfile.TarError) as exc:
+        raise ReleaseRefusal('Incomplete isolated first-release evidence') from exc
+
+
 if __name__ == '__main__':
     try:
         source = os.environ['GITHUB_SHA']

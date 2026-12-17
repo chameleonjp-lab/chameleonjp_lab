@@ -180,5 +180,269 @@ class ListingReleaseTest(unittest.TestCase):
                             ('public-stats.json', b'{"games":[],"stats":{"head_spinner":{"total_play_count":0}}}')]:
             self.assertFalse(may_publish_ordinary(dict(active, **{path: value})))
 
+
+class FirstReleaseRehearsalTest(unittest.TestCase):
+    # The admission log and the provider read are independent fixtures.
+    # A matching synthetic epoch models a final read under the same locks,
+    # not a guarantee about live GitHub admission or token permissions.
+    def fixture(self):
+        import copy
+        summary, legacy_counts = count_snapshot()
+        compat_bytes = jsonbytes(legacy_counts)
+        before = dict(old, **{
+            'public-stats.json': jsonbytes(summary),
+            'ranking-index.json': jsonbytes({'path': 'ranking-index.json', 'data': {'games': [], 'stats': {}}}),
+            'play-start.js': b'const spinnerSince = null;',
+        })
+        after = dict(before, **{
+            'index.html': b'return GAMES.filter(game => game.slug !== "head_spinner" && isVisibleGame(game, hasLiveGamesCatalog));',
+            'games.html': b'<h3 id="title-other">Other</h3>',
+            'lab-catalog.js': b'const HIDDEN_GAME_CARD_SLUGS = new Set(["head_spinner"]);',
+            'release.json': b'{"commit":"' + next_source.encode() + b'"}\n',
+        })
+        active_zip, proposed_zip = map(self.archive, (before, after))
+        old_digest = digest(active_zip)
+        ticket = {
+            'epoch': 'fixture-final-read-7', 'checkpoint': 12, 'candidate': (72, 1), 'source': next_source,
+            'old_intake': [(1, 'open', None), (2, 'accepted', (8, 1)), (3, 'accepted', (9, 2)),
+                           (4, 'closed', None)],
+            'active_pin': replace(old_release, sha256=old_digest),
+            'counts_pin': CountWitness('c' * 40, digest(compat_bytes)),
+            'candidate_digest': digest(proposed_zip),
+            'display_hashes': {p: digest(after[p]) for p in approved_listing_paths},
+        }
+        moment = ticket['epoch']
+        evidence = {
+            'kind': 'isolated-fixture', 'epoch': moment, 'candidate': (72, 1),
+            'locks': {
+                'epoch': moment, 'acquisitions': [
+                    self.lock('public-play-counts', moment, (91,)),
+                    self.lock('lab-pages-production', moment, (92,)),
+                ],
+            },
+            'old_listing': {
+                'epoch': moment, 'workflow': '.github/workflows/public-play-counts.yml',
+                'coverage_through': 4, 'reported_total': 2,
+                'pages': [
+                    {'after': None, 'next': 'second-page', 'runs': [(8, 1, 'completed')]},
+                    {'after': 'second-page', 'next': None, 'runs': [(9, 2, 'completed')]},
+                ],
+            },
+            'active': {
+                'epoch': moment, 'package': active_zip, 'repository': 'chameleonjp-lab/chameleonjp_lab',
+                'environment': 'github-pages', 'deployment_source': source,
+                'status': {'state': 'success', 'log_url': prefix + '81/job/91'},
+                'run': {'id': 81, 'status': 'completed', 'conclusion': 'success', 'run_attempt': 1,
+                        'head_sha': source, 'path': '.github/workflows/public-play-counts.yml', 'event': 'schedule'},
+                'jobs': [{'id': 91, 'name': 'deploy', 'status': 'completed', 'conclusion': 'success'}],
+                'artifacts': [{'id': 101, 'name': 'github-pages', 'expired': False, 'digest': 'sha256:' + old_digest}],
+                'logs': 'Creating Pages deployment with payload:\n\t"artifact_id": 101,\n'
+                        'Created deployment for ' + source + ', ID: isolated\n',
+            },
+            'candidate_package': {'epoch': moment, 'owner': (72, 1), 'package': proposed_zip},
+            'compat': {'epoch': moment, 'ref': 'c' * 40, 'content': compat_bytes, 'writes': ()},
+        }
+        for name in ('locks', 'old_listing', 'active', 'candidate_package', 'compat'):
+            evidence[name]['checkpoint'] = ticket['checkpoint']
+        return copy.deepcopy(ticket), copy.deepcopy(evidence), after
+
+    @staticmethod
+    def lock(group, epoch, pending):
+        return {'group': group, 'epoch': epoch, 'owner': (72, 1), 'queue': 'max',
+                'acquired': 6 if group == 'public-play-counts' else 7, 'released': None,
+                'pending_before': pending, 'pending_after': pending}
+
+    @staticmethod
+    def archive(files):
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode='w') as tar:
+            for name, content in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(content)
+                tar.addfile(info, io.BytesIO(content))
+        package = io.BytesIO()
+        with zipfile.ZipFile(package, mode='w') as z:
+            item = zipfile.ZipInfo('artifact.tar')
+            z.writestr(item, data.getvalue())
+        return package.getvalue()
+
+    def gate(self, ticket, observation):
+        from unittest.mock import patch
+        from verify_lab_listing_release import rehearse_first_listing
+        with patch('verify_lab_listing_release.github_get', side_effect=AssertionError('offline only')):
+            return rehearse_first_listing(ticket, observation)
+
+    def test_rehearsal_keeps_existing_bytes_and_other_games_under_both_locks(self):
+        ticket, observed, _ = self.fixture()
+        self.assertEqual(self.gate(ticket, observed), 'ISOLATED_MATCH_ONLY')
+        # Enumeration order is not a FIFO guarantee, but identities survive.
+        observed['locks']['acquisitions'][0]['pending_before'] = (91, 93)
+        observed['locks']['acquisitions'][0]['pending_after'] = (93, 91)
+        self.assertEqual(self.gate(ticket, observed), 'ISOLATED_MATCH_ONLY')
+        # The ordinary-counts path remains independent of the rehearsal.
+        for count in (10, 11):
+            public, compat = count_snapshot(count)
+            self.assertTrue(approve_compat_counts(jsonbytes(compat), jsonbytes(public)))
+
+    def test_empty_omitted_duplicated_or_stale_provider_lists_do_not_clear_old_writers(self):
+        for variant in ('empty', 'missing-page', 'unknown-cursor', 'duplicate', 'stale', 'wrong-workflow', 'skipped-tail'):
+            ticket, observed, _ = self.fixture()
+            w = observed['old_listing']
+            if variant == 'empty':
+                w['pages'] = []
+                w['reported_total'] = 0
+            elif variant == 'missing-page':
+                w['pages'].pop()
+            elif variant == 'unknown-cursor':
+                w['pages'][1]['after'] = 'unseen-page'
+            elif variant == 'duplicate':
+                w['pages'][1]['runs'] = [(8, 1, 'completed')]
+            elif variant == 'stale':
+                w['epoch'] = 'earlier-observation'
+            elif variant == 'wrong-workflow':
+                w['workflow'] = '.github/workflows/validate-lab.yml'
+            else:
+                w['coverage_through'] = 3
+            with self.subTest(variant=variant), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+
+    def test_wait_running_or_unbound_admission_are_not_terminal(self):
+        for status in ('queued', 'waiting', 'requested', 'in_progress', None):
+            ticket, observed, _ = self.fixture()
+            observed['old_listing']['pages'][1]['runs'] = [(9, 2, status)]
+            with self.subTest(status=status), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+        for moment in ('unknown-admission', 'unmatched-late-admission'):
+            ticket, observed, _ = self.fixture()
+            ticket['old_intake'].insert(3, (4, 'unknown' if moment.startswith('unknown') else 'accepted', (10, 1)))
+            ticket['old_intake'][-1] = (5, 'closed', None)
+            observed['old_listing']['coverage_through'] = 5
+            with self.subTest(moment=moment), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+
+    def test_explicit_empty_intake_and_query_can_be_proved_without_bare_empty_list(self):
+        ticket, observed, _ = self.fixture()
+        ticket['old_intake'] = [(1, 'open', None), (2, 'closed', None)]
+        observed['old_listing'].update({
+            'coverage_through': 2, 'reported_total': 0,
+            'pages': [{'after': None, 'next': None, 'runs': []}],
+        })
+        self.assertEqual(self.gate(ticket, observed), 'ISOLATED_MATCH_ONLY')
+        ticket['old_intake'] = []
+        with self.assertRaises(ReleaseRefusal):
+            self.gate(ticket, observed)
+
+    def test_outer_then_inner_must_hold_and_pending_cannot_be_replaced(self):
+        for variant in ('inner-first', 'unowned', 'default-single', 'explicit-single', 'lost-pending',
+                        'stale', 'released-after-scan', 'old-run-back-in-queue', 'read-before-lock'):
+            ticket, observed, _ = self.fixture()
+            locks = observed['locks']['acquisitions']
+            if variant == 'inner-first':
+                locks.reverse()
+            elif variant == 'unowned':
+                locks[0]['owner'] = (73, 1)
+            elif variant in ('default-single', 'explicit-single'):
+                locks[0]['queue'] = None if variant == 'default-single' else 'single'
+                locks[0]['pending_after'] = (95,)
+            elif variant == 'lost-pending':
+                locks[1]['pending_after'] = (95,)
+            elif variant == 'stale':
+                locks[1]['epoch'] = 'previous-observation'
+            elif variant == 'released-after-scan':
+                locks[0]['released'] = 11
+            elif variant == 'old-run-back-in-queue':
+                locks[0]['pending_after'] = (91, 8)
+            else:
+                observed['old_listing']['checkpoint'] = 5
+            with self.subTest(variant=variant), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+        ticket, observed, _ = self.fixture()
+        del observed['locks']
+        observed['fenced'] = True
+        with self.assertRaises(ReleaseRefusal):
+            self.gate(ticket, observed)
+
+    def test_candidate_is_not_an_old_completed_writer_or_a_pending_job(self):
+        for other_attempt in (1, 3):
+            ticket, observed, _ = self.fixture()
+            ticket['old_intake'][1] = (2, 'accepted', (72, other_attempt))
+            observed['old_listing']['pages'][0]['runs'] = [(72, other_attempt, 'completed')]
+            with self.subTest(other_attempt=other_attempt), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+        ticket, observed, _ = self.fixture()
+        observed['locks']['acquisitions'][0]['pending_after'] = (91, 72)
+        with self.assertRaises(ReleaseRefusal):
+            self.gate(ticket, observed)
+
+    def test_active_success_cannot_be_the_pending_candidate_run_even_at_another_attempt(self):
+        for active_attempt in (1, 3):
+            ticket, observed, _ = self.fixture()
+            active = observed['active']
+            ticket['active_pin'] = replace(ticket['active_pin'], run_id=72, attempt=active_attempt)
+            active['run']['id'] = 72
+            active['run']['run_attempt'] = active_attempt
+            active['status']['log_url'] = prefix + '72/job/91'
+            with self.subTest(active_attempt=active_attempt), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+
+    def test_artifact_receipts_bytes_and_compat_ref_are_independent_checks(self):
+        variants = ('active-attempt', 'active-log-or-job', 'active-id', 'active-raw', 'active-run',
+                    'active-own-queued', 'active-environment', 'active-wrong-source',
+                    'candidate-raw', 'candidate-previous-epoch', 'candidate-wrong-attempt',
+                    'compat-ref', 'compat-bytes', 'compat-write', 'compat-write-unknown')
+        for variant in variants:
+            ticket, observed, _ = self.fixture()
+            a = observed['active']
+            if variant == 'active-attempt':
+                a['run']['run_attempt'] = 2
+            elif variant == 'active-log-or-job':
+                a['status']['log_url'] = prefix + '81/job/92'
+            elif variant == 'active-id':
+                a['logs'] = a['logs'].replace('101', '102')
+                a['artifacts'][0]['id'] = 102
+            elif variant == 'active-raw':
+                a['package'] += b'!'
+            elif variant == 'active-run':
+                a['status']['log_url'] = prefix + '82/job/91'
+                a['run']['id'] = 82
+            elif variant == 'active-own-queued':
+                a['status'] = {'state': 'queued', 'log_url': prefix + '72/job/91'}
+            elif variant == 'active-environment':
+                a['environment'] = 'staging'
+            elif variant == 'active-wrong-source':
+                a['deployment_source'] = next_source
+            elif variant == 'candidate-raw':
+                observed['candidate_package']['package'] += b'!'
+            elif variant == 'candidate-previous-epoch':
+                observed['candidate_package']['epoch'] = 'old'
+            elif variant == 'candidate-wrong-attempt':
+                observed['candidate_package']['owner'] = (72, 2)
+            elif variant == 'compat-ref':
+                observed['compat']['ref'] = 'd' * 40
+            elif variant == 'compat-bytes':
+                observed['compat']['content'] += b'!'
+            else:
+                observed['compat']['writes'] = None if variant.endswith('unknown') else ('lab-public-counts',)
+            with self.subTest(variant=variant), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+
+    def test_a_valid_archive_hash_does_not_allow_extra_paths_or_unhidden_pages(self):
+        for variant in ('same-count-rename', 'ranking', 'stats', 'receiver', 'lying-receipt', 'visible'):
+            ticket, observed, after = self.fixture()
+            if variant == 'same-count-rename':
+                after['renamed.json'] = after.pop('ranking-index.json')
+            elif variant == 'visible':
+                after['games.html'] = b'<h3 id="title-head_spinner">Visible</h3>'
+                ticket['display_hashes']['games.html'] = digest(after['games.html'])
+            else:
+                name = {'ranking': 'boards/example.json', 'stats': 'public-stats.json',
+                        'receiver': 'play-start.js', 'lying-receipt': 'release.json'}[variant]
+                after[name] += b'!'
+            observed['candidate_package']['package'] = self.archive(after)
+            ticket['candidate_digest'] = digest(observed['candidate_package']['package'])
+            with self.subTest(variant=variant), self.assertRaises(ReleaseRefusal):
+                self.gate(ticket, observed)
+
+
 if __name__ == '__main__':
     unittest.main()
