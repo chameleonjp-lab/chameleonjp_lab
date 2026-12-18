@@ -59,6 +59,8 @@ async function waitForCommit(page) {
 
 module.exports = async function checkStarts(browser,engine) {
   const source = readFileSync('play-start.js','utf8')
+  const gate = 'const spinnerSince = '+Date.parse('2026-12-18T23:25:00+09:00')+';'
+  assert.equal(source.split(gate).length,2,'one reviewed production gate')
   const db = await spinnerDb()
   const context = await browser.newContext({serviceWorkers:'block'})
   const posts = []
@@ -84,7 +86,7 @@ module.exports = async function checkStarts(browser,engine) {
       }
       if (path === '/fixture') return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'})
       if (path === '/closed.js' || path === '/play-start.js') {
-        const body = path === '/closed.js' ? source : source.replace('const spinnerSince = null;', 'const spinnerSince = '+since+';')
+        const body = source.replace(gate, 'const spinnerSince = '+(path === '/closed.js' ? null : since)+';')
         return route.fulfill({contentType:'text/javascript',body})
       }
       if (['/play-start-backup.mjs','/play-start-batch.mjs'].includes(path))
