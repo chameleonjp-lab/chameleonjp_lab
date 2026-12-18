@@ -2,6 +2,7 @@ name: Adversarial receipt verification (PR only)
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'docs/chameleonjp-lab/sql/common-score-receipt-v1.sql'
       - 'docs/chameleonjp-lab/18_common_score_receipts.md'
@@ -12,8 +13,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: lab-pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   receipt-postgres:
+    if: github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, '[lab-ci]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     services:
