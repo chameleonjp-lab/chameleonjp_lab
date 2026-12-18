@@ -10,8 +10,8 @@ const officialOrigin = 'https://chameleonjp-lab.github.io';
 const officialOrigins = new Set([officialOrigin, 'https://chameleonjp.com']);
 // Every game is off until its actual start hooks, mode mapping, receipts and the
 // accepting receiver have been proved. Existing V1 receipts never move to V2.
-// Closed until the reviewed receiver is enabled. Unix milliseconds, inclusive.
-const spinnerSince = null;
+// Head Spinner only. Inclusive, 2026-12-18 23:25 JST. Keep the same cutoff on retry.
+const spinnerSince = 1797603900000;
 const BATCH_MODES = Object.freeze({});
 const legacy = new Map();
 const ingress = new Map();
