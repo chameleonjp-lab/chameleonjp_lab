@@ -329,3 +329,49 @@ test('a Rotation wake waits even when only already-promoted primary rows are vis
  await pending;
  assert.equal(completed,true);
 });
+
+test('a handoff queued during a Rotation scan must fill the first reservation',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../play-start.js',import.meta.url),'utf8');
+ const sender=source.slice(source.indexOf('function canSendLegacy('),source.indexOf('async function drainLegacy('));
+ for(const queuedFirst of [true,false]){
+  const rows=Array.from({length:17},(_,i)=>row(i+1));
+  const legacy=new Map(),journalLegacy=new Set(),requests=[];
+  const expose=items=>items.forEach(r=>{legacy.set(r.id,r);journalLegacy.add(r.id);});
+  expose(rows.slice(0,14));
+  const api={
+   async reserveRotationLegacyList(group){
+    requests.push(group.map(r=>r.id));
+    return {retry:{due:now+60_000,attempts:1}}; // observe selection without a network request
+   },
+   async finishRotationLegacyList(){assert.fail('unowned reservation');},
+  };
+  const scope={
+   legacy,journalLegacy,legacyCooldown:{due:0,attempts:0},minute:60_000,
+   journalListSlugs:new Set(['rotation_reversi','porch_pirate']),ROTATION_REVERSI:'rotation_reversi',
+   disputedStarts:new Set(),deferredPrimary:new Set(),deferredLocalPair:new Set(),ingress:new Map(),
+   legacyShadow:'shadow-',legacyPrefix:'legacy-',batchPrefix:'batch-',primaryKeysReadable:()=>true,
+   retained:()=>false,readStoredStart:()=>null,backupRow:r=>r,openFallback:async()=>api,
+   recover(){},delayLegacy(){},emit:assert.fail,navigator:{onLine:true},Date:{now:()=>now},
+   globalThis:{crypto:{randomUUID:()=>id(99)}}
+  };
+  // Use the actual selection and reservation logic. Release both reads by
+  // hand, trying both orders of the callbacks attached to the first read.
+  const client=new Function(...Object.keys(scope),'let shadowBusy;\n'+sender+
+   '\nreturn {sendOneV1,scan:p=>{shadowBusy=p;}};')(...Object.values(scope));
+  const first=Promise.withResolvers(),second=Promise.withResolvers();
+  client.scan(first.promise);
+  const queue=()=>first.promise.then(()=>client.scan(second.promise));
+  if(queuedFirst)queue();
+  const sent=client.sendOneV1(false);
+  if(!queuedFirst)queue();
+  first.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[],'14 of 17 receipts is an incomplete scan');
+  expose(rows.slice(14));
+  second.resolve();
+  await sent;
+  assert.deepEqual(requests,[rows.slice(0,16).map(r=>r.id)]);
+  assert.equal(legacy.size,17,'a reservation without acknowledgement must not delete receipts');
+ }
+});
