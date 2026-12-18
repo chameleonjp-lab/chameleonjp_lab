@@ -12,7 +12,8 @@ for (const n of [0,1,2]) {
   const rows=games.filter(g=>g.slug===slug).map(catalog.withVerifiedPlayUrl);
   assert.equal(rows.length,1);
   assert.equal(rows[0].url,'https://chameleonjp.com/head_spinner/');
-  assert(rows[0].playOnly && !rows[0].releaseDate);
+  assert.equal(rows[0].playOnly,true);
+  assert.equal(rows[0].releaseDate,'2026-12-19');
   assert.equal(catalog.areaByGame.get(slug),'action');
   const generated=renderGuide(guide,index,Array(n).fill({
     game_slug:slug,is_active:true,title:'obsolete',game_url:'https://invalid.example/'
