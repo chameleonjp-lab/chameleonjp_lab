@@ -1,6 +1,7 @@
 name: Adversarial START verification (PR only)
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'scripts/fixtures/common-start-ledger.sql'
       - 'scripts/fixtures/common-start-wrappers.sql'
@@ -19,8 +20,13 @@ on:
       - '.github/workflows/start-adversarial.yml'
 permissions:
   contents: read
+concurrency:
+  group: lab-pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   start-postgres:
+    if: github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, '[lab-ci]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     services:

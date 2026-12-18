@@ -1,6 +1,7 @@
 name: Porch Pirate and Lab start integration
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'play-start.js'
       - 'play-start-backup.mjs'
@@ -12,13 +13,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: lab-pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   game-to-lab-count:
+    if: github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, '[lab-ci]')
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, webkit]
     container:
       image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
       options: --ipc=host
@@ -43,12 +45,22 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - name: Play a fixed game build against versioned isolated Lab SQL
-        env:
-          START_COUNT_ENGINE: ${{ matrix.engine }}
-          JOURNAL_CHECKOUT: ${{ github.workspace }}/journal-isolated
-          PORCH_CHECKOUT: ${{ github.workspace }}/porch-isolated
+      - name: Verify pinned fixture revisions
+        id: fixtures
         run: |
           test "$(git -C porch-isolated rev-parse HEAD)" = 9edba8651d778d8c3feae74e6b0010deeca03f91
           test "$(git -C journal-isolated rev-parse HEAD)" = 5dd6ab106871dc38bd94a1e954d8bed93c4077cf
-          node scripts/test-porch-lab-start-game-browser.mjs
+      - name: Check integration in Chromium
+        env:
+          START_COUNT_ENGINE: chromium
+          JOURNAL_CHECKOUT: ${{ github.workspace }}/journal-isolated
+          PORCH_CHECKOUT: ${{ github.workspace }}/porch-isolated
+        run: node scripts/test-porch-lab-start-game-browser.mjs
+      - name: Check integration in WebKit
+        # Report both engines even when Chromium fails. Never run with an incomplete fixture.
+        if: ${{ !cancelled() && steps.fixtures.outcome == 'success' }}
+        env:
+          START_COUNT_ENGINE: webkit
+          JOURNAL_CHECKOUT: ${{ github.workspace }}/journal-isolated
+          PORCH_CHECKOUT: ${{ github.workspace }}/porch-isolated
+        run: node scripts/test-porch-lab-start-game-browser.mjs

@@ -2,6 +2,7 @@ name: Validate experiment lab
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -15,6 +16,7 @@ concurrency:
 
 jobs:
   validate:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, '[lab-ci]')
     runs-on: ubuntu-24.04
     container:
       # Keep the browser image in sync with the Playwright version in package-lock.json.

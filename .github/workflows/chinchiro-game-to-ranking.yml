@@ -1,6 +1,7 @@
 name: Chinchiro start-to-ranking rehearsal
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'scripts/test-chinchiro-game-to-ranking-browser.mjs'
       - '.github/workflows/chinchiro-game-to-ranking.yml'
@@ -9,14 +10,15 @@ on:
 
 permissions:
   contents: read
+concurrency:
+  group: lab-pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   start-to-ranking:
+    if: github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, '[lab-ci]')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, webkit]
     container:
       image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
       options: --ipc=host
@@ -34,10 +36,19 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - name: Compare client routes using a disposable local database
-        env:
-          START_COUNT_ENGINE: ${{ matrix.engine }}
-          CHINCHIRO_CHECKOUT: ${{ github.workspace }}/chinchiro-isolated
+      - name: Verify pinned fixture revisions
+        id: fixtures
         run: |
           test "$(git -C chinchiro-isolated rev-parse HEAD)" = 620cc27b824685629b4eb89d601cbda928ee25b3
-          node scripts/test-chinchiro-game-to-ranking-browser.mjs
+      - name: Check integration in Chromium
+        env:
+          START_COUNT_ENGINE: chromium
+          CHINCHIRO_CHECKOUT: ${{ github.workspace }}/chinchiro-isolated
+        run: node scripts/test-chinchiro-game-to-ranking-browser.mjs
+      - name: Check integration in WebKit
+        # Report both engines even when Chromium fails. Never run with an incomplete fixture.
+        if: ${{ !cancelled() && steps.fixtures.outcome == 'success' }}
+        env:
+          START_COUNT_ENGINE: webkit
+          CHINCHIRO_CHECKOUT: ${{ github.workspace }}/chinchiro-isolated
+        run: node scripts/test-chinchiro-game-to-ranking-browser.mjs
