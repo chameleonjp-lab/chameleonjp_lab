@@ -500,6 +500,13 @@ async function sendOneV1(closing) {
   const recovering=shadowBusy;
   if(!closing&&recovering&&[...legacy.values()].some(play=>journalListSlugs.has(play.slug))){
     await recovering;
+    // Durable handoffs that joined this scan queue one more read in .then().
+    // Let those callbacks run even if this sender joined first. Wait for
+    // that snapshot only, without polling, starting extra reads or waiting
+    // forever for unrelated starts that arrive later.
+    await Promise.resolve();
+    const handoffScan=shadowBusy;
+    if(handoffScan && handoffScan!==recovering)await handoffScan;
     recover();
   }
   if (navigator.onLine===false||!canSendLegacy(Date.now(),closing)) return;
