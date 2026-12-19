@@ -1933,10 +1933,6 @@
           return true;
         }
         playsEl.textContent = formatNumber(stats.totalPlayCount) + "回";
-        if (stats.stale) {
-          const asOf = new Date(Date.parse(stats.asOf) + 9 * 3600000).toISOString().slice(0,16).replace("T"," ");
-          playsEl.textContent += " (" + asOf + " JST)";
-        }
         return true;
       }
       if (!playersEl) return false;
