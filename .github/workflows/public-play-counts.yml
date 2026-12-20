@@ -30,6 +30,7 @@ jobs:
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
       - name: Publish only the checked summary to the data branch
         env:
@@ -51,8 +52,14 @@ jobs:
           fi
           cp "$RUNNER_TEMP/play-counts.json" play-counts.json
           git add -- play-counts.json
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Refresh public play counts"
-          git push origin HEAD:refs/heads/lab-public-counts
+          if git diff --cached --quiet -- play-counts.json; then
+            printf '%s\n' 'Public play counts unchanged; skipping data branch update.'
+          else
+            code=$?
+            test "$code" = 1 || exit "$code"
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Refresh public play counts"
+            git push origin HEAD:refs/heads/lab-public-counts
+          fi
 
   deploy:
     needs: publish
@@ -76,3 +83,5 @@ jobs:
       - name: Deploy hourly statistics
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
