@@ -7,8 +7,8 @@ const cover = game + 'assets/head-spinner-share.jpg'
 const languages = ['ja','en','es','pt-BR','zh-Hans','fr','de','ko','ru','it','zh-Hant','id','tr','vi','th']
 const now = Date.parse('2026-01-31T18:00:00Z')
 
-async function checkLanguages(page, value, suffix) {
-  // Compare rendered values with the actual locale columns, including the JST suffix.
+async function checkLanguages(page, value) {
+  // Compare the count-only display with the actual locale columns.
   const rows = await page.evaluate(languages => {
     const text = selector => document.querySelector(selector).textContent
     const dictionary = new Map(window.LabI18nRows.map(row => [row[0],row]))
@@ -32,7 +32,7 @@ async function checkLanguages(page, value, suffix) {
     assert.match(row.description, /20/)
     if (i) assert.notEqual(row.description, rows[0].description)
     const space = ['ja','zh-Hans','zh-Hant','ko'].includes(row.language) ? '' : ' '
-    const expected = value === null ? row.unavailable : value === 'missing' ? row.missing : value + space + row.unit + suffix
+    const expected = value === null ? row.unavailable : value === 'missing' ? row.missing : value + space + row.unit
     assert.equal(row.count, expected, row.language + ' count')
   }
 }
@@ -70,7 +70,6 @@ async function checkCatalog(browser,engine) {
   const puzzle = {game_slug:'binkarabin',title:'Puzzle',game_url:'https://chameleonjp.com/binkarabin/',is_active:true}
   for (const n of [null,'missing',0,3,7]) {
     const age = n === 7 ? 3*3600000+1 : n === 3 ? 3*3600000 : 0
-    const suffix = n === 7 ? ' (2026-01-31 23:59 JST)' : ''
     snapshot = n === null ? null : {
       schema_version:1,generated_at:new Date(now-age).toISOString(),
       stats:n === 'missing' ? {} : {head_spinner:{total_play_count:n}},
@@ -100,14 +99,14 @@ async function checkCatalog(browser,engine) {
     await p.fill('#gameSearch','Head Spinner')
     await card.locator('button.accordion-toggle').click()
     await p.waitForFunction(expected => document.querySelector('#plays-head_spinner').textContent === expected,
-      n === null ? '取得できませんでした' : n === 'missing' ? '未集計' : n+'回'+suffix)
+      n === null ? '取得できませんでした' : n === 'missing' ? '未集計' : n+'回')
     assert.equal(await card.locator('.actions a').getAttribute('href'),game)
     assert.equal(await card.locator('.live-cover').getAttribute('src'),cover)
     await card.locator('.game-thumbnail').waitFor()
     assert.equal(await card.locator('.game-thumbnail img').getAttribute('src'),cover)
     await card.locator('.share-button').click()
     assert.deepEqual(await p.evaluate(() => window.shared.match(/https?:\/\/\S+/g)),[game])
-    await checkLanguages(p,n,suffix)
+    await checkLanguages(p,n)
     const refresh = () => p.evaluate(() => {
       snapshotPromise = null
       return fetchGameStats({slug:'head_spinner'})
