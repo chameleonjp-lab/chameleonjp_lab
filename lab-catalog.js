@@ -30,6 +30,7 @@ const LabCatalog = (() => {
     title: "ヘッドスピナー",
     url: "https://chameleonjp.com/head_spinner/",
     description: "左右にスワイプしてヘッドスピンを開始。加速しながら傾きと反対側の円をタップして、20秒で何回転できるかに挑戦！ 100回転ごとに5秒延長。",
+    releaseDate: "2026-12-19",
     displayOrder: 78,
     isActive: true,
     playOnly: true

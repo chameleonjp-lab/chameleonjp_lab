@@ -81,7 +81,11 @@ async function checkCatalog(browser,engine) {
     const card = p.locator('#game-head_spinner')
     await card.waitFor()
     assert.equal(await card.count(),1)
-    assert.equal(await p.locator('#detail-head_spinner,#players-head_spinner,#game-head_spinner time').count(),0)
+    assert.equal(await p.locator('#detail-head_spinner,#players-head_spinner').count(),0)
+    const releaseTime = card.locator('time')
+    assert.equal(await releaseTime.count(),1)
+    assert.equal(await releaseTime.getAttribute('datetime'),'2026-12-19')
+    assert.equal(await releaseTime.textContent(),'2026.12.19')
     assert.equal(await card.getAttribute('data-area'),'action')
     if (n === 0) {
       await p.click('.map-pin[data-area=puzzle]')
