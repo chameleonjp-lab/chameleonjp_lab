@@ -26,6 +26,15 @@ const LabCatalog = (() => {
 
   // Curated games that show a play counter without a score ranking.
   const PLAY_ONLY_GAMES = [{
+    slug: "inu_to_amayadori",
+    title: "とある村で犬を雨宿りさせる事になった",
+    url: "https://chameleonjp.com/inu_to_amayadori/",
+    description: "雨の日、うちの玄関に黒い犬が1匹。小さな山の村で、犬と過ごす3日間。",
+    releaseDate: "2026-12-22",
+    displayOrder: 79,
+    isActive: true,
+    playOnly: true
+  }, {
     slug: "head_spinner",
     title: "ヘッドスピナー",
     url: "https://chameleonjp.com/head_spinner/",
@@ -47,7 +56,7 @@ const LabCatalog = (() => {
 
   function withPlayOnlyGames(games) {
     // Always use reviewed copy, even if an old snapshot contains duplicates.
-    games = games.filter(game => game.slug !== "head_spinner");
+    games = games.filter(game => game.slug !== "head_spinner" && game.slug !== "inu_to_amayadori");
     const exists = new Set(games.map(game => game.slug));
     const countOnly = new Set(PLAY_ONLY_GAMES.map(game => game.slug));
     return [...games.map(game => countOnly.has(game.slug) ? {...game, playOnly:true} : game),
@@ -99,7 +108,7 @@ const LabCatalog = (() => {
   ]);
 
   function withVerifiedPlayUrl(game) {
-    if (game.slug === "head_spinner") return game;
+    if (game.slug === "head_spinner" || game.slug === "inu_to_amayadori") return game;
     const original = game.url;
     // Keep lookup keys stable if a new catalog outlives a rollback.
     const key = typeof original === "string"
@@ -236,6 +245,7 @@ const LabCatalog = (() => {
   }
 
   const areas = {
+    story: { label: "物語", symbol: "☂", games: ["inu_to_amayadori"] },
     action: { label: "アクション", symbol: "ϟ", games: "head_spinner bekutoru faitofuraito galaxy_shark goriragouu haken_no_santaclaus himatubushi hito_wo_yurusuna ikagetto inubo johba junglegym_onigokko kakomare kanijan koroshine maron_hikou medjedshin_ha_mamotteru mojisu_mahou songen_wo_kakeyouka songen_wo_kakeyouka2 songen_wo_kakeyouka3 takkeu tsunawataru uchikaeru yume_wo_mitandakedosa".split(" ") },
     puzzle: { label: "パズル", symbol: "◇", games: "binkarabin chameleol emojihiroi iroate ironarabe jouzunikakerukana kodomodemo_toketyau kuma_no_fpsagashi liquid_reversi rotation_reversi masumen matigaimikke sabasaba sainome sandoicchi shiwakezaru tomatooku toremeshi".split(" ") },
     timing: { label: "タイミング", symbol: "◎", games: "anatano_1byou elevator_jump hanabin juuden_ga maketara_omaenoseidakara meoshi_wo_seisu paripari porch_pirate saisupi suitekicatch toraniyasashiku torebaiinoyo".split(" ") }

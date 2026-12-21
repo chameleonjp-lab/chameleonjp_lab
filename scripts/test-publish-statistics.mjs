@@ -41,6 +41,15 @@ test('publishes the public fields and fails before marking an incomplete build',
   await assert.rejects(publishStatistics(await fixture(),request),/invalid public statistics/);
   delete stats.head_spinner;
   data.games.pop();
+  const story=await fixture();
+  data.games.push({game_slug:'inu_to_amayadori',title:'とある村で犬を雨宿りさせる事になった',is_active:true,game_url:'https://chameleonjp.com/inu_to_amayadori/'});
+  stats.inu_to_amayadori={total_play_count:2,player_count:0};
+  await publishStatistics(story,request);
+  assert.deepEqual(JSON.parse(await readFile(join(story,'public-stats.json'),'utf8')).stats.inu_to_amayadori,{total_play_count:2});
+  assert.doesNotMatch(await readFile(join(story,'ranking-index.json'),'utf8'),/inu_to_amayadori/);
+  await assert.rejects(readFile(join(story,'boards/inu_to_amayadori.json')), {code:'ENOENT'});
+  data.games.pop();
+  delete stats.inu_to_amayadori;
   const incomplete=await fixture();
   data.games.push({...data.games[0],game_slug:'missing'});
   stats.missing=stats.game;

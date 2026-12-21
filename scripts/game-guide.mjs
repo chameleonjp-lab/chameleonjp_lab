@@ -42,13 +42,14 @@ export function renderGuide(template, index, rows) {
     // Never turn a double slash into a network-path reference.
     const localGame = ['https://chameleonjp-lab.github.io', 'https://chameleonjp.com'].includes(url.origin)
       && /^\/[a-z0-9_-]+\/$/i.test(url.pathname);
-    const link = localGame && !['porch_pirate','head_spinner'].includes(game.slug) ? url.pathname + url.search + url.hash : url.href;
+    const link = localGame && !['porch_pirate','head_spinner','inu_to_amayadori'].includes(game.slug) ? url.pathname + url.search + url.hash : url.href;
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
     const reviewed = reviewedGuideCopy.get(game.slug);
     const description = reviewed?.url === url.href && reviewed.previous === game.description
       ? reviewed.description : game.description;
     const coverUrl = {
+      inu_to_amayadori: 'https://chameleonjp.com/inu_to_amayadori/art/share.jpg',
       head_spinner: 'https://chameleonjp.com/head_spinner/assets/head-spinner-share.jpg',
       porch_pirate: 'https://chameleonjp.com/porch_pirate/assets/art/share-frame.jpg?v=2',
       mojisu_mahou: '/mojisu_mahou/assets/share-mage.jpg',

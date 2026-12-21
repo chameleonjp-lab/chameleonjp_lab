@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=fec0d6575ab0" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=911af2b3b715" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -35,7 +35,7 @@
   <script src="./i18n/ranking.js?v=20261205-chinchiro"></script>
   <script src="./i18n/games-1.js?v=20261120-15lang"></script>
   <script src="./i18n/games-2.js?v=20261120-15lang"></script>
-  <script src="./i18n/games-3.js?v=784e538e3db2"></script>
+  <script src="./i18n/games-3.js?v=8035cf2f3e3b"></script>
   <script src="./i18n/extras.js?v=20261215-summary-snapshot"></script>
   <script src="./i18n/runtime.js?v=20261128-directory"></script>
 
@@ -172,7 +172,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=fec0d6575ab0"></script>
+  <script src="./lab-catalog.js?v=911af2b3b715"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1384,6 +1384,7 @@
 
     const GAME_THUMBNAILS = new Map([
       ["kubitori_hyakushou/", "assets/images/share.jpg"],
+      ["inu_to_amayadori/", "art/share.jpg"],
       ["head_spinner/", "assets/head-spinner-share.jpg"],
       ["porch_pirate/", "assets/art/share-frame.jpg?v=2"],
       ["rotation_reversi/", "assets/images/rotation-reversi-share-v1.jpg"],
@@ -1882,12 +1883,16 @@
       }
     }
 
+    function showPlayCountOnly(game) {
+      return game?.slug === "head_spinner" || game?.slug === "inu_to_amayadori";
+    }
+
     async function fetchGameStats(game) {
-      if (game?.slug === "head_spinner") {
+      if (showPlayCountOnly(game)) {
         try {
           const doc = publishedStats ? await readPublishedStats() : await requestGameStats("lab_public_stats_v1", {});
-          if (doc?.stats && !Object.hasOwn(doc.stats, "head_spinner")) return {unmeasured:true};
-          const stats = normalizeStats(doc?.stats?.head_spinner, true);
+          if (doc?.stats && !Object.hasOwn(doc.stats, game.slug)) return {unmeasured:true};
+          const stats = normalizeStats(doc?.stats?.[game.slug], true);
           if (!stats) return null;
           const time = Date.parse(doc.generated_at);
           if (!Number.isFinite(time) || time > Date.now() + 60000) return null;
@@ -1928,7 +1933,7 @@
       const playsEl = document.getElementById(`plays-${game.slug}`);
       const playersEl = document.getElementById(`players-${game.slug}`);
       if (!playsEl || !stats) return false;
-      if (game.slug === "head_spinner") {
+      if (showPlayCountOnly(game)) {
         if (stats.unmeasured) {
           playsEl.textContent = "未集計";
           return true;
@@ -2156,7 +2161,7 @@
 
     function buildShareMessage(item) {
       let shareText = cleanText(item.shareText) || `${item.title || ""}\n${item.description || ""}`.trim();
-      if ((item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou" || item.slug === "elevator_jump" || item.slug === "tsunawataru" || item.slug === "haken_no_santaclaus" || item.slug === "otoshidama_chinchiro") && window.LabI18n) {
+      if ((item.slug === "inu_to_amayadori" || item.slug === "ikagetto" || item.slug === "songen_wo_kakeyouka3_online" || item.slug === "galaxy_shark" || item.slug === "mojisu_mahou" || item.slug === "elevator_jump" || item.slug === "tsunawataru" || item.slug === "haken_no_santaclaus" || item.slug === "otoshidama_chinchiro") && window.LabI18n) {
         shareText = shareText.split("\n").map(line => window.LabI18n.t(line)).join("\n");
       }
       const url = publishedGameUrl(cleanText(item.url));
@@ -2262,7 +2267,7 @@
     }
 
     function statsHtml(game) {
-      if (game.slug === "head_spinner") return `<div class="stats"><div class="stat-box" id="plays-box-head_spinner"><span class="stat-label">合計プレイ回数</span><span class="stat-value" id="plays-head_spinner">確認中</span></div></div>`;
+      if (showPlayCountOnly(game)) return `<div class="stats"><div class="stat-box" id="plays-box-${escapeHtml(game.slug)}"><span class="stat-label">合計プレイ回数</span><span class="stat-value" id="plays-${escapeHtml(game.slug)}">確認中</span></div></div>`;
       if (!publishedStats && game.slug === "rotation_reversi") return `<div class="stats"><div class="stat-box"><span class="stat-label">2026-12-12</span><span class="stat-value" id="plays-rotation_reversi">${formatNumber(rotationReportedPlays)}回</span></div></div>`;
       if (game.playOnly && game.slug !== "porch_pirate" && !(publishedStats && game.slug === "rotation_reversi")) return "";
       const grouped = isGroupedGame(game);
@@ -2630,8 +2635,8 @@
     async function loadStats(game) {
       const playsEl = document.getElementById(`plays-${game.slug}`);
       const playersEl = document.getElementById(`players-${game.slug}`);
-      if (!playsEl || (!playersEl && game.slug !== "head_spinner")) return false;
-      if (game.slug === "head_spinner") playsEl.textContent = "確認中";
+      if (!playsEl || (!playersEl && !showPlayCountOnly(game))) return false;
+      if (showPlayCountOnly(game)) playsEl.textContent = "確認中";
 
       const stats = await fetchGameStats(game);
       if (!playsEl.isConnected) return null;
@@ -2659,7 +2664,7 @@
 
       try {
         const stats = await loadStats(game);
-        if (stats && game.slug !== "head_spinner" && game.slug !== "chameleol") loadedGames.add(game);
+        if (stats && !showPlayCountOnly(game) && game.slug !== "chameleol") loadedGames.add(game);
       } finally {
         loadingGames.delete(game);
       }
