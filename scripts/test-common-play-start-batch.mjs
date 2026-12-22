@@ -37,6 +37,24 @@ function make({origin='https://chameleonjp-lab.github.io',disk=new Map(),activat
 }
 {
   const disk=new Map();
+  const slug='kubitori_hyakushou',network=[],clock={now:startTime},lock={held:false};
+  const one=make({origin:'https://chameleonjp.com',disk,network,clock,lock});
+  const two=make({origin:'https://chameleonjp.com',disk,network,clock,lock});
+  const ids=Array.from({length:17},(_,i)=>uuid(100+i));
+  for(const [i,id] of ids.entries()) (i%2 ? one : two).start(slug,{id,startedAt:startTime});
+  one.setResponse(ids.slice(0,16));two.setResponse(ids.slice(0,16));
+  clock.now+=59999;one.fire('pagehide');two.fire('online');await yieldToBrowser();
+  assert.equal(network.length,0,'do not submit per run or early on tab close');
+  clock.now++;one.fire('online');two.fire('online');await yieldToBrowser();
+  assert.deepEqual(network,[{p_game_slug:slug,p_play_ids:ids.slice(0,16)}]);
+  clock.now+=59999;two.fire('online');await yieldToBrowser();
+  assert.equal(network.length,1);
+  clock.now++;two.setResponse(true);two.fire('online');await yieldToBrowser();
+  assert.deepEqual(network[1],{p_game_slug:slug,p_play_id:ids[16]});
+  assert.ok(!ids.some(id=>disk.has(shadow+id)));
+}
+{
+  const disk=new Map();
   for(let i=0;i<90;i++){const id=uuid(i);disk.set(legacy+id,JSON.stringify({id,slug:i%2?'game':'other',time:startTime-365*86400000+i}));}
   const lock={held:false},network=[],clock={now:startTime};
   const a=make({disk,clock,network,lock,online:false});
