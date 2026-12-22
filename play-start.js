@@ -71,7 +71,7 @@ const journalListSlugs = new Set([ROTATION_REVERSI, PORCH_PIRATE]);
 // Unlike Rotation, these modes may still use the original single-ID receiver.
 const optionalListModes = new Set([
   'elevator_jump_hard_ej6_lift5', 'elevator_jump_normal_ej6_lift5', 'galaxy_shark',
-  'liquid_reversi', PORCH_PIRATE, 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
+  'inu_to_amayadori', 'liquid_reversi', PORCH_PIRATE, 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
 ]);
 let listUnavailableUntil = 0;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

@@ -109,7 +109,7 @@ for (const engine of [chromium, webkit]) {
     const card = page.locator('#game-ikagetto');
     await page.goto(home.href);
     await toggle.click();
-    assert.equal(await page.locator('.game-card:not(#game-rotation_reversi):not(#game-head_spinner)').count(), 1, 'active Supabase rows replace the ranked fallback list');
+    assert.equal(await page.locator('.game-card:not(#game-rotation_reversi):not(#game-head_spinner):not(#game-inu_to_amayadori)').count(), 1, 'active Supabase rows replace the ranked fallback list');
     assert.equal(await page.locator('#game-rotation_reversi').count(), 1, 'the play-only card stays listed');
     await card.getByText('Fishing plays', { exact: true }).waitFor();
     await card.getByText('Registered fishers', { exact: true }).waitFor();

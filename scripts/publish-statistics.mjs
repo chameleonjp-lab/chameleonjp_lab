@@ -33,13 +33,13 @@ export async function publishStatistics(stage, request = fetch) {
   }
   if (!boards || typeof boards !== 'object' || !Object.keys(boards).length) throw new Error('Missing rankings');
   const active = new Set(snapshot.games.map(g=>g.game_slug));
-  const separate = new Set(['head_spinner','chameleol','liquid_reversi','rotation_reversi','porch_pirate',...firstPages.map(p=>p.slug)]);
+  const separate = new Set(['head_spinner','inu_to_amayadori','chameleol','liquid_reversi','rotation_reversi','porch_pirate',...firstPages.map(p=>p.slug)]);
   for (const slug of active) {
     if (!separate.has(slug) && !Object.hasOwn(boards,slug)) throw new Error('Missing ranking for '+slug);
   }
   await mkdir(join(stage,'boards'));
   for (const [slug,board] of Object.entries(boards)) {
-    if (slug==='head_spinner') continue;
+    if (slug==='head_spinner' || slug==='inu_to_amayadori') continue;
     if (!active.has(slug)) throw new Error('Inactive ranking');
     const time = Date.parse(board.generated_at);
     if (!slugPattern.test(slug) || !Object.hasOwn(snapshot.stats,slug) || !Number.isFinite(time) ||
@@ -65,7 +65,7 @@ export async function publishStatistics(stage, request = fetch) {
     'game_slug','title','game_url','description','share_text','is_active','release_date','display_order'
   ]));
   const stats = Object.fromEntries(Object.entries(snapshot.stats).map(([slug,rec]) => [
-    slug, pick(rec,slug==='head_spinner'?['total_play_count']:['player_count','total_play_count'])
+    slug, pick(rec,slug==='head_spinner' || slug==='inu_to_amayadori'?['total_play_count']:['player_count','total_play_count'])
   ]));
   const monthly = snapshot.monthly.map(rec => pick(rec,['game_slug','play_count']));
   const publicDocument = {schema_version:1, generated_at:snapshot.generated_at, games, stats, monthly,
