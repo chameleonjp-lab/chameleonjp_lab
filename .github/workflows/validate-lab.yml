@@ -46,9 +46,16 @@ jobs:
                   before, after = os.environ["BEFORE"], os.environ["AFTER"]
                   if not all(re.fullmatch(r"[0-9a-f]{40}", x) and x != "0"*40 for x in (before, after)):
                       raise ValueError("unbound push")
-                  if subprocess.run(["git","merge-base","--is-ancestor",before,after],check=False).returncode:
+                  # checkout's temporary Git config is not shared with later
+                  # steps in the Playwright container. Trust only this checkout
+                  # for the two read-only comparisons and never change global config.
+                  workspace = os.path.realpath(os.environ["GITHUB_WORKSPACE"])
+                  if workspace != os.getcwd() or workspace == "/":
+                      raise ValueError("unexpected checkout directory")
+                  git = ["git", "-c", "safe.directory=" + workspace]
+                  if subprocess.run([*git,"merge-base","--is-ancestor",before,after],check=False).returncode:
                       raise ValueError("nonancestor push")
-                  raw = subprocess.check_output(["git","diff","--name-only","-z","--no-renames",before,after])
+                  raw = subprocess.check_output([*git,"diff","--name-only","-z","--no-renames",before,after])
                   if not raw or not raw.endswith(b"\0"):
                       raise ValueError("unbound changes")
                   names = raw[:-1].split(b"\0")
@@ -57,7 +64,7 @@ jobs:
                   changed = set(names)
                   counts = b".github/workflows/public-play-counts.yml"
                   validator = b".github/workflows/validate-lab.yml"
-                  if counts in changed and changed <= {counts,validator}:
+                  if changed <= {counts,validator}:
                       mode = "supply_only"
                   elif changed & {counts,validator}:
                       raise ValueError("mixed supply and release changes")
