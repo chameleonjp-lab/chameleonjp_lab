@@ -35,9 +35,9 @@ function make({origin='https://chameleonjp-lab.github.io',disk=new Map(),activat
   return {start:c.start,fire:t=>listeners[t](),network,batch,disk,
     setResponse:x=>response=x,setStorageFailed:x=>storageFailed=x,http:(status,ra='')=>{httpStatus=status;retryAfter=ra;},setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
 }
-{
+for(const slug of ['kubitori_hyakushou','usagi_no_hoshihiroi']) {
   const disk=new Map();
-  const slug='kubitori_hyakushou',network=[],clock={now:startTime},lock={held:false};
+  const network=[],clock={now:startTime},lock={held:false};
   const one=make({origin:'https://chameleonjp.com',disk,network,clock,lock});
   const two=make({origin:'https://chameleonjp.com',disk,network,clock,lock});
   const ids=Array.from({length:17},(_,i)=>uuid(100+i));
