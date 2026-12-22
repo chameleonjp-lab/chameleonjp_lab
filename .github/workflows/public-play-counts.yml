@@ -32,12 +32,35 @@ jobs:
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
-      - name: Publish only the checked summary to the data branch
+      - name: Publish the checked public counts documents to the data branch
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          # Export only the already published Pages JSON and its receipt.
+          # No private data, additional service, or credential is exported.
+          python3 - <<'PY_STATS'
+          import hashlib, json, os
+          from pathlib import Path
+          full = Path("dist/public-stats.json").read_bytes()
+          compat = Path(os.environ["RUNNER_TEMP"], "play-counts.json").read_bytes()
+          if not 0 < len(full) <= 2 * 1024 * 1024:
+              raise SystemExit("Unexpected public statistics size")
+          public = json.loads(full)
+          compact = json.loads(compat)
+          if set(public) != {"schema_version","generated_at","games","stats","monthly","summary"} or public["schema_version"] != 1:
+              raise SystemExit("Unexpected public statistics document")
+          if public["generated_at"] != compact["asOf"]:
+              raise SystemExit("Public statistics projections disagree on generation")
+          if len({row["game_slug"] for row in public["games"]}) != len(public["games"]) or {row["game_slug"] for row in public["games"]} != set(public["stats"]):
+              raise SystemExit("Public statistics catalog mismatch")
+          receipt = {"schema":1, "repository":os.environ["GITHUB_REPOSITORY"],
+                     "head":os.environ["GITHUB_SHA"], "run":os.environ["GITHUB_RUN_ID"],
+                     "attempt":os.environ["GITHUB_RUN_ATTEMPT"], "generated_at":public["generated_at"],
+                     "sha256":hashlib.sha256(full).hexdigest()}
+          Path(os.environ["RUNNER_TEMP"], "public-stats-receipt.json").write_text(json.dumps(receipt, separators=(",",":"))+"\n")
+          PY_STATS
           gh auth setup-git
           out="$RUNNER_TEMP/counts-repo"
           git init -q -b lab-public-counts "$out"
@@ -51,8 +74,10 @@ jobs:
             test "$code" = 2 || exit "$code"
           fi
           cp "$RUNNER_TEMP/play-counts.json" play-counts.json
-          git add -- play-counts.json
-          if git diff --cached --quiet -- play-counts.json; then
+          cp "$GITHUB_WORKSPACE/dist/public-stats.json" public-stats.json
+          cp "$RUNNER_TEMP/public-stats-receipt.json" public-stats-receipt.json
+          git add -- play-counts.json public-stats.json public-stats-receipt.json
+          if git diff --cached --quiet -- play-counts.json public-stats.json public-stats-receipt.json; then
             printf '%s\n' 'Public play counts unchanged; skipping data branch update.'
           else
             code=$?
