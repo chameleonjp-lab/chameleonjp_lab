@@ -236,7 +236,7 @@ test('static directory follows active modes, moved URLs and escaped catalog text
     { ...tiger, game_slug: 'songen_wo_kakeyouka3' },
     { ...tiger, game_slug: 'missing_url', game_url: '' }];
   const html = renderGuide(guide, index, rows);
-  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 5);
+  assert.equal((html.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 4);
   assert.match(html, /A &amp; B/);
   assert.match(html, /&lt;example&gt;/);
   assert.match(html, /href="\/toraniyasashiku\/"/);
@@ -244,8 +244,8 @@ test('static directory follows active modes, moved URLs and escaped catalog text
   assert.doesNotMatch(html, /hidden_game|songen_wo_kakeyouka3|missing_url/);
   assert.equal(html, renderGuide(html, index, rows));
   const noRanked = renderGuide(html, index, []);
-  assert.equal((noRanked.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 3);
-  assert.match(noRanked, /title-inu_to_amayadori/);
+  assert.equal((noRanked.match(/itemtype="https:\/\/schema.org\/VideoGame"/g) || []).length, 2);
+  assert.doesNotMatch(noRanked, /title-inu_to_amayadori/);
   assert.doesNotMatch(noRanked, /rank-inu_to_amayadori/);
   assert.match(noRanked, /title-head_spinner/);
   assert.doesNotMatch(noRanked, /rank-head_spinner/);
