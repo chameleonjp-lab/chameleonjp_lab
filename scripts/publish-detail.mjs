@@ -11,6 +11,7 @@ export async function writeRanking(root,path,generated_at,data) {
 }
 const pick = (row,keys) => Object.fromEntries(keys.map(key=>[key,row[key]]));
 const valid = n => Number.isSafeInteger(n) && n>=0;
+export const countOnlyGames = new Set(['head_spinner','inu_to_amayadori','kubitori_hyakushou','usagi_no_hoshihiroi']);
 const scoreFields = ['score_scale','score_decimals','score_order','score_unit','top_ranking_type',
   'score_label','first_score_label','best_score_label'];
 
@@ -107,14 +108,12 @@ export async function publishDetail(stage,api,key,request,document) {
   };
   const metadata=await get('games?is_active=eq.true&select=game_slug,'+scoreFields.join(','));
   const rows=new Map(metadata.map(row=>[row.game_slug,pick(row,scoreFields)]));
-  const details=games.filter(g=>g.game_slug!=='head_spinner' && g.game_slug!=='inu_to_amayadori' && g.game_slug!=='kubitori_hyakushou').map(game=>{
+  const details=games.filter(g=>!countOnlyGames.has(g.game_slug)).map(game=>{
     if(!rows.has(game.game_slug) || !/^https:\/\//.test(game.game_url)) throw Error('Missing active game');
     return {...game,...rows.get(game.game_slug)};
   });
   const counts={...stats};
-  delete counts.head_spinner;
-  delete counts.inu_to_amayadori;
-  delete counts.kubitori_hyakushou;
+  for(const slug of countOnlyGames) delete counts[slug];
   for (const slug of ['faitofuraito_normal','faitofuraito_easy']) if (active.has(slug)) {
     const [row]=await get('rpc/get_faitofuraito_play_stats_v1',{p_game_slug:slug});
     if(![row.total_play_count,row.player_count,row.unregistered_play_count].every(valid)) throw Error('Missing flight stats');

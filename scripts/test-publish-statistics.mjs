@@ -50,19 +50,21 @@ test('publishes the public fields and fails before marking an incomplete build',
   await assert.rejects(readFile(join(story,'boards/inu_to_amayadori.json')), {code:'ENOENT'});
   data.games.pop();
   delete stats.inu_to_amayadori;
-  const farmer=await fixture();
-  data.games.push({game_slug:'kubitori_hyakushou',title:'首取り百姓',is_active:true,game_url:'https://chameleonjp.com/kubitori_hyakushou/'});
-  stats.kubitori_hyakushou={total_play_count:5,player_count:0};
-  data.monthly.push({game_slug:'kubitori_hyakushou',play_count:4});
-  await publishStatistics(farmer,request);
-  const doc=JSON.parse(await readFile(join(farmer,'public-stats.json'),'utf8'));
-  assert.deepEqual(doc.stats.kubitori_hyakushou,{total_play_count:5});
-  assert.deepEqual(doc.monthly,data.monthly);
-  assert.doesNotMatch(await readFile(join(farmer,'ranking-index.json'),'utf8'),/kubitori_hyakushou/);
-  await assert.rejects(readFile(join(farmer,'boards/kubitori_hyakushou.json')), {code:'ENOENT'});
-  data.games.pop();
-  data.monthly.pop();
-  delete stats.kubitori_hyakushou;
+  for(const [slug,title] of [['kubitori_hyakushou','首獲り百姓'],['usagi_no_hoshihiroi','うさぎの星拾い']]) {
+    const stage=await fixture();
+    data.games.push({game_slug:slug,title,is_active:true,game_url:'https://chameleonjp.com/'+slug+'/'});
+    stats[slug]={total_play_count:5,player_count:0};
+    data.monthly.push({game_slug:slug,play_count:4});
+    await publishStatistics(stage,request);
+    const doc=JSON.parse(await readFile(join(stage,'public-stats.json'),'utf8'));
+    assert.deepEqual(doc.stats[slug],{total_play_count:5});
+    assert.deepEqual(doc.monthly,data.monthly);
+    assert.doesNotMatch(await readFile(join(stage,'ranking-index.json'),'utf8'),new RegExp(slug));
+    await assert.rejects(readFile(join(stage,'boards/'+slug+'.json')), {code:'ENOENT'});
+    data.games.pop();
+    data.monthly.pop();
+    delete stats[slug];
+  }
   const incomplete=await fixture();
   data.games.push({...data.games[0],game_slug:'missing'});
   stats.missing=stats.game;
