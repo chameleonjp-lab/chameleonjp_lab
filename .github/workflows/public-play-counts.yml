@@ -24,7 +24,7 @@ jobs:
           node-version: '24'
       - name: Build Pages and read the two prepared public documents
         env:
-          LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
+          LAB_PUBLIC_ORIGIN: 'https://chameleonjp.com'
           LAB_PUBLISH_STATISTICS: '1'
           LAB_LEGACY_COUNTS_OUTPUT: ${{ runner.temp }}/play-counts.json
         run: npm run build
@@ -69,10 +69,94 @@ jobs:
           if git ls-remote --exit-code origin refs/heads/lab-public-counts > /dev/null; then
             git fetch --quiet --depth 1 origin refs/heads/lab-public-counts
             git reset --quiet --hard FETCH_HEAD
+            branch_exists=1
           else
             code=$?
             test "$code" = 2 || exit "$code"
+            branch_exists=0
           fi
+          export BRANCH_EXISTS="$branch_exists"
+          decision=$(python3 - <<'PY_GENERATION'
+          from datetime import datetime,timezone,timedelta
+          from pathlib import Path
+          from hashlib import sha256
+          import json,re
+          def dt(s):
+              if not isinstance(s,str): raise ValueError('timestamp required')
+              v=datetime.fromisoformat(s.replace('Z','+00:00'))
+              if v.tzinfo is None or v.utcoffset() is None:raise ValueError('timezone required')
+              return v.astimezone(timezone.utc)
+          def doc(raw):
+              if not isinstance(raw,bytes) or not 0<len(raw)<=2*1024*1024:raise ValueError('invalid size')
+              def unique(pairs):
+                  d={}
+                  for k,v in pairs:
+                      if k in d:raise ValueError('duplicate key')
+                      d[k]=v
+                  return d
+              def nonfinite(value):raise ValueError('nonfinite number')
+              d=json.loads(raw,object_pairs_hook=unique,parse_constant=nonfinite)
+              if not isinstance(d,dict):raise ValueError('invalid document')
+              return d
+          def compact_info(raw):
+              c=doc(raw)
+              if type(c.get('version')) is not int or c.get('version')!=1 or not isinstance(c.get('summary'),dict) or not isinstance(c.get('monthly'),list):raise ValueError('invalid compact')
+              return dt(c['asOf'])
+          def verified(full,compat,receipt):
+              p,rec=doc(full),doc(receipt)
+              if set(p)!={'schema_version','generated_at','games','stats','monthly','summary'} or type(p['schema_version']) is not int or p['schema_version']!=1: raise ValueError('invalid full')
+              if not isinstance(p['games'],list) or not isinstance(p['stats'],dict) or not isinstance(p['summary'],dict) or not isinstance(p['monthly'],list):raise ValueError('invalid full shape')
+              if any(type(r) is not dict or r.get('is_active') is not True for r in p['games']):raise ValueError('inactive source game')
+              if len({r['game_slug'] for r in p['games']})!=len(p['games']) or {r['game_slug'] for r in p['games']}!=set(p['stats']):raise ValueError('catalog mismatch')
+              if (set(rec)!={'schema','repository','head','run','attempt','generated_at','sha256'}
+                  or type(rec['schema']) is not int or rec['schema']!=1 or rec['repository']!='chameleonjp-lab/chameleonjp_lab'
+                  or any(type(rec[k]) is not str or not re.fullmatch(pattern,rec[k]) for k,pattern in
+                         [('head','[0-9a-f]{40}'),('run','[1-9][0-9]*'),('attempt','[1-9][0-9]*'),('sha256','[0-9a-f]{64}')])):
+                  raise ValueError('invalid receipt')
+              t=dt(p['generated_at'])
+              if t!=compact_info(compat) or rec['generated_at']!=p['generated_at'] or rec.get('sha256')!=sha256(full).hexdigest():raise ValueError('inconsistent generation')
+              return t
+          def decide(incoming,previous,now,branch_exists):
+              f,c,r=incoming
+              nf,nc,nr=previous
+              t=verified(f,c,r)
+              if t>now+timedelta(seconds=60):raise ValueError('future generation')
+              if nf is None and nr is None:
+                  if nc is None:
+                      if branch_exists:raise ValueError('existing branch missing snapshot')
+                      return 'install'
+                  old=compact_info(nc)
+                  if t<old or (t==old and c!=nc):raise ValueError('legacy generation conflict')
+                  return 'install'
+              if nf is None or nc is None or nr is None:raise ValueError('partial old generation')
+              old=verified(nf,nc,nr)
+              if t<old:raise ValueError('older generation')
+              if t==old:
+                  if f!=nf or c!=nc:raise ValueError('same generation differs')
+                  return 'unchanged'
+              return 'install'
+
+          import os
+          def read(path, optional=False):
+              path=Path(path)
+              if path.is_symlink():raise ValueError("linked receipt")
+              if optional and not path.exists():return None
+              if not path.is_file():raise ValueError("not regular file")
+              with path.open("rb") as f:data=f.read(2*1024*1024+1)
+              if not 0<len(data)<=2*1024*1024:raise ValueError("invalid size")
+              return data
+          temp=Path(os.environ["RUNNER_TEMP"])
+          incoming=(read(Path(os.environ["GITHUB_WORKSPACE"])/"dist/public-stats.json"),read(temp/"play-counts.json"),read(temp/"public-stats-receipt.json"))
+          previous=tuple(read(x,True) for x in ("public-stats.json","play-counts.json","public-stats-receipt.json"))
+          decision=decide(incoming,previous,datetime.now(timezone.utc),os.environ["BRANCH_EXISTS"]=="1")
+          print(decision)
+          PY_GENERATION
+          )
+          if test "$decision" = unchanged; then
+            printf '%s\n' 'Same public statistics generation; receipt retry does not alter the data branch.'
+            exit 0
+          fi
+          test "$decision" = install
           cp "$RUNNER_TEMP/play-counts.json" play-counts.json
           cp "$GITHUB_WORKSPACE/dist/public-stats.json" public-stats.json
           cp "$RUNNER_TEMP/public-stats-receipt.json" public-stats-receipt.json
@@ -83,30 +167,6 @@ jobs:
             code=$?
             test "$code" = 1 || exit "$code"
             git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Refresh public play counts"
+            test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
             git push origin HEAD:refs/heads/lab-public-counts
           fi
-
-  deploy:
-    needs: publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    concurrency:
-      group: lab-pages-production
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Verify the published commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
-      - name: Deploy hourly statistics
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
