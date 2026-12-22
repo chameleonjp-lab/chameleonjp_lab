@@ -61,7 +61,7 @@ for (const engine of [chromium, webkit]) {
     await page.goto(base + '?lang=en');
     const sort = page.locator('#gameSortSelect');
     const cardOrder = () => page.locator('#gameList > .game-card').evaluateAll(cards => cards.map(card => card.id));
-    const newestOrder = ['game-inu_to_amayadori', 'game-head_spinner', 'game-rotation_reversi', 'game-inubo', 'game-iroate', 'game-torani_yasashiku'];
+    const newestOrder = ['game-head_spinner', 'game-rotation_reversi', 'game-inubo', 'game-iroate', 'game-torani_yasashiku'];
     await page.waitForFunction(() => document.querySelector('#sortStatus').textContent.includes('Recently added'));
     assert.equal(await page.locator('#gameCount').textContent(), String(newestOrder.length));
     await page.locator('.hero-art').evaluate(image => image.decode());

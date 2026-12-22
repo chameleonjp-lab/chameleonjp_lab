@@ -13,8 +13,8 @@ test('every public catalog title maps to a repository and each archived counting
  const visible=[...html.matchAll(/<h3 id="title-([^"]+)"><a[^>]+href="\/([a-zA-Z0-9_-]+)\/"/g)];
  // The archived portfolio predates this separate play-only candidate.
  assert.equal((html.match(/<h3 id="title-head_spinner"><a itemprop="url" href="https:\/\/chameleonjp\.com\/head_spinner\/"/g)||[]).length,1);
- assert.equal((html.match(/<h3 id="title-inu_to_amayadori"><a itemprop="url" href="https:\/\/chameleonjp\.com\/inu_to_amayadori\/"/g)||[]).length,1);
- assert.equal(visible.length+2,(html.match(/<h3 id="title-/g)||[]).length,'both later count-only releases use canonical absolute paths');
+ assert.doesNotMatch(html, /inu_to_amayadori|#story/);
+ assert.equal(visible.length+1,(html.match(/<h3 id="title-/g)||[]).length,'only Head Spinner uses its canonical absolute path');
  assert.ok(visible.length>0,'catalog headings and repository URLs must remain parseable');
  assert.equal(new Set(visible.map(m=>m[1])).size,visible.length);
  const list=inventory.split('\n').flatMap(line=>{
@@ -303,4 +303,18 @@ test('fixed public snapshot covers newer counted sites without changing archived
  assert.throws(()=>verifyPublicRoster(wrongRoute,archived),/repository path mismatch/);
  const noStats=structuredClone(snapshot);noStats.statsKeys.pop();
  assert.throws(()=>verifyPublicRoster(noStats,archived),/stats keys differ/);
+});
+
+test('a stale public snapshot cannot restore the withdrawn story',async()=>{
+ const {withPlayOnlyGames,isVisibleGame,areas}= (await import('../lab-catalog.js')).default;
+ const stale={slug:'inu_to_amayadori',isActive:true};
+ for(const live of [true,false]){
+  assert.equal(isVisibleGame(stale,live),false);
+  for(const rows of [[],[stale,stale]]){
+   const visible=withPlayOnlyGames(rows).filter(game=>isVisibleGame(game,live));
+   assert.ok(!visible.some(game=>game.slug===stale.slug));
+   assert.equal(visible.filter(game=>game.slug==='head_spinner').length,1);
+  }
+ }
+ assert.ok(!areas.story);
 });

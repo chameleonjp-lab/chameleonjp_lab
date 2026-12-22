@@ -229,9 +229,9 @@ for (const engine of [chromium, webkit]) {
     await cards.first().waitFor({ timeout: 3000 });
     const initial = await slugs();
     assert.ok(initial.length > liveRows.length);
-    assert.equal(initial[0], 'inu_to_amayadori');
-    assert.equal(initial[1], 'head_spinner');
-    assert.equal(initial[2], 'rotation_reversi', 'unranked feature appears in newest order');
+    assert.ok(!initial.includes('inu_to_amayadori'));
+    assert.equal(initial[0], 'head_spinner');
+    assert.equal(initial[1], 'rotation_reversi', 'unranked feature appears in newest order');
     assert.equal(await page.locator('#game-rotation_reversi img.live-cover').getAttribute('src'),
       'https://chameleonjp-lab.github.io/rotation_reversi/assets/images/rotation-reversi-share-v1.jpg');
     const banner = page.locator('#diagnosisBannerImage');
@@ -255,7 +255,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await search.inputValue(), 'iroate');
     assert.ok(await opener.evaluate(button => button === document.activeElement));
     await page.locator('#clearFilters').tap();
-    assert.deepEqual(await slugs(), ['inu_to_amayadori', 'head_spinner', 'rotation_reversi', 'liquid_reversi', 'iroate']);
+    assert.deepEqual(await slugs(), ['head_spinner', 'rotation_reversi', 'liquid_reversi', 'iroate']);
     await page.locator('[data-accordion="rotation_reversi"]').tap();
     const rotationDialog = page.locator('#dialog-rotation_reversi');
     assert.equal(await rotationDialog.locator('#plays-rotation_reversi').textContent(), '65,000回');
