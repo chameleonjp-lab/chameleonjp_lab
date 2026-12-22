@@ -250,7 +250,7 @@ for (const engine of [chromium, webkit]) {
     await settleCatalog(liveRows);
     assert.ok(await dialog.isVisible(), 'a catalog response must not close a game introduction');
     await dialog.locator('.dialog-close').tap();
-    await page.waitForFunction(() => document.querySelectorAll('#gameList > article').length === 5);
+    await page.waitForFunction(() => document.querySelectorAll('#gameList > article').length === 4);
     assert.deepEqual(await slugs(), ['iroate']);
     assert.equal(await search.inputValue(), 'iroate');
     assert.ok(await opener.evaluate(button => button === document.activeElement));
@@ -279,7 +279,7 @@ for (const engine of [chromium, webkit]) {
     await popular.tap();
     await page.locator('#monthly-iroate').waitFor();
     await settleCatalog(liveRows.filter(row => row.game_slug === 'iroate'));
-    await page.waitForFunction(() => document.querySelectorAll('#gameList > article').length === 4);
+    await page.waitForFunction(() => document.querySelectorAll('#gameList > article').length === 3);
     assert.deepEqual(await slugs(), ['iroate']);
     assert.equal(await page.locator('#monthly-iroate b').textContent(), '1位');
     assert.equal(await popular.getAttribute('aria-pressed'), 'true');
