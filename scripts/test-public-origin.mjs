@@ -79,9 +79,13 @@ test('the catalog accepts canonical game links only, without credentials, ports 
   }
 });
 
-test('both Pages builds default to GitHub Pages and honor the same release variable', async () => {
-  const setting = "LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}";
-  for (const workflow of ['public-play-counts', 'validate-lab']) {
+const validationOrigin = "LAB_PUBLIC_ORIGIN: ${{ steps.scope.outputs.production_mode == 'supply_only' && 'https://chameleonjp.com' || vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}";
+
+test('count exports use the canonical origin and normal Lab builds honor the release variable', async () => {
+  for (const [workflow, setting] of [
+    ['public-play-counts', "LAB_PUBLIC_ORIGIN: 'https://chameleonjp.com'"],
+    ['validate-lab', validationOrigin],
+  ]) {
     const yaml = await source('.github/workflows/' + workflow + '.yml');
     const build = yaml.split(/^      - /m).filter(step => step.includes('run: npm run build'));
     assert.equal(build.length, 1, workflow);
@@ -124,5 +128,5 @@ test('the separate statistics step uses the same public origin as the build', as
   const yaml = await source('.github/workflows/validate-lab.yml');
   const steps = yaml.split(/^      - /m).filter(step => step.includes('run: node scripts/attach-public-statistics.mjs dist'));
   assert.equal(steps.length,1);
-  assert.ok(steps[0].includes("LAB_PUBLIC_ORIGIN: ${{ vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}"));
+  assert.ok(steps[0].includes(validationOrigin));
 });
