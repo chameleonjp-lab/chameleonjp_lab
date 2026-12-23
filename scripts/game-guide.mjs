@@ -3,6 +3,9 @@ import catalog from '../lab-catalog.js';
 const { areas, areaByGame, buildGamesFromRows, detailUrlFor, isVisibleGame, withVerifiedPlayUrl, withPlayOnlyGames } = catalog;
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+// Starts for these games are accepted only on the custom domain. Keep the
+// script-free guide usable from the legacy Lab as well as from the live site.
+const directActionGames = new Set(['usagi_no_hoshihiroi', 'irregular']);
 
 // Apply reviewed copy only to the exact existing description and public URL.
 // A later catalog edit, a different destination, or a hidden game keeps its own data.
@@ -42,13 +45,14 @@ export function renderGuide(template, index, rows) {
     // Never turn a double slash into a network-path reference.
     const localGame = ['https://chameleonjp-lab.github.io', 'https://chameleonjp.com'].includes(url.origin)
       && /^\/[a-z0-9_-]+\/$/i.test(url.pathname);
-    const link = localGame && !['porch_pirate','head_spinner','inu_to_amayadori'].includes(game.slug) ? url.pathname + url.search + url.hash : url.href;
+    const direct = directActionGames.has(game.slug) ? 'https://chameleonjp.com/' + game.slug + '/' : null;
+    const link = direct ?? (localGame && !['porch_pirate','head_spinner','inu_to_amayadori'].includes(game.slug) ? url.pathname + url.search + url.hash : url.href);
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);
     const reviewed = reviewedGuideCopy.get(game.slug);
     const description = reviewed?.url === url.href && reviewed.previous === game.description
       ? reviewed.description : game.description;
-    const coverUrl = {
+    const coverUrl = direct ? direct + 'assets/images/share.jpg' : {
       inu_to_amayadori: 'https://chameleonjp.com/inu_to_amayadori/art/share.jpg',
       head_spinner: 'https://chameleonjp.com/head_spinner/assets/head-spinner-share.jpg',
       porch_pirate: 'https://chameleonjp.com/porch_pirate/assets/art/share-frame.jpg?v=2',
