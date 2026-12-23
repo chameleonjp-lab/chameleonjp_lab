@@ -1,10 +1,57 @@
 import assert from 'node:assert/strict';
 import { publishedOrigin, otherOrigin } from './expected-public-origin.mjs';
+import { countOnlyGames } from './publish-detail.mjs';
+import { renderGuide } from './game-guide.mjs';
+import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 
 const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
+const noRanking = new Set([...countOnlyGames, 'rotation_reversi', 'porch_pirate', 'liquid_reversi']);
+const actionGames = ['usagi_no_hoshihiroi', 'irregular'];
+
+async function verifyRankings(page) {
+  const entries = await page.locator('li[itemtype="https://schema.org/VideoGame"]').evaluateAll(items =>
+    items.map(item => [item.querySelector('h3')?.id, [...item.querySelectorAll('.ranking-link')].map(a => a.id)]));
+  let expected = 0;
+  for (const [id, links] of entries) {
+    assert.match(id, /^title-.+/);
+    const slug = id.slice('title-'.length);
+    const ids = noRanking.has(slug) ? [] : ['rank-' + slug];
+    assert.deepEqual(links, ids, 'ranking links for ' + slug);
+    expected += ids.length;
+  }
+  assert.equal(await page.locator('.ranking-link').count(), expected, 'no orphan ranking links');
+}
+
+// PR builds normally use the checked-in guide, which predates these live rows.
+// Exercise the same refreshed markup and the same checks on both build paths.
+async function verifyRefreshedGuide(browser) {
+  const [guide, index] = await Promise.all(['games.html', 'index.html'].map(file => readFile(new URL(file, dist), 'utf8')));
+  const rows = [...actionGames, 'hanabin'].map((game_slug, display_order) => ({
+    game_slug, display_order, title:game_slug, description:'test', is_active:true,
+    game_url:'https://chameleonjp.com/' + game_slug + '/'
+  }));
+  const page = await browser.newPage({ javaScriptEnabled:false });
+  try {
+    await page.route('**/*', route => route.request().url() === base.href + 'games.html'
+      ? route.fulfill({ contentType:'text/html;charset=utf-8', body:renderGuide(guide, index, rows) })
+      : route.abort());
+    await page.goto(base.href + 'games.html');
+    await verifyRankings(page);
+    for (const slug of actionGames) {
+      const entry = page.locator('#title-' + slug);
+      const url = 'https://chameleonjp.com/' + slug + '/';
+      assert.equal(await entry.count(), 1);
+      assert.equal(await entry.locator('a').getAttribute('href'), url);
+      assert.equal(await entry.locator('img').getAttribute('src'), url + 'assets/images/share.jpg');
+      assert.equal(await page.locator('#rank-' + slug).count(), 0);
+    }
+    assert.equal(await page.locator('#rank-hanabin').count(), 1);
+  } finally { await page.close(); }
+}
+
 async function verifyDirectoryOrigin(browser, site) {
   const root = site + '/chameleonjp_lab/';
   const page = await browser.newPage({viewport:{width:402,height:700},locale:'ja-JP',serviceWorkers:'block'});
@@ -65,7 +112,10 @@ async function verifyDirectoryOrigin(browser, site) {
     }
     const links = entries.map(([id,link]) => {
       assert.notEqual(id, 'title-inu_to_amayadori');
-      if (id === 'title-head_spinner') { assert.equal(new URL(link).origin, 'https://chameleonjp.com'); return new URL(link).pathname; }
+      if (id === 'title-head_spinner' || actionGames.some(slug => id === 'title-' + slug)) {
+        assert.equal(new URL(link).origin, 'https://chameleonjp.com');
+        return new URL(link).pathname;
+      }
       if (id !== 'title-porch_pirate') assert.equal(new URL(link).origin, site, link);
       return id === 'title-porch_pirate' ? new URL(link).pathname : link;
     });
@@ -81,6 +131,7 @@ for (const engine of [chromium, webkit]) {
   const browser = await engine.launch(engine === chromium && process.env.CHROMIUM_PATH
     ? {executablePath:process.env.CHROMIUM_PATH} : {});
   try {
+    await verifyRefreshedGuide(browser);
     const published = await verifyDirectoryOrigin(browser, base.origin);
     assert.deepEqual(await verifyDirectoryOrigin(browser, 'https://chameleonjp.com'), published,
       'home and static directory keep every game, cover, area and ranking path');
@@ -97,10 +148,7 @@ for (const engine of [chromium, webkit]) {
       const titles = page.locator('h3 a[itemprop="url"]');
       await page.getByRole('heading', { level: 1, name: 'ゲームの作品一覧' }).waitFor();
       const count = await titles.count();
-      const entries = page.locator('li[itemtype="https://schema.org/VideoGame"]');
-      const countOnlyGame = page.locator('#title-kubitori_hyakushou, #title-head_spinner, #title-liquid_reversi, #title-rotation_reversi, #title-porch_pirate');
-      assert.equal(await entries.filter({ has: countOnlyGame }).locator('.ranking-link').count(), 0);
-      assert.equal(await entries.filter({ hasNot: countOnlyGame }).count(), await page.locator('.ranking-link').count());
+      await verifyRankings(page);
       if (!count) await page.getByText('条件に合うゲームがありません。').waitFor();
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), publishedOrigin + base.pathname + 'games.html');
       for (const [width, height] of [[320, 640], [402, 700], [874, 402]]) {
