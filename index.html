@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=81e7a7998917" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=0929d4723161" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -172,7 +172,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=81e7a7998917"></script>
+  <script src="./lab-catalog.js?v=0929d4723161"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1383,6 +1383,7 @@
     }
 
     const GAME_THUMBNAILS = new Map([
+      ["irregular/", "assets/images/share.jpg"],
       ["usagi_no_hoshihiroi/", "assets/images/share.jpg"],
       ["kubitori_hyakushou/", "assets/images/share.jpg"],
       ["head_spinner/", "assets/head-spinner-share.jpg"],
@@ -1884,7 +1885,7 @@
     }
 
     function showPlayCountOnly(game) {
-      return game?.slug === "head_spinner" || game?.slug === "inu_to_amayadori" || game?.slug === "kubitori_hyakushou" || game?.slug === "usagi_no_hoshihiroi";
+      return game?.slug === "head_spinner" || game?.slug === "inu_to_amayadori" || game?.slug === "kubitori_hyakushou" || game?.slug === "usagi_no_hoshihiroi" || game?.slug === "irregular";
     }
 
     async function fetchGameStats(game) {
