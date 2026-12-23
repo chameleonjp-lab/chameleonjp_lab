@@ -2,6 +2,10 @@ const DB = 'chameleonjp-lab-play-start-batch-v2';
 const ACTIVE = Number.MAX_SAFE_INTEGER;
 const MAX_TOTAL = 2147483647;
 const MINUTE = 60_000;
+// Coalesce repeat plays on count-only pages. Closing still attempts an early
+// flush. A refused or leased bucket must never bypass its server retry floor.
+const grouped = new Set(['kubitori_hyakushou','usagi_no_hoshihiroi','irregular',
+  'inu_to_amayadori','rotation_reversi','porch_pirate']);
 const LEASE = 20_000;
 const JST = 9 * 60 * MINUTE;
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -81,8 +85,10 @@ export function createIndexedPlayOutbox({ indexedDB, uuid, dbName = DB } = {}) {
         const before = await req(buckets.get(key));
         const row = before ?? {key, slug, mode, day, producer, total:0, ack:0, attempts:0, due:current + MINUTE, leaseUntil:0};
         if (row.total >= MAX_TOTAL) throw new RangeError('Daily play count capacity reached');
-        if (row.total === row.ack) row.due = current + MINUTE;
+        if (row.total === row.ack) row.due = current + (grouped.has(slug) ? 3 : 1) * MINUTE;
         row.total++;
+        if (grouped.has(slug) && row.total-row.ack >= 20 && !row.attempts && !row.terminal)
+          row.due = Math.min(row.due, current);
         // Store an ordinal in the same commit as the increment. Old markers are
         // not assigned an ordinal retroactively; no historical status is inferred.
         const marker=mode==='default' && (slug==='iroate'||slug==='ironarabe')

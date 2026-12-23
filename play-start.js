@@ -8,8 +8,23 @@ const path = 'https://mlpnjgezrnhdxsxolyzj.supabase.co/rest/v1/rpc/';
 const publishableKey = 'sb_publishable_drzcy0v97knU6FgjqSgBHw_0A9XPdFM';
 const officialOrigin = 'https://chameleonjp-lab.github.io';
 const officialOrigins = new Set([officialOrigin, 'https://chameleonjp.com']);
-// Every game is off until its actual start hooks, mode mapping, receipts and the
-// accepting receiver have been proved. Existing V1 receipts never move to V2.
+// A result tied to a start ID must never move to the cumulative receiver.
+// Older tabs, journals and retries retain their original transport.
+const countOnlySince = 1798014960000; // 2026-12-23 17:36 JST
+const countOnly = new Set(['kubitori_hyakushou', 'usagi_no_hoshihiroi', 'irregular',
+  'inu_to_amayadori', 'rotation_reversi', 'porch_pirate']);
+function cumulativeStart(slug, mode, options) {
+  if (!countOnly.has(slug) || mode !== 'default' || options?.legacyOwned ||
+      !Number.isSafeInteger(options?.startedAt) || options.startedAt < countOnlySince ||
+      !uuidV4.test(options.id) || options.id !== options.id.toLowerCase()) return false;
+  const route = globalThis.location?.pathname;
+  if (route !== '/'+slug+'/' && route !== '/'+slug+'/index.html' &&
+      !(slug === 'porch_pirate' && route === '/porch_pirate/play.html')) return false;
+  try {
+    return !!globalThis.indexedDB?.open && !!globalThis.IDBKeyRange &&
+      typeof globalThis.crypto?.randomUUID === 'function';
+  } catch { return false; }
+}
 // Head Spinner only. Inclusive, 2026-12-18 23:25 JST. Keep the same cutoff on retry.
 const spinnerSince = 1797603900000;
 const BATCH_MODES = Object.freeze({});
@@ -719,7 +734,8 @@ function identifyStart(slug,options) {
   // and gone. Only replay that UUID via legacy, never as another scalar
   // credit. A still-present legacy copy keeps its existing timestamp.
   // Receipt acknowledgements still mean local ownership, not server acceptance.
-  const batched=!legacyOwned&&(previous?!!batchPrevious:spinner||Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
+  const batched=!legacyOwned&&(previous?!!batchPrevious:spinner||cumulativeStart(slug,mode,options)||
+    Object.hasOwn(BATCH_MODES,slug)&&BATCH_MODES[slug].includes(mode));
   // A caller already committed to the batched path cannot silently move its
   // pending receipt to V1 when a mode is disabled or a cached policy is stale.
   if(requireBatch&&!batched){
@@ -737,7 +753,11 @@ export function recordPlayStart(slug,options) {
   const item=identifyStart(slug,options);
   if(!item)return false;
   const {play,previous,batched,now}=item;
-  const copied=previous&&retained(play.id,batched)||save(play,batched);
+  // Porch writes its own V1 fallback when the synchronous handoff fails.
+  // Never leave an unacknowledged V2 copy in memory in that case.
+  const porchHandoff=batched && slug===PORCH_PIRATE;
+  const copied=previous&&retained(play.id,batched)||save(play,batched,!porchHandoff);
+  if (porchHandoff && !copied) { ingress.delete(play.id); return false; }
   wakeCapturedStart(batched,now);
   return copied;
 }

@@ -3797,6 +3797,9 @@
       const firstPageSize = publishedBoards ? 100 : DETAIL_PAGE_SIZE;
       let hasDisplayedRows = false;
       let lastRevision = null;
+      // Per game, tab and open panel. Reuse only successful public pages when
+      // paging back. A changed or withdrawn published board invalidates them.
+      const recentPages = new Map();
 
       async function load(targetOffset, refresh = false) {
         const pageSize = targetOffset === 0 ? firstPageSize : DETAIL_PAGE_SIZE;
@@ -3812,6 +3815,7 @@
             if (refresh && lastRevision === board?.generated_at) { status.textContent = ""; return; }
             if (token !== currentLoadToken) return;
             if (Array.isArray(saved?.rows) && saved.rows.length <= pageSize && typeof saved.more === "boolean") {
+              if (lastRevision !== board.generated_at) recentPages.clear();
               container.innerHTML = renderRows(saved.rows, game, stats);
               offset = 0;
               hasMore = saved.more;
@@ -3827,7 +3831,9 @@
           await waitForSupabaseSetup();
           if (token !== currentLoadToken) return;
           if (!supabaseClient || isKeyUnset) throw new Error("Ranking client unavailable");
-          const { data, error } = await readDetailRankingPage(() => supabaseClient.rpc("lab_ranking_page_v1", {
+          const cached = recentPages.get(targetOffset);
+          const { data, error } = cached && cached.until > Date.now() && !refresh
+            ? cached : await readDetailRankingPage(() => supabaseClient.rpc("lab_ranking_page_v1", {
             p_game_slug: game.slug,
             p_tab: tab,
             p_offset: targetOffset,
@@ -3836,6 +3842,10 @@
           if (token !== currentLoadToken) return;
           if (error) throw error;
           if (!Array.isArray(data) || data.length > pageSize + 1) throw new Error("Invalid ranking page");
+          if (cached?.data !== data) {
+            recentPages.set(targetOffset, {data, until: Date.now() + 30000});
+            if (recentPages.size > 3) recentPages.delete(recentPages.keys().next().value);
+          }
           hasDisplayedRows = true;
           offset = targetOffset;
           hasMore = data.length > pageSize;
@@ -3848,6 +3858,7 @@
           console.error("ranking page load error:", game.slug, tab, error);
           failedOffset = targetOffset;
           if (error?.withdrawn) {
+            recentPages.clear();
             hasDisplayedRows = hasMore = false;
             lastRevision = null;
             pager.hidden = true;
