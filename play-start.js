@@ -17,7 +17,7 @@ function cumulativeStart(slug, mode, options) {
   if (!countOnly.has(slug) || mode !== 'default' || options?.legacyOwned ||
       !Number.isSafeInteger(options?.startedAt) || options.startedAt < countOnlySince ||
       !uuidV4.test(options.id) || options.id !== options.id.toLowerCase()) return false;
-  const route = location.pathname;
+  const route = globalThis.location?.pathname;
   if (route !== '/'+slug+'/' && route !== '/'+slug+'/index.html' &&
       !(slug === 'porch_pirate' && route === '/porch_pirate/play.html')) return false;
   try {
