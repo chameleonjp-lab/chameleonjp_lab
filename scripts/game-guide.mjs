@@ -5,7 +5,7 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // Starts for these games are accepted only on the custom domain. Keep the
 // script-free guide usable from the legacy Lab as well as from the live site.
-const directActionGames = new Set(['usagi_no_hoshihiroi', 'irregular']);
+const directActionGames = new Set(['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc']);
 
 // Apply reviewed copy only to the exact existing description and public URL.
 // A later catalog edit, a different destination, or a hidden game keeps its own data.
@@ -52,7 +52,7 @@ export function renderGuide(template, index, rows) {
     const reviewed = reviewedGuideCopy.get(game.slug);
     const description = reviewed?.url === url.href && reviewed.previous === game.description
       ? reviewed.description : game.description;
-    const coverUrl = direct ? direct + 'assets/images/share.jpg' : {
+    const coverUrl = direct ? direct + (game.slug === 'santa_-flyingdisc' ? 'assets/images/preview.jpg' : 'assets/images/share.jpg') : {
       inu_to_amayadori: 'https://chameleonjp.com/inu_to_amayadori/art/share.jpg',
       head_spinner: 'https://chameleonjp.com/head_spinner/assets/head-spinner-share.jpg',
       porch_pirate: 'https://chameleonjp.com/porch_pirate/assets/art/share-frame.jpg?v=2',

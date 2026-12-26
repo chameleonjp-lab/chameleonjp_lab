@@ -82,7 +82,7 @@ declare
   v_delta integer;
   v_accepted bigint;
 begin
-  if auth.uid() is not null or (p_game_slug is distinct from 'head_spinner' and p_game_slug not in ('kubitori_hyakushou','usagi_no_hoshihiroi','irregular','inu_to_amayadori',
+  if auth.uid() is not null or (p_game_slug is distinct from 'head_spinner' and p_game_slug not in ('kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc','inu_to_amayadori',
         'porch_pirate','liquid_reversi','rotation_reversi')) then
     return jsonb_build_object('status','disabled','accepted_total',null,'retry_after_seconds',60);
   end if;
@@ -329,7 +329,7 @@ begin
   -- A missing counter must fail closed. Include only games with no receipt FK.
   with moved as (
     delete from private.lab_counted_starts_v1 s
-      where s.game_slug in ('kubitori_hyakushou','usagi_no_hoshihiroi','irregular','inu_to_amayadori',
+      where s.game_slug in ('kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc','inu_to_amayadori',
         'porch_pirate','liquid_reversi','rotation_reversi','galaxy_shark','mojisu_mahou')
         and s.started_at < (today::timestamp at time zone 'Asia/Tokyo')
         and exists(select from private.lab_counted_start_modes_v1 m

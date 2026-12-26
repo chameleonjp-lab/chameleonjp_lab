@@ -9,7 +9,7 @@ const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 const noRanking = new Set([...countOnlyGames, 'rotation_reversi', 'porch_pirate', 'liquid_reversi']);
-const actionGames = ['usagi_no_hoshihiroi', 'irregular'];
+const actionGames = ['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc'];
 
 async function verifyRankings(page) {
   const entries = await page.locator('li[itemtype="https://schema.org/VideoGame"]').evaluateAll(items =>
@@ -45,7 +45,7 @@ async function verifyRefreshedGuide(browser) {
       const url = 'https://chameleonjp.com/' + slug + '/';
       assert.equal(await entry.count(), 1);
       assert.equal(await entry.locator('a').getAttribute('href'), url);
-      assert.equal(await entry.locator('img').getAttribute('src'), url + 'assets/images/share.jpg');
+      assert.equal(await entry.locator('img').getAttribute('src'), url + (slug === 'santa_-flyingdisc' ? 'assets/images/preview.jpg' : 'assets/images/share.jpg'));
       assert.equal(await page.locator('#rank-' + slug).count(), 0);
     }
     assert.equal(await page.locator('#rank-hanabin').count(), 1);

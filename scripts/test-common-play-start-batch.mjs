@@ -35,7 +35,7 @@ function make({origin='https://chameleonjp-lab.github.io',disk=new Map(),activat
   return {start:c.start,fire:t=>listeners[t](),network,batch,disk,
     setResponse:x=>response=x,setStorageFailed:x=>storageFailed=x,http:(status,ra='')=>{httpStatus=status;retryAfter=ra;},setImportFails:x=>failImport=x,online:x=>c.navigator.onLine=x,close:()=>mockTime};
 }
-for(const slug of ['kubitori_hyakushou','usagi_no_hoshihiroi','irregular']) {
+for(const slug of ['kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc']) {
   const disk=new Map();
   const network=[],clock={now:startTime},lock={held:false};
   const one=make({origin:'https://chameleonjp.com',disk,network,clock,lock});
