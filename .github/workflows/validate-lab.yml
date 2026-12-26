@@ -68,6 +68,9 @@ jobs:
                       mode = "supply_only"
                   elif changed & {counts,validator}:
                       raise ValueError("mixed supply and release changes")
+                  elif subprocess.check_output([*git, "log", "-1", "--format=%s", after]).startswith(b"[canonical-only] "):
+                      # Keep all validation, but leave publication to chameleonjp.com.
+                      mode = "supply_only"
                   else:
                       mode = "normal"
               except (OSError, ValueError, subprocess.SubprocessError):
