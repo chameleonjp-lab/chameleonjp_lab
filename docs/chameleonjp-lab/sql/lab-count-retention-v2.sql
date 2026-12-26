@@ -1,8 +1,8 @@
 -- Allow only the reviewed count-only modes. Preserve the original spinner pilot.
 insert into private.lab_play_batch_modes_v1 (game_slug,first_play_day,accepting)
-select m.game_slug, case when m.game_slug='santa_-flyingdisc' then date '2026-12-26' else date '2026-12-23' end, true
+select m.game_slug, case when m.game_slug in ('santa_-flyingdisc','korenanda') then date '2026-12-26' else date '2026-12-23' end, true
 from private.lab_counted_start_modes_v1 m join public.games g using(game_slug)
-where g.is_active and m.game_slug in ('kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc','inu_to_amayadori',
+where g.is_active and m.game_slug in ('kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc','korenanda','inu_to_amayadori',
         'porch_pirate','liquid_reversi','rotation_reversi')
 on conflict (game_slug) do nothing
 returning game_slug;
