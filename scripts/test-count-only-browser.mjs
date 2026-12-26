@@ -26,7 +26,7 @@ try{
     const started=performance.now();
     Date.now=()=>1798101360000+Math.floor(performance.now()-started);
   });
-  await page.goto(origin+'/'+slug+'/');
+  await page.goto(origin+'/'+(slug==='santa_-flyingdisc'?'santa_flyingdisc':slug)+'/');
   await page.evaluate(async slug=>{
     const {recordPlayStart:start}=await import('/chameleonjp_lab/play-start.js');
     const ids=Array.from({length:20},()=>crypto.randomUUID());

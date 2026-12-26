@@ -52,7 +52,7 @@ test('publishes the public fields and fails before marking an incomplete build',
   delete stats.inu_to_amayadori;
   for(const [slug,title] of [['kubitori_hyakushou','首獲り百姓'],['usagi_no_hoshihiroi','うさぎの星拾い'],['irregular','イレギュラー'],['santa_-flyingdisc','12月26日のサンタ']]) {
     const stage=await fixture();
-    data.games.push({game_slug:slug,title,is_active:true,game_url:'https://chameleonjp.com/'+slug+'/'});
+    data.games.push({game_slug:slug,title,is_active:true,game_url:'https://chameleonjp.com/'+(slug==='santa_-flyingdisc'?'santa_flyingdisc':slug)+'/'});
     stats[slug]={total_play_count:5,player_count:0};
     data.monthly.push({game_slug:slug,play_count:4});
     await publishStatistics(stage,request);
