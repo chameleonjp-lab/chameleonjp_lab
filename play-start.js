@@ -18,7 +18,9 @@ function cumulativeStart(slug, mode, options) {
       !Number.isSafeInteger(options?.startedAt) || options.startedAt < countOnlySince ||
       !uuidV4.test(options.id) || options.id !== options.id.toLowerCase()) return false;
   const route = globalThis.location?.pathname;
-  if (route !== '/'+slug+'/' && route !== '/'+slug+'/index.html' &&
+  // The Santa URL changed. Keep its established counter and queued start IDs.
+  const folder = slug === 'santa_-flyingdisc' ? 'santa_flyingdisc' : slug;
+  if (route !== '/'+folder+'/' && route !== '/'+folder+'/index.html' &&
       !(slug === 'porch_pirate' && route === '/porch_pirate/play.html')) return false;
   try {
     return !!globalThis.indexedDB?.open && !!globalThis.IDBKeyRange &&

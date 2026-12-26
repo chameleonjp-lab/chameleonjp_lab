@@ -45,7 +45,8 @@ export function renderGuide(template, index, rows) {
     // Never turn a double slash into a network-path reference.
     const localGame = ['https://chameleonjp-lab.github.io', 'https://chameleonjp.com'].includes(url.origin)
       && /^\/[a-z0-9_-]+\/$/i.test(url.pathname);
-    const direct = directActionGames.has(game.slug) ? 'https://chameleonjp.com/' + game.slug + '/' : null;
+    const folder = game.slug === 'santa_-flyingdisc' ? 'santa_flyingdisc' : game.slug;
+    const direct = directActionGames.has(game.slug) ? 'https://chameleonjp.com/' + folder + '/' : null;
     const link = direct ?? (localGame && !['porch_pirate','head_spinner','inu_to_amayadori'].includes(game.slug) ? url.pathname + url.search + url.hash : url.href);
     const group = groups.get(areaByGame.get(url.pathname.split('/')[1]) || 'other');
     const slug = escape(game.slug);

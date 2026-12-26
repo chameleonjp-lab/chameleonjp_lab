@@ -31,7 +31,7 @@ async function verifyRefreshedGuide(browser) {
   const [guide, index] = await Promise.all(['games.html', 'index.html'].map(file => readFile(new URL(file, dist), 'utf8')));
   const rows = [...actionGames, 'hanabin'].map((game_slug, display_order) => ({
     game_slug, display_order, title:game_slug, description:'test', is_active:true,
-    game_url:'https://chameleonjp.com/' + game_slug + '/'
+    game_url:'https://chameleonjp.com/' + (game_slug === 'santa_-flyingdisc' ? 'santa_flyingdisc' : game_slug) + '/'
   }));
   const page = await browser.newPage({ javaScriptEnabled:false });
   try {
@@ -42,7 +42,7 @@ async function verifyRefreshedGuide(browser) {
     await verifyRankings(page);
     for (const slug of actionGames) {
       const entry = page.locator('#title-' + slug);
-      const url = 'https://chameleonjp.com/' + slug + '/';
+      const url = slug === 'santa_-flyingdisc' ? 'https://chameleonjp.com/santa_flyingdisc/' : 'https://chameleonjp.com/' + slug + '/';
       assert.equal(await entry.count(), 1);
       assert.equal(await entry.locator('a').getAttribute('href'), url);
       assert.equal(await entry.locator('img').getAttribute('src'), url + (slug === 'santa_-flyingdisc' ? 'assets/images/preview.jpg' : 'assets/images/share.jpg'));
