@@ -12,7 +12,7 @@ try {
     create function auth.uid() returns uuid language sql as 'select null::uuid';
     create table private.lab_counted_start_modes_v1(game_slug text primary key,legacy_play_count bigint default 0,enabled_at timestamptz default '2020-01-01');
     create table private.lab_counted_starts_v1(play_id uuid primary key,game_slug text,started_at timestamptz default now());
-    insert into public.games values ('head_spinner',true),('kubitori_hyakushou',true),('liquid_reversi',true),('tsunawataru',true),('santa_-flyingdisc',true);
+    insert into public.games values ('head_spinner',true),('kubitori_hyakushou',true),('liquid_reversi',true),('tsunawataru',true),('santa_-flyingdisc',true),('korenanda',true);
     insert into private.lab_counted_start_modes_v1(game_slug) select game_slug from public.games;
   `);
   await db.exec(await sql('staged/fresh-batch-receiver/receiver-only.sql'));
@@ -48,10 +48,11 @@ try {
   for(const [n,expected] of [[50,30],[50,50],[50,50],[2,50]])assert.equal((await credit(n)).accepted_total,expected);
   assert.equal((await total()).total_play_count,2052);
   assert.equal((await one("select play_count from lab_ranking_private.game_plays_between(now()-interval '5 days',now()) where game_slug='kubitori_hyakushou'")).play_count,2050);
-  const santa = 'santa_-flyingdisc';
-  for (const n of [1, 2, 2, 1]) await credit(n, santa);
-  assert.deepEqual(await one('select * from public.get_game_play_stats($1)', [santa]),
-    {total_play_count:2, player_count:0});
+  for (const slug of ['santa_-flyingdisc', 'korenanda']) {
+    for (const n of [1, 2, 2, 1]) await credit(n, slug);
+    assert.deepEqual(await one('select * from public.get_game_play_stats($1)', [slug]),
+      {total_play_count:2, player_count:0});
+  }
   assert.equal((await total()).total_play_count,2052);
   await db.exec("commit;set role anon");
   await assert.rejects(compact(),/permission denied/);

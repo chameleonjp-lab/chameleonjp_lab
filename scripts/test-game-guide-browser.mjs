@@ -9,7 +9,7 @@ const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 const noRanking = new Set([...countOnlyGames, 'rotation_reversi', 'porch_pirate', 'liquid_reversi']);
-const actionGames = ['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc'];
+const directGames = ['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda'];
 
 async function verifyRankings(page) {
   const entries = await page.locator('li[itemtype="https://schema.org/VideoGame"]').evaluateAll(items =>
@@ -29,7 +29,7 @@ async function verifyRankings(page) {
 // Exercise the same refreshed markup and the same checks on both build paths.
 async function verifyRefreshedGuide(browser) {
   const [guide, index] = await Promise.all(['games.html', 'index.html'].map(file => readFile(new URL(file, dist), 'utf8')));
-  const rows = [...actionGames, 'hanabin'].map((game_slug, display_order) => ({
+  const rows = [...directGames, 'hanabin'].map((game_slug, display_order) => ({
     game_slug, display_order, title:game_slug, description:'test', is_active:true,
     game_url:'https://chameleonjp.com/' + (game_slug === 'santa_-flyingdisc' ? 'santa_flyingdisc' : game_slug) + '/'
   }));
@@ -40,12 +40,12 @@ async function verifyRefreshedGuide(browser) {
       : route.abort());
     await page.goto(base.href + 'games.html');
     await verifyRankings(page);
-    for (const slug of actionGames) {
+    for (const slug of directGames) {
       const entry = page.locator('#title-' + slug);
       const url = slug === 'santa_-flyingdisc' ? 'https://chameleonjp.com/santa_flyingdisc/' : 'https://chameleonjp.com/' + slug + '/';
       assert.equal(await entry.count(), 1);
       assert.equal(await entry.locator('a').getAttribute('href'), url);
-      assert.equal(await entry.locator('img').getAttribute('src'), url + (slug === 'santa_-flyingdisc' ? 'assets/images/preview.jpg' : 'assets/images/share.jpg'));
+      assert.equal(await entry.locator('img').getAttribute('src'), url + (slug === 'korenanda' ? 'thumbnail.png' : slug === 'santa_-flyingdisc' ? 'assets/images/preview.jpg' : 'assets/images/share.jpg'));
       assert.equal(await page.locator('#rank-' + slug).count(), 0);
     }
     assert.equal(await page.locator('#rank-hanabin').count(), 1);
@@ -112,7 +112,7 @@ async function verifyDirectoryOrigin(browser, site) {
     }
     const links = entries.map(([id,link]) => {
       assert.notEqual(id, 'title-inu_to_amayadori');
-      if (id === 'title-head_spinner' || actionGames.some(slug => id === 'title-' + slug)) {
+      if (id === 'title-head_spinner' || directGames.some(slug => id === 'title-' + slug)) {
         assert.equal(new URL(link).origin, 'https://chameleonjp.com');
         return new URL(link).pathname;
       }

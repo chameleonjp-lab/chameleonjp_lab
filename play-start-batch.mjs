@@ -4,7 +4,7 @@ const MAX_TOTAL = 2147483647;
 const MINUTE = 60_000;
 // Coalesce repeat plays on count-only pages. Closing still attempts an early
 // flush. A refused or leased bucket must never bypass its server retry floor.
-const grouped = new Set(['kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc',
+const grouped = new Set(['kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc','korenanda',
   'inu_to_amayadori','rotation_reversi','porch_pirate']);
 const LEASE = 20_000;
 const JST = 9 * 60 * MINUTE;
