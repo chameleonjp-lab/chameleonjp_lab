@@ -11,7 +11,7 @@ export async function writeRanking(root,path,generated_at,data) {
 }
 const pick = (row,keys) => Object.fromEntries(keys.map(key=>[key,row[key]]));
 const valid = n => Number.isSafeInteger(n) && n>=0;
-export const countOnlyGames = new Set(['head_spinner','inu_to_amayadori','kubitori_hyakushou','usagi_no_hoshihiroi','irregular']);
+export const countOnlyGames = new Set(['head_spinner','inu_to_amayadori','kubitori_hyakushou','usagi_no_hoshihiroi','irregular','santa_-flyingdisc']);
 const scoreFields = ['score_scale','score_decimals','score_order','score_unit','top_ranking_type',
   'score_label','first_score_label','best_score_label'];
 

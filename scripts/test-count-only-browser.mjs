@@ -7,7 +7,7 @@ const origin='https://chameleonjp.com';
 const files=new Map(await Promise.all(['play-start.js','play-start-batch.mjs','play-start-backup.mjs'].map(async name=>
   ['/chameleonjp_lab/'+name,await readFile(new URL('../'+name,import.meta.url))])));
 try{
- for(const slug of ['kubitori_hyakushou','porch_pirate','usagi_no_hoshihiroi','irregular','inu_to_amayadori','rotation_reversi']){
+ for(const slug of ['kubitori_hyakushou','porch_pirate','usagi_no_hoshihiroi','irregular','santa_-flyingdisc','inu_to_amayadori','rotation_reversi']){
   const ctx=await browser.newContext({serviceWorkers:'block'}), posts=[];
   await ctx.route('**/*',route=>{
     const req=route.request(), u=new URL(req.url());

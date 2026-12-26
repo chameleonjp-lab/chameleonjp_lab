@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {countOnlyGames,publishDetail,writeRanking} from './publish-detail.mjs';
 import {firstPages} from '../ranking-files.mjs';
 
-const slugPattern = /^[a-z0-9][a-z0-9_]{0,95}$/;
+const slugPattern = /^(?:[a-z0-9][a-z0-9_]{0,95}|santa_-flyingdisc)$/;
 const validCount = value => Number.isSafeInteger(value) && value >= 0;
 const summaryKeys = ['ranked_players','total_plays','today_plays','last_7_plays','last_30_plays'];
 
