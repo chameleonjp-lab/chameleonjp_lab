@@ -12,7 +12,7 @@ try {
     create function auth.uid() returns uuid language sql as 'select null::uuid';
     create table private.lab_counted_start_modes_v1(game_slug text primary key,legacy_play_count bigint default 0,enabled_at timestamptz default '2020-01-01');
     create table private.lab_counted_starts_v1(play_id uuid primary key,game_slug text,started_at timestamptz default now());
-    insert into public.games values ('head_spinner',true),('kubitori_hyakushou',true),('liquid_reversi',true),('tsunawataru',true),('santa_-flyingdisc',true),('korenanda',true),('100m_hashigo',true);
+    insert into public.games values ('head_spinner',true),('kubitori_hyakushou',true),('liquid_reversi',true),('tsunawataru',true),('santa_-flyingdisc',true),('korenanda',true),('100m_hashigo',true),('sruatnec',true);
     insert into private.lab_counted_start_modes_v1(game_slug) select game_slug from public.games;
   `);
   await db.exec(await sql('staged/fresh-batch-receiver/receiver-only.sql'));
@@ -58,6 +58,12 @@ try {
     assert.equal((await one("select public.lab_record_play_start_v1('00000000-0000-4000-8000-000000000085','100m_hashigo') ok")).ok,true);
   }
   assert.deepEqual(await one("select * from public.get_game_play_stats('100m_hashigo')"),
+    {total_play_count:1, player_count:0});
+  const raceId = '00000000-0000-4000-8000-000000000086';
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await one("select public.lab_record_play_start_v1($1,'sruatnec') ok", [raceId])).ok, true);
+  }
+  assert.deepEqual(await one("select * from public.get_game_play_stats('sruatnec')"),
     {total_play_count:1, player_count:0});
   await db.exec("commit;set role anon");
   await assert.rejects(compact(),/permission denied/);

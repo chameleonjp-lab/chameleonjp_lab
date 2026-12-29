@@ -87,7 +87,7 @@ const PORCH_PIRATE = 'porch_pirate';
 const journalListSlugs = new Set([ROTATION_REVERSI, PORCH_PIRATE]);
 // Unlike Rotation, these modes may still use the original single-ID receiver.
 const optionalListModes = new Set([
-  '100m_hashigo',
+  '100m_hashigo', 'sruatnec',
   'kubitori_hyakushou', 'usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda',
   'elevator_jump_hard_ej6_lift5', 'elevator_jump_normal_ej6_lift5', 'galaxy_shark',
   'inu_to_amayadori', 'liquid_reversi', PORCH_PIRATE, 'mojisu_mahou', 'otoshidama_chinchiro', 'tsunawataru',
@@ -534,7 +534,7 @@ async function sendOneV1(closing) {
     !deferredPrimary.has(play.id) && !deferredLocalPair.has(play.id) &&
     (!Number.isSafeInteger(play.retryNotBefore)||play.retryNotBefore<=now) &&
     // Closing/reopening must not send the first Rotation start before its window.
-    ((play.slug!==ROTATION_REVERSI&&play.slug!=='kubitori_hyakushou'&&play.slug!=='usagi_no_hoshihiroi'&&play.slug!=='irregular'&&play.slug!=='santa_-flyingdisc'&&play.slug!=='korenanda'&&play.slug!=='100m_hashigo')||now>=play.time+minute))
+    ((play.slug!==ROTATION_REVERSI&&play.slug!=='kubitori_hyakushou'&&play.slug!=='usagi_no_hoshihiroi'&&play.slug!=='irregular'&&play.slug!=='santa_-flyingdisc'&&play.slug!=='korenanda'&&play.slug!=='100m_hashigo'&&play.slug!=='sruatnec')||now>=play.time+minute))
     .sort((a,b)=>a.time-b.time)[0];
   if (!next) return;
   let tries=legacyCooldown.attempts, claim, module;

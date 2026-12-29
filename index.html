@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://chameleonjp-lab.github.io/chameleonjp_lab/game-list.png" />
   <meta name="twitter:image:alt" content="カメレオンJPの実験場のゲーム一覧。「List of Games」「ゲーム一覧」の文字と緑のカメレオン。" />
 
-  <link rel="preload" href="./lab-catalog.js?v=b2bf63431235" as="script" />
+  <link rel="preload" href="./lab-catalog.js?v=4f385033007b" as="script" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <link rel="stylesheet" href="./i18n/language.css?v=20261128-sound" />
@@ -172,7 +172,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./lab-catalog.js?v=b2bf63431235"></script>
+  <script src="./lab-catalog.js?v=4f385033007b"></script>
   <script>
     (function preventMobileBrowserGestures() {
       let lastTouchEnd = 0;
@@ -1384,6 +1384,7 @@
 
     const GAME_THUMBNAILS = new Map([
       ["korenanda/", "thumbnail.png"],
+      ["sruatnec/", "assets/images/share.jpg"],
       ["100m_hashigo/", "assets/home.jpg"],
       ["santa_flyingdisc/", "assets/images/preview.jpg"],
       ["irregular/", "assets/images/share.jpg"],
@@ -1888,7 +1889,7 @@
     }
 
     function showPlayCountOnly(game) {
-      return game?.slug === "head_spinner" || game?.slug === "inu_to_amayadori" || game?.slug === "kubitori_hyakushou" || game?.slug === "usagi_no_hoshihiroi" || game?.slug === "irregular" || game?.slug === "santa_-flyingdisc" || game?.slug === "korenanda" || game?.slug === "100m_hashigo";
+      return game?.slug === "head_spinner" || game?.slug === "inu_to_amayadori" || game?.slug === "kubitori_hyakushou" || game?.slug === "usagi_no_hoshihiroi" || game?.slug === "irregular" || game?.slug === "santa_-flyingdisc" || game?.slug === "korenanda" || game?.slug === "100m_hashigo" || game?.slug === "sruatnec";
     }
 
     async function fetchGameStats(game) {
