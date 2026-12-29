@@ -5,7 +5,7 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // Starts for these games are accepted only on the custom domain. Keep the
 // script-free guide usable from the legacy Lab as well as from the live site.
-const directGames = new Set(['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda', '100m_hashigo']);
+const directGames = new Set(['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda', '100m_hashigo', 'sruatnec']);
 
 // Apply reviewed copy only to the exact existing description and public URL.
 // A later catalog edit, a different destination, or a hidden game keeps its own data.

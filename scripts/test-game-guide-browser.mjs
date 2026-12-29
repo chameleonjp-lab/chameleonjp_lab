@@ -9,7 +9,7 @@ const base = new URL('https://chameleonjp-lab.github.io/chameleonjp_lab/');
 const dist = new URL('../dist/', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 const noRanking = new Set([...countOnlyGames, 'rotation_reversi', 'porch_pirate', 'liquid_reversi']);
-const directGames = ['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda', '100m_hashigo'];
+const directGames = ['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda', '100m_hashigo', 'sruatnec'];
 
 async function verifyRankings(page) {
   const entries = await page.locator('li[itemtype="https://schema.org/VideoGame"]').evaluateAll(items =>
