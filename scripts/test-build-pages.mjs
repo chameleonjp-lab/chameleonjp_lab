@@ -427,3 +427,24 @@ test('Porch Pirate Trap uses the new origin for the game and its image and only 
   assert.doesNotMatch(card[0], /ranking\.html/);
   assert.doesNotMatch(renderGuide(guide,index,[{...row,is_active:false}]),/title-porch_pirate/);
 });
+
+test('Sruatnec keeps its canonical action card, cover and count-only guide', async () => {
+  const { default: catalog } = await import('../lab-catalog.js');
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  const [index, guide] = await Promise.all(['index.html', 'games.html'].map(source));
+  const slug = 'sruatnec', url = 'https://chameleonjp.com/sruatnec/';
+  const row = { game_slug: slug, title: 'スロウタンケ', game_url: url, is_active: true };
+  const games = catalog.buildGamesFromRows([row], {statsSlugs:[]}).map(catalog.withVerifiedPlayUrl);
+  const race = games.find(game => game.slug === slug);
+  assert.equal(race.url, url);
+  assert.equal(race.playOnly, true);
+  assert.equal(catalog.areaByGame.get(slug), 'action');
+  assert.ok(index.includes('["sruatnec/", "assets/images/share.jpg"]'));
+  const html = renderGuide(guide, index, [row]);
+  assert.equal(html.split('id="title-sruatnec"').length, 2);
+  assert.ok(html.includes('href="' + url + '"'));
+  assert.ok(html.includes('src="' + url + 'assets/images/share.jpg"'));
+  assert.doesNotMatch(html, /rank-sruatnec/);
+  assert.doesNotMatch(renderGuide(guide, index, [{...row, is_active:false}]), /title-sruatnec/);
+});
