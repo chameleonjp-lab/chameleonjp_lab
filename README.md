@@ -4,7 +4,7 @@
 
 短いブラウザゲームを探し、気になる作品を遊びに行けるゲーム紹介サイトです。ゲームごとの紹介、プレイ回数と参加人数、プレイ入口をまとめています。順位やスコアは、作品カードの「詳細ランキングを見る」から開けます。すきま時間に遊ぶゲームを見つけたい人向けです。
 
-[カメレオンの実験場を開く](https://chameleonjp-lab.github.io/chameleonjp_lab/)
+[カメレオンの実験場を開く](https://chameleonjp.com/chameleonjp_lab/)
 
 作品カードの説明からゲームを選び、プレイ用のボタンで各作品のページへ進んでください。ランキングは対応するゲームとデータ取得状況によって表示が異なり、未公開・準備中のものもあります。各ゲームのルールや遊び方は、その作品側の案内を確認してください。
 
@@ -16,7 +16,7 @@
 
 - 下書きのまま検査したい場合は、タイトルの先頭に `[lab-ci]` を付けて作成するか、その状態で変更を送ります。タイトル編集だけでは起動しません。外すと次の下書き更新から通常の待機に戻ります。
 - 同じPRの同じ検査を更新すると、実行中の古い版は取り消されます。個別検査は対象ファイルに変更があるときだけ実行します。ゲーム連携では環境の準備を共有し、Chromium と WebKit を別工程で確認します。片方でも失敗したら不合格です。
-- main への反映時は公開用の設定で再検査し、合格した版だけを自動公開します。順位表と集計の[毎時の更新](docs/chameleonjp-lab/ranking-pages-operations.md)は別に続きます。
+- main への反映時は再検査まで行います。公開は `chameleonjp-home-pages` で対象の版を指定し、新ドメインで確認します。順位表と集計の[毎時の更新](docs/chameleonjp-lab/ranking-pages-operations.md)は別に続きます。
 
 ## 開発・運用資料
 
@@ -79,7 +79,7 @@
 
 - ゲームは`index.html`一つに限定しません。必要に応じてHTML、CSS、JavaScript、画像、3Dデータを分割できます。
 - 正式な公開先は、ゲームごとの`ranking-manifest.json`へ一つだけ記録します。
-- 新規ゲームは原則として`https://chameleonjp-lab.github.io/<repository>/`形式のGitHub Pagesを使います。既存のCodeberg Pagesは、移行を決めるまで有効な正式URLとして扱えます。
+- 実験場と新しいゲームの公開・更新・シェアには `https://chameleonjp.com/` だけを使います。旧ドメインは既存リンクの転送と移行処理専用です。古い資料に別の公開先があっても、この方針を優先してください。
 - Supabaseでは、ブラウザへ入れてよい公開用のPublishable keyだけを使います。
 - `service_role`キーを公開HTML、JavaScript、マニフェストへ入れてはいけません。
 - 表示ゲームの本番値はSupabase `public.games`です。固定配列は旧実装または一時的な補助として扱います。
@@ -135,7 +135,7 @@ npm run test:browser
 
 ## 尊厳を賭けようか3のオンライン対戦
 
-作品識別子は `songen_wo_kakeyouka3_online` です。対戦画面からは [詳細ランキング](https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=songen_wo_kakeyouka3_online) を開きます。ベストスコアを最初に表示し、戦績とソンカケptへ切り替えられます。
+作品識別子は `songen_wo_kakeyouka3_online` です。対戦画面からは [詳細ランキング](https://chameleonjp.com/chameleonjp_lab/ranking.html?game=songen_wo_kakeyouka3_online) を開きます。ベストスコアを最初に表示し、戦績とソンカケptへ切り替えられます。
 
 実験場では、登録時に前後の空白を除いた表示名が一致する記録を、ブラウザをまたいで一人分に集計します。ソンカケptは通算スコア × 戦績点 ÷ 10,000 を負の方向に丸めます。戦績点が0なら計算結果は0 ptです。
 
