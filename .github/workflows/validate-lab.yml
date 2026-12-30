@@ -22,64 +22,14 @@ jobs:
       # Keep the browser image in sync with the Playwright version in package-lock.json.
       image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
     timeout-minutes: 10
-    outputs:
-      production_mode: ${{ steps.scope.outputs.production_mode }}
+    # This repository supplies and validates the Lab. Only chameleonjp-home-pages
+    # publishes it, together with the games and the old-link destinations.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Determine scope before any publication-dependent build
-        id: scope
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        shell: bash
-        run: |
-          python3 - <<'PY_SCOPE'
-          import os, re, subprocess
-          mode = "validation_only"
-          if os.environ["EVENT_NAME"] == "push" and os.environ["REF_NAME"] == "refs/heads/main":
-              try:
-                  before, after = os.environ["BEFORE"], os.environ["AFTER"]
-                  if not all(re.fullmatch(r"[0-9a-f]{40}", x) and x != "0"*40 for x in (before, after)):
-                      raise ValueError("unbound push")
-                  # checkout's temporary Git config is not shared with later
-                  # steps in the Playwright container. Trust only this checkout
-                  # for the two read-only comparisons and never change global config.
-                  workspace = os.path.realpath(os.environ["GITHUB_WORKSPACE"])
-                  if workspace != os.getcwd() or workspace == "/":
-                      raise ValueError("unexpected checkout directory")
-                  git = ["git", "-c", "safe.directory=" + workspace]
-                  if subprocess.run([*git,"merge-base","--is-ancestor",before,after],check=False).returncode:
-                      raise ValueError("nonancestor push")
-                  raw = subprocess.check_output([*git,"diff","--name-only","-z","--no-renames",before,after])
-                  if not raw or not raw.endswith(b"\0"):
-                      raise ValueError("unbound changes")
-                  names = raw[:-1].split(b"\0")
-                  if any(not n for n in names) or len(set(names)) != len(names):
-                      raise ValueError("ambiguous changes")
-                  changed = set(names)
-                  counts = b".github/workflows/public-play-counts.yml"
-                  validator = b".github/workflows/validate-lab.yml"
-                  if changed <= {counts,validator}:
-                      mode = "supply_only"
-                  elif changed & {counts,validator}:
-                      raise ValueError("mixed supply and release changes")
-                  elif subprocess.check_output([*git, "log", "-1", "--format=%s", after]).startswith(b"[canonical-only] "):
-                      # Keep all validation, but leave publication to chameleonjp.com.
-                      mode = "supply_only"
-                  else:
-                      mode = "normal"
-              except (OSError, ValueError, subprocess.SubprocessError):
-                  mode = "blocked"
-          with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf8") as f:
-              f.write("production_mode="+mode+"\n")
-          if mode == "blocked":
-              raise SystemExit("Cannot determine safe publication scope")
-          PY_SCOPE
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -99,14 +49,16 @@ jobs:
         run: |
           node scripts/test-rotation-idb-live-module-browser.mjs
           node scripts/test-rotation-idb-live-module-browser.mjs --webkit
+      - name: Verify canonical links and the publication boundary
+        run: node --test scripts/test-public-origin.mjs
       - name: Build the validated commit
         env:
-          LAB_PUBLIC_ORIGIN: ${{ steps.scope.outputs.production_mode == 'supply_only' && 'https://chameleonjp.com' || vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
-          LAB_REFRESH_GAME_GUIDE: ${{ steps.scope.outputs.production_mode == 'normal' && '1' || '0' }}
+          LAB_PUBLIC_ORIGIN: 'https://chameleonjp.com'
+          LAB_REFRESH_GAME_GUIDE: '0'
         run: npm run build
       - name: Verify catalog and ranking links with mocked requests
         env:
-          LAB_PUBLIC_ORIGIN: ${{ steps.scope.outputs.production_mode == 'supply_only' && 'https://chameleonjp.com' || vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
+          LAB_PUBLIC_ORIGIN: 'https://chameleonjp.com'
         run: |
           node scripts/test-ranking-origin-browser.cjs
           node scripts/test-public-statistics-browser.mjs
@@ -121,39 +73,3 @@ jobs:
         run: |
           node scripts/test-play-start-idle-batch-browser.mjs --webkit
           node scripts/test-play-start-bfcache-browser.mjs --webkit --allow-cold-control
-      - name: Add verified public statistics to the production artifact
-        if: steps.scope.outputs.production_mode == 'normal'
-        env:
-          LAB_PUBLIC_ORIGIN: ${{ steps.scope.outputs.production_mode == 'supply_only' && 'https://chameleonjp.com' || vars.LAB_PUBLIC_ORIGIN || 'https://chameleonjp-lab.github.io' }}
-        run: node scripts/attach-public-statistics.mjs dist
-      - name: Upload Pages artifact
-        if: steps.scope.outputs.production_mode == 'normal'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.validate.outputs.production_mode == 'normal'
-    needs: validate
-    concurrency:
-      group: lab-pages-production
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Refuse a superseded commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          test "$current_sha" = "$GITHUB_SHA"
-      - name: Deploy validated artifact
-        id: deployment
-        uses: actions/deploy-pages@v4
