@@ -448,3 +448,24 @@ test('Sruatnec keeps its canonical action card, cover and count-only guide', asy
   assert.doesNotMatch(html, /rank-sruatnec/);
   assert.doesNotMatch(renderGuide(guide, index, [{...row, is_active:false}]), /title-sruatnec/);
 });
+
+test('Joya keeps its canonical timing card, cover and count-only guide', async () => {
+  const { default: catalog } = await import('../lab-catalog.js');
+  const { renderGuide } = await import('./game-guide.mjs');
+  const source = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
+  const [index, guide] = await Promise.all(['index.html', 'games.html'].map(source));
+  const slug = 'bonnoumekkyaku_joyanokane', url = 'https://chameleonjp.com/bonnoumekkyaku_joyanokane/';
+  const row = { game_slug: slug, title: '煩悩滅却の一打　除夜の鐘', game_url: url, is_active: true };
+  const games = catalog.buildGamesFromRows([row], {statsSlugs:[]}).map(catalog.withVerifiedPlayUrl);
+  const bell = games.find(game => game.slug === slug);
+  assert.equal(bell.url, url);
+  assert.equal(bell.playOnly, true);
+  assert.equal(catalog.areaByGame.get(slug), 'timing');
+  assert.ok(index.includes('["bonnoumekkyaku_joyanokane/", "share/joya-bell.jpg"]'));
+  const html = renderGuide(guide, index, [row]);
+  assert.equal(html.split('id="title-bonnoumekkyaku_joyanokane"').length, 2);
+  assert.ok(html.includes('href="' + url + '"'));
+  assert.ok(html.includes('src="' + url + 'share/joya-bell.jpg"'));
+  assert.doesNotMatch(html, /rank-bonnoumekkyaku_joyanokane/);
+  assert.doesNotMatch(renderGuide(guide, index, [{...row, is_active:false}]), /title-bonnoumekkyaku_joyanokane/);
+});
