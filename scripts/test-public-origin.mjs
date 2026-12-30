@@ -133,3 +133,30 @@ test('Lab validation checks canonical browser links without deploying to a secon
   assert.match(yaml, /run: npm test/);
   assert.match(yaml, /npm run test:browser/);
 });
+
+test('an hourly statistics retry skips only a current public receipt', async () => {
+  const { exportedThisHour } = await import('./count-export-retry.mjs');
+  const now = Date.parse('2026-12-31T00:47:00Z');
+  const current = { repository: 'chameleonjp-lab/chameleonjp_lab', schema: 1,
+    generated_at: '2026-12-31T00:00:00.120000+00:00', sha256: 'b'.repeat(64) };
+  const read = (overrides = {}) => async () => Response.json({...current, ...overrides});
+  assert.equal(await exportedThisHour(read(), now), true);
+  assert.equal(await exportedThisHour(read({generated_at:'2026-12-31T09:00:00+09:00'}), now), true);
+  for (const bad of [{ generated_at: '2026-12-30T23:59:59Z' },
+    { generated_at: '2026-12-31T00:47:01Z' }, { generated_at:'invalid' },
+    { sha256:'' }, { repository:'other' }, { schema:0 }]) {
+    assert.equal(await exportedThisHour(read(bad), now), false);
+  }
+  for (const missing of [async () => { throw new Error('offline'); },
+    async () => new Response('not JSON'), async () => new Response(null, {status:503})]) {
+    assert.equal(await exportedThisHour(missing, now), false);
+  }
+  const workflow = await source('.github/workflows/public-play-counts.yml');
+  assert.ok(workflow.includes("- cron: '17 * * * *'"));
+  assert.ok(workflow.includes("- cron: '47 * * * *'"));
+  assert.ok(workflow.includes("github.event_name == 'schedule' && github.event.schedule == '47 * * * *'"));
+  assert.ok(workflow.includes('push:\n    branches: [main]\n    paths:'));
+  assert.equal(workflow.split("if: steps.retry.outputs.current != 'true'").length - 1, 3);
+  assert.ok(workflow.includes('test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"'));
+  assert.ok(!workflow.includes('actions/deploy-pages'));
+});
