@@ -2,6 +2,14 @@ name: Publish public play counts
 on:
   schedule:
     - cron: '17 * * * *'
+    - cron: '47 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-play-counts.yml'
+      - 'scripts/count-export-retry.mjs'
+      - 'scripts/publish-statistics.mjs'
+      - 'scripts/publish-detail.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,17 +30,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Check for a missed hourly export before the retry
+        id: retry
+        if: github.event_name == 'schedule' && github.event.schedule == '47 * * * *'
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { exportedThisHour } from './scripts/count-export-retry.mjs';
+          console.log('current=' + await exportedThisHour());
+          NODE
       - name: Build Pages and read the two prepared public documents
+        if: steps.retry.outputs.current != 'true'
         env:
           LAB_PUBLIC_ORIGIN: 'https://chameleonjp.com'
           LAB_PUBLISH_STATISTICS: '1'
           LAB_LEGACY_COUNTS_OUTPUT: ${{ runner.temp }}/play-counts.json
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
+        if: steps.retry.outputs.current != 'true'
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
       - name: Publish the checked public counts documents to the data branch
+        if: steps.retry.outputs.current != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
