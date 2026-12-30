@@ -5,7 +5,7 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // Starts for these games are accepted only on the custom domain. Keep the
 // script-free guide usable from the legacy Lab as well as from the live site.
-const directGames = new Set(['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda', '100m_hashigo', 'sruatnec']);
+const directGames = new Set(['usagi_no_hoshihiroi', 'irregular', 'santa_-flyingdisc', 'korenanda', '100m_hashigo', 'sruatnec', 'bonnoumekkyaku_joyanokane']);
 
 // Apply reviewed copy only to the exact existing description and public URL.
 // A later catalog edit, a different destination, or a hidden game keeps its own data.
@@ -56,6 +56,7 @@ export function renderGuide(template, index, rows) {
     const coverUrl = direct ? direct + ({
       korenanda: 'thumbnail.png',
       '100m_hashigo': 'assets/home.jpg',
+      bonnoumekkyaku_joyanokane: 'share/joya-bell.jpg',
       'santa_-flyingdisc': 'assets/images/preview.jpg',
     }[game.slug] ?? 'assets/images/share.jpg') : {
       inu_to_amayadori: 'https://chameleonjp.com/inu_to_amayadori/art/share.jpg',
