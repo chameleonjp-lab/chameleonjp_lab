@@ -1,0 +1,39 @@
+name: Legacy Lab navigation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['scripts/domain-transfer/lab-entry.js', 'scripts/domain-transfer/redirect-only.mjs', '.github/workflows/legacy-navigation.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/domain-transfer/lab-entry.js', 'scripts/domain-transfer/redirect-only.mjs', '.github/workflows/legacy-navigation.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm run build
+        env:
+          LAB_PUBLIC_ORIGIN: https://chameleonjp.com
+      - run: node scripts/domain-transfer/redirect-only.mjs
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'push'
+        with:
+          path: dist
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    concurrency: lab-pages-production
+    steps:
+      - uses: actions/deploy-pages@v4
