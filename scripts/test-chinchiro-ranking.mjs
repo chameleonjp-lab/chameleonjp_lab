@@ -77,5 +77,65 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
       assert.equal(first.rank_no, 1, metric);
       assert.equal(first.display_name, winner, metric);
     }
+    await db.exec('reset role');
+    // Reproduce the published, pre-change visibility rule in this isolated DB.
+    const tune=await read('../docs/chameleonjp-lab/sql/chinchiro-recent-board-v1.sql');
+    const undo=await read('../docs/chameleonjp-lab/rollback/chinchiro-recent-board-v1.sql');
+    const prior=tune.split('$original
+});
+)[1];
+    const fn="'lab_ranking_private.chinchiro_board_v1(text,integer,integer)'::regprocedure";
+    const attrs=async()=> (await db.query(`select oid,proowner,proacl::text,proconfig::text,prosecdef,provolatile
+      from pg_proc where oid=${fn}`)).rows;
+    const wrapper = await val(`select pg_get_functiondef(${fn}) v`);
+    const originalBody = await val(`select prosrc v from pg_proc where oid=${fn}`);
+    assert.ok(wrapper.includes(originalBody));
+    await db.exec(`
+      create or replace function private.lab_midnight_v1() returns timestamptz
+      language sql stable set search_path='' as $
+        select date_trunc('day',now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo'
+      $;
+      ${wrapper.replace(originalBody,prior)};
+      with seeded as (
+        insert into private.lab_counted_starts_v1(play_id,game_slug,started_at)
+        select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
+          'otoshidama_chinchiro', private.lab_midnight_v1() +
+          case when n in (121,122,123) then interval '0 second' else interval '-1 microsecond' end
+        from generate_series(1,124) n returning play_id
+      ), numbered as (
+        select play_id,right(play_id::text,3)::integer n from seeded
+      )
+      insert into private.chinchiro_results_v1
+      select play_id,case when n in (120,122) then 'Z-return'
+                          when n=121 then 'Z-midnight' when n=124 then 'Z-before' else 'T-'||n end,
+             0,0,1,0,0,0,0 from numbered where n<>123;
+    `);
+    const fixture=await attrs();
+    const capture=async()=>{
+      await db.exec('set role anon');
+      const rows=[];
+      try {
+        for(const metric of ['rounds','streak','single','winnings','loss','net']){
+          const all=await board(metric);
+          assert.ok(all.length>100);
+          assert.ok(all.some(row=>row.display_name==='Z-midnight'));
+          assert.ok(!all.some(row=>row.display_name==='Z-before'));
+          assert.ok(!all.some(row=>row.display_name==null));
+          if(metric==='single') assert.ok(!all.some(row=>row.display_name==='Z-return'));
+          const offset=(await db.query('select * from public.chinchiro_board_v1($1,99,3)',[metric])).rows;
+          assert.deepEqual(offset,all.slice(99,102));
+          rows.push(all);
+        }
+        assert.deepEqual(await board('unknown'),[]);
+      } finally {await db.exec('reset role');}
+      return rows;
+    };
+    const previous=await capture();
+    await db.exec(tune);
+    assert.deepEqual(await attrs(),fixture);
+    assert.deepEqual(await capture(),previous);
+    await db.exec(undo);
+    assert.deepEqual(await attrs(),fixture);
+    assert.deepEqual(await capture(),previous);
   } finally {await db.close();}
 });
