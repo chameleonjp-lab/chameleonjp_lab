@@ -1,5 +1,5 @@
 // Leave the export page and shared game resources accessible on the original origin.
-import {readFile, writeFile, access} from 'node:fs/promises';
+import {readFile, writeFile, access, copyFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 const script = await readFile(new URL('./lab-entry.js',import.meta.url),'utf8');
@@ -24,3 +24,8 @@ for (const path of ['records/','records/index.html','ranking-index.json','../tak
   assert.deepEqual(visit(new URL(path,old).href), []);
 }
 await writeFile('dist/lab-entry-v1.js',script);
+
+for (const name of ['play-start.js','play-start-backup.mjs','play-start-batch.mjs','records/pending.mjs']) {
+  await access('dist/'+name);
+}
+await copyFile(new URL('./migration-retry.mjs',import.meta.url), 'dist/migration-retry.mjs');
