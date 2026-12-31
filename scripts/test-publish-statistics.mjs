@@ -10,7 +10,7 @@ test('publishes the public fields and fails before marking an incomplete build',
   const stats={game:{total_play_count:8,player_count:1,private_field:'internal'}};
   const summary={ranked_players:1,total_plays:8,today_plays:1,last_7_plays:1,last_30_plays:1};
   const data={schema_version:1,generated_at,summary,stats,monthly:[],games:[
-    {game_slug:'game',title:'Game',game_url:'https://example.org/',is_active:true,private_field:'internal'}
+    {game_slug:'game',title:'Game',game_url:'https://chameleonjp-lab.github.io/game_path/',share_text:'Play https://chameleonjp-lab.github.io/game_path/',is_active:true,private_field:'internal'}
   ]};
   const row={rank_no:1,display_name:'example',best_score:4,first_score:2,play_count:8,private_field:'internal'};
   const tabs=Object.fromEntries(['first','best','plays'].map(k=>[k,{rows:[row],more:false}]));
@@ -26,6 +26,20 @@ test('publishes the public fields and fails before marking an incomplete build',
   const dir=await fixture();
   await publishStatistics(dir,request);
   assert.equal(reads,3);
+  const counts=JSON.parse(await readFile(join(dir,'public-stats.json'),'utf8'));
+  const ranks=JSON.parse(await readFile(join(dir,'ranking-index.json'),'utf8')).data;
+  for(const document of [counts,ranks]) {
+    assert.equal(document.games[0].game_slug,'game');
+    assert.equal(document.games[0].game_url,'https://chameleonjp.com/game_path/');
+    assert.equal(document.games[0].share_text,'Play https://chameleonjp.com/game_path/');
+    assert.equal(document.stats.game.total_play_count,8);
+  }
+  assert.equal(data.games[0].game_url,'https://chameleonjp-lab.github.io/game_path/');
+  for (const bad of ['https://chameleonjp-lab.github.io.invalid/game/','https://chameleonjp.com/game/?other=1']) {
+    data.games[0].game_url=bad;
+    await assert.rejects(publishStatistics(await fixture(),request),/Unexpected game URL/);
+  }
+  data.games[0].game_url='https://chameleonjp.com/game_path/';
   for(const file of ['boards/game.json','public-stats.json','ranking-index.json']) assert.doesNotMatch(await readFile(join(dir,file),'utf8'),/internal|private_field/);
   assert.match(await readFile(join(dir,'ranking.html'),'utf8'),/lab-public-statistics/);
   assert.doesNotMatch(await readFile(join(dir,'index.html'),'utf8'),/cdn.jsdelivr.net/);

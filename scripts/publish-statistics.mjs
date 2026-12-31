@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import {countOnlyGames,publishDetail,writeRanking} from './publish-detail.mjs';
 import {firstPages} from '../ranking-files.mjs';
 
+import { currentOrigin, customOrigin, isCatalogGameUrl } from './public-origin.mjs';
+
 const slugPattern = /^(?:[a-z0-9][a-z0-9_]{0,95}|santa_-flyingdisc)$/;
 const validCount = value => Number.isSafeInteger(value) && value >= 0;
 const summaryKeys = ['ranked_players','total_plays','today_plays','last_7_plays','last_30_plays'];
@@ -61,9 +63,23 @@ export async function publishStatistics(stage, request = fetch) {
     await writeRanking(stage,'boards/'+slug+'.json',board.generated_at,{generated_at:board.generated_at,tabs});
   }
   const pick = (obj, keys) => Object.fromEntries(keys.map(key => [key,obj[key]]));
-  const games = snapshot.games.map(game => pick(game, [
-    'game_slug','title','game_url','description','share_text','is_active','release_date','display_order'
-  ]));
+  // Both the public count document and ranking directory use this same list.
+  // Mode-specific slugs can differ from their game paths, so retain both.
+  const games = snapshot.games.map(game => {
+    const row = pick(game, [
+      'game_slug','title','game_url','description','share_text','is_active','release_date','display_order'
+    ]);
+    if (typeof row.game_url !== 'string' || !isCatalogGameUrl(row.game_url)) {
+      throw new Error('Unexpected game URL in public statistics');
+    }
+    if (row.game_url.startsWith(currentOrigin + '/')) {
+      row.game_url = customOrigin + new URL(row.game_url).pathname;
+    }
+    if (typeof row.share_text === 'string') {
+      row.share_text = row.share_text.replaceAll(currentOrigin + '/', customOrigin + '/');
+    }
+    return row;
+  });
   const stats = Object.fromEntries(Object.entries(snapshot.stats).map(([slug,rec]) => [
     slug, pick(rec,countOnlyGames.has(slug)?['total_play_count']:['player_count','total_play_count'])
   ]));
