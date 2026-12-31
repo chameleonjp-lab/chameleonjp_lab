@@ -81,9 +81,7 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
     // Reproduce the published, pre-change visibility rule in this isolated DB.
     const tune=await read('../docs/chameleonjp-lab/sql/chinchiro-recent-board-v1.sql');
     const undo=await read('../docs/chameleonjp-lab/rollback/chinchiro-recent-board-v1.sql');
-    const prior=tune.split('$original
-});
-)[1];
+    const prior=tune.split('$original$')[1];
     const fn="'lab_ranking_private.chinchiro_board_v1(text,integer,integer)'::regprocedure";
     const attrs=async()=> (await db.query(`select oid,proowner,proacl::text,proconfig::text,prosecdef,provolatile
       from pg_proc where oid=${fn}`)).rows;
@@ -92,9 +90,9 @@ test('anonymous starts, confirmed receipts, signed standings and same-name total
     assert.ok(wrapper.includes(originalBody));
     await db.exec(`
       create or replace function private.lab_midnight_v1() returns timestamptz
-      language sql stable set search_path='' as $
+      language sql stable set search_path='' as $$
         select date_trunc('day',now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo'
-      $;
+      $$;
       ${wrapper.replace(originalBody,prior)};
       with seeded as (
         insert into private.lab_counted_starts_v1(play_id,game_slug,started_at)
